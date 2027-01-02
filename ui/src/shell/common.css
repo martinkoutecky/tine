@@ -6,7 +6,7 @@ body { background: var(--back); color: var(--text); font: var(--text-size)/var(-
 button, input { font: inherit; color: inherit; }
 button { border: 0; background: none; padding: 0; cursor: pointer; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-kbd { font: inherit; font-size: var(--less); color: var(--quiet); }
+kbd:not(.mark) { font: inherit; font-size: var(--less); color: var(--quiet); }
 .none { margin: 0; padding: 0.4em 0.75em; color: var(--quiet); font-size: var(--small); }
 .fold::before { content: ""; display: inline-block; width: 11px; height: 11px; background: var(--faint); -webkit-mask: var(--triangle) center / contain no-repeat; mask: var(--triangle) center / contain no-repeat; transition: rotate 0.1s; }
 .fold[aria-expanded="false"]::before { rotate: -90deg; }

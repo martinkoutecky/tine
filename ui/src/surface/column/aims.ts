@@ -76,7 +76,7 @@ export class Aims {
       folding: (section, blocks, how) => this.folding(section, blocks, how),
       dayBeside: (section, isBelow) => this.stand.dayBeside(section, isBelow),
       is_numbered: (block) => near.is_numbered(block),
-      is_table: (block) => near.is_table(block),
+      shape: (block) => near.shape(block),
     };
   }
 

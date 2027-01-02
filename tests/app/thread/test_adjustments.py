@@ -93,29 +93,29 @@ def test_small_adjustments_and_back(apps):
     link = lambda text, what: other.js(f"getComputedStyle([...document.querySelectorAll('.mark')].find((m) => m.innerText === {text!r})).{what}")
     root = lambda name: other.js(f"getComputedStyle(document.documentElement).getPropertyValue({name!r})")
     app.wait(lambda: link("Nowhere", "color") != link("Oak", "color"), "it is known which pages there are")
-    usual = [root("--guide-1"), link("Nowhere", "color"), link("web", "borderBottomStyle"), css("by another", ".content", "'::after'")]
-    assert usual[0] != root("--guide-2") and usual[1] != link("Oak", "color") and usual[2:] == ["solid", '"Anna"'], usual
+    usual = [root("--guide-1"), link("Nowhere", "color"), link("web", "textDecorationLine"), css("by another", ".content", "'::after'")]
+    assert usual[0] != root("--guide-2") and usual[1] != link("Oak", "color") and usual[2:] == ["underline", '"Anna"'], usual
 
     set_(app, w, "Each level its own colour")
     app.wait(lambda: root("--guide-1") == root("--guide-2"), "all lines alike")
     set_(app, w, "Links to pages that don’t exist yet", "Like others")
     app.wait(lambda: link("Nowhere", "color") == link("Oak", "color"), "as other links")
     set_(app, w, "Links to the web", "Only")
-    app.wait(lambda: link("web", "borderBottomStyle") == "none", "no line")
+    app.wait(lambda: link("web", "textDecorationLine") == "none", "no line")
     set_(app, w, "Blocks that others wrote", "Not")
     app.wait(lambda: css("by another", ".content", "'::after'") == "none", "no name")
     assert css("with leaves", ".content", "'::after'") in ("none", "normal")
     set_(app, w, "Say where an embedded block is from")
     app.wait(lambda: css("with leaves", ".content", "'::after'") == '"Oak"', "from that page")
     set_(app, w, "Shade what is embedded")
-    app.wait(lambda: css("with leaves", ".getPropertyValue('--shape')") not in ("", "none"), "shaded")
+    app.wait(lambda: css("with leaves", ".getPropertyValue('--embed-shade')") not in ("", "transparent"), "shaded")
 
     for name in ("Each level its own colour", "Links to pages that don’t exist yet", "Links to the web", "Blocks that others wrote"):
         show(app, w, name)
         w.click("[aria-label='Put back as it was at first']")
         app.wait(lambda: w.js("document.querySelector('[aria-label=\"Put back as it was at first\"]') === null"), "nothing left to put back")
         w.press("Escape", "Escape")
-    now = [root("--guide-1"), link("Nowhere", "color"), link("web", "borderBottomStyle"), css("by another", ".content", "'::after'")]
+    now = [root("--guide-1"), link("Nowhere", "color"), link("web", "textDecorationLine"), css("by another", ".content", "'::after'")]
     assert now == usual
     still(app)  # nothing of it is in a file
     assert app.read(JOURNAL) == TEXT

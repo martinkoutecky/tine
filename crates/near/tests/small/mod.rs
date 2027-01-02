@@ -170,7 +170,7 @@ impl Screen {
     /// A block of a page in a section of its own, as an answer shows it.
     pub(crate) fn shows_block(&mut self, page: PageId, block: BlockId) -> u32 {
         let section = self.near.show_block(page, block);
-        self.rows.insert(section, vec![]);
+        self.rows.insert(section, self.near.rows(section));
         section
     }
     /// Only the words of a block, as a cell shows them, with the cursor behind them.

@@ -330,3 +330,19 @@ def test_long_runtime_path(apps, cli):
     code, _, error = cli(graph, XDG_RUNTIME_DIR=runtime)("pages")
     assert code == 5
     assert error.count("tine: internal:") == 1 and "shorter" in error and "XDG_RUNTIME_DIR" in error, error
+
+
+def test_a_window_needs_no_socket(apps, cli):
+    """other programs can't speak to it then, which it says; its lock still holds the graph, and what lies within it"""
+    graph = apps.graph({JOURNAL: "- hello\n", "inner/pages/a.md": "- a\n"})
+    runtime = graph.parent / ("y" * 110)
+    runtime.mkdir(mode=0o700)
+    app = boot(apps, graph, XDG_RUNTIME_DIR=str(runtime))
+    app.wait(lambda: any("command line" in n for n in notices(app.main)), "it is said")
+    end_of(app.main, "hello")
+    app.main.type(" there")
+    has(app, ["hello there"])
+    assert cli(graph, app)("pages")[0] != 0, "nobody else has the graph"
+    inner = apps.start(conf(), graph / "inner", home=app.home, ready=False)
+    assert inner.exit(30) != 0, "two would write the same files"
+    assert app.close() == 0

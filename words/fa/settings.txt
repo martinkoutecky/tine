@@ -482,3 +482,59 @@ setting.guideColours.also = تورفتگی راهنما رنگ
 setting.thread.also = تورفتگی راهنما مسیر
 # en: missing empty pages color
 setting.missingLinks.also = گم‌شده خالی
+# en: Remove the theme {name}
+theme.goes = برداشتن پوستهٔ {name}
+# en: Load a theme from a file
+theme.load = بارگذاری پوسته از پرونده
+# en: This theme is made for a newer Tine, so it is not loaded: {why}
+theme.newer = این پوسته برای نسخهٔ تازه‌تری از Tine ساخته شده و بار نشد: {why}
+# en: This theme is not loaded, as no theme may have this in it: {why}
+theme.notAllowed = این پوسته بار نشد، چون هیچ پوسته‌ای نباید این را داشته باشد: {why}
+# en: This file is no theme of Tine, or it is broken: {why}
+theme.notOne = این پرونده پوستهٔ Tine نیست یا خراب است: {why}
+# en: Colours
+styles.example.colours = رنگ‌ها
+# en: Only in the dark
+styles.example.dark = فقط در حالت تیره
+# en: Letters and width
+styles.example.letters = حروف و پهنا
+# en: One tag
+styles.example.tag = یک برچسب
+# en: On this device
+styles.write.Device = در این دستگاه
+# en: In this graph
+styles.write.Graph = در این گراف
+# en: Another program has changed these styles. Yours are kept here; choose which ones to have.
+styles.write.changed = برنامهٔ دیگری این سبک‌ها را تغییر داده است. نوشتهٔ شما همین‌جا نگه داشته شده؛ انتخاب کنید کدام بماند.
+# en: They hold in every graph on this device. Where the styles of a graph say otherwise, those win.
+styles.write.deviceAbout = در همهٔ گراف‌های این دستگاه برقرارند. هرجا سبک‌های یک گراف چیز دیگری بگویند، همان‌ها برنده‌اند.
+# en: Done
+styles.write.done = تمام
+# en: Open in my own program
+styles.write.elsewhere = باز کردن در برنامهٔ خودم
+# en: Add an example:
+styles.write.examples = افزودن نمونه:
+# en: Another program has removed the file with these styles. Yours are kept here; choose which ones to have.
+styles.write.gone = برنامهٔ دیگری پروندهٔ این سبک‌ها را برداشته است. نوشتهٔ شما همین‌جا نگه داشته شده؛ انتخاب کنید کدام بماند.
+# en: They lie in the graph (logseq/custom.css) and go with it to your other devices. What you write holds at once, and is saved as you write.
+styles.write.graphAbout = در گراف‌اند (logseq/custom.css) و با آن به دستگاه‌های دیگرتان می‌روند. آنچه می‌نویسید بی‌درنگ برقرار و هنگام نوشتن ذخیره می‌شود.
+# en: Keep mine
+styles.write.keep = نگه داشتن مال من
+# en: Open them
+styles.write.look = باز کردن
+# en: All names and parts you can use
+styles.write.names = همهٔ نام‌ها و بخش‌هایی که می‌توانید به کار ببرید
+# en: Not saved yet: a bracket or a quote is still open.
+styles.write.open = هنوز ذخیره نشده: یک پرانتز یا گیومه باز است.
+# en: Saved.
+styles.write.saved = ذخیره شد.
+# en: See the others
+styles.write.see = دیدن آن دیگری
+# en: Take the others
+styles.write.take = برداشتن آن دیگری
+# en: These styles can’t be read: {why}
+styles.write.unread = این سبک‌ها خوانده نمی‌شوند: {why}
+# en: Not saved yet; Tine keeps what you wrote and tries again: {why}
+styles.write.waits = هنوز ذخیره نشده؛ Tine نوشتهٔ شما را نگه می‌دارد و دوباره می‌کوشد: {why}
+# en: Where these styles hold
+styles.write.where = این سبک‌ها کجا برقرارند

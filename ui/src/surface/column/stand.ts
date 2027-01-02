@@ -230,8 +230,10 @@ export class Stand implements StandsThere {
     this.window.embeds = near.embeds();
   }
   /** Only the words of this block. */
-  showsWords(asked: PageName, page: PageId, block: BlockId): void {
-    this.roots = [{ page, asked, section: this.window.near.show_words(page, block), isZoomed: true }];
+  /** One block, its words alone or with all that is under it. */
+  showsOne(asked: PageName, page: PageId, block: BlockId, isWords: boolean): void {
+    const { near } = this.window;
+    this.roots = [{ page, asked, section: isWords ? near.show_words(page, block) : near.show_block(page, block), isZoomed: true }];
   }
   /** Nothing stands here any more. */
   ends(): void {

@@ -510,8 +510,8 @@ impl Caller {
         let page = self.pages.entry(sighting.path.clone()).or_default();
         let was_deleted = page.now.is_none();
         let mut kept = vec![];
-        if was_deleted {
-            // D8: it has taken lines off the page that the user believes to be in the trash.
+        if was_deleted || (is_owed && sighting.found == Found::InPlace) {
+            // D8: it has taken lines off the page that the user believes to be in the trash, also if he has begun it anew since.
             let there = lines(&sighting.holds);
             let gone: Vec<String> = page.deleted.iter().filter(|l| !there.contains(l)).cloned().collect();
             let text = of_lines(&gone).filter(|_| !gone.is_empty());

@@ -25,14 +25,14 @@ LINE = ".cm-content .cm-line"
 
 def test_they_hold_from_the_start_in_every_window_and_follow_the_file(apps):
     # so weak a selector loses against each of Tine's own, unless his have the last word
-    app = begin(apps, TEXT, **{CSS: "span { color: red }\n"})
+    app = begin(apps, TEXT, **{CSS: "span, a { color: red }\n"})
     assert colour(app.main, LINE + " .mark.Tag") == RED, "over Tine's own, at once"
     told = lambda w: any("Shift+F1 switches them off" in n for n in notices(w))
     app.wait(lambda: told(app.main), "the key is told before one needs it")
     w = second_window(app)
     expect(app, lambda: colour(w, LINE + " .mark.Tag"), RED, "a second window has them too")
     assert not told(w), "once"
-    write(app.graph, CSS, "span { color: green }\n")
+    write(app.graph, CSS, "span, a { color: green }\n")
     for one in (app.main, w):
         expect(app, lambda: colour(one, LINE + " .mark.Tag"), GREEN, "saved elsewhere, in each window")
     end_of(app.main, "two")
@@ -44,13 +44,13 @@ def test_they_hold_from_the_start_in_every_window_and_follow_the_file(apps):
 
 
 def test_what_is_half_there_changes_nothing_and_is_said(apps):
-    app = begin(apps, TEXT, **{CSS: "span { color: red }\n"})
-    write(app.graph, CSS, "span { color: green }\n.cm-content { display: none")
+    app = begin(apps, TEXT, **{CSS: "span, a { color: red }\n"})
+    write(app.graph, CSS, "span, a { color: green }\n.cm-content { display: none")
     app.wait(lambda: any("end in the middle" in n for n in notices(app.main)), "it is said")
     assert colour(app.main, LINE + " .mark.Tag") == RED, "the last good ones hold"
     w = second_window(app)
     assert colour(w, LINE + " .mark.Tag") == RED, "also in a new window"
-    write(app.graph, CSS, "span { color: green }\n")
+    write(app.graph, CSS, "span, a { color: green }\n")
     expect(app, lambda: colour(app.main, LINE + " .mark.Tag"), GREEN, "the rest has come")
     expect(app, lambda: any("end in the middle" in n for n in notices(app.main)), False, "and nothing is wrong any more")
     os.chmod(pathlib.Path(app.graph, CSS), 0)
@@ -65,9 +65,9 @@ def test_what_is_half_there_changes_nothing_and_is_said(apps):
 @pytest.mark.parametrize("way", ["../assets/a%20b.svg", "assets/a%20b.svg"])
 def test_a_picture_of_the_graphs_own_is_drawn(apps, way):
     drawn = "<svg xmlns='http://www.w3.org/2000/svg' width='40' height='40'><rect width='40' height='40' fill='#00ff00'/></svg>"
-    app = begin(apps, TEXT, **{"assets/a b.svg": drawn, CSS: f".head {{ background: url('{way}') !important }}\n"})
+    app = begin(apps, TEXT, **{"assets/a b.svg": drawn, CSS: f".title {{ background: url('{way}') !important }}\n"})
     def is_green():
-        x, y = app.main.on_screen(*app.main.js("(() => { const b = document.querySelector('.head').getBoundingClientRect(); return [b.x + b.width / 2, b.y + 3] })()"))
+        x, y = app.main.on_screen(*app.main.js("(() => { const b = document.querySelector('.column .title').getBoundingClientRect(); return [b.x + b.width / 2, b.y + 3] })()"))
         folder = pathlib.Path(app.home.folder, "green.png")
         app.picture(folder)
         return Image.open(folder).convert("RGB").getpixel((int(x), int(y)))
@@ -98,7 +98,7 @@ body {{ background: url("{at}/back.png"); font-family: Far }}
 .cm-line {{ background-image: image-set("{at}/set.png" 1x); list-style-image: url(\\68 ttp://127.0.0.1:{web.server_port}/escaped.png); display: list-item }}
 .cm-content::before {{ content: url({at}/content.png); background: var(--far) }}
 .cm-editor {{ mask-image: url({at}/mask.svg#m); cursor: url({at}/cursor.png), auto; filter: url({at}/filter.svg#f) }}
-span {{ color: red }}
+span, a {{ color: red }}
 """
     try:
         app = begin(apps, TEXT, **{CSS: css})
@@ -181,7 +181,7 @@ def test_what_he_looks_at_stays_while_they_change(apps):
 
 @pytest.mark.parametrize("answer", ["Without my styles", "Keep my styles"])
 def test_started_again_soon_it_offers_to_go_on_without_them(apps, answer):
-    graph, home = apps.graph({JOURNAL: TEXT, CSS: "span { color: red }\n"}), apps.home()
+    graph, home = apps.graph({JOURNAL: TEXT, CSS: "span, a { color: red }\n"}), apps.home()
     app = boot(apps, graph, home)
     assert len(app.windows()) == 1, "the first time nothing is asked"
     write(graph, CSS, HIDDEN)

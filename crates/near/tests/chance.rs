@@ -259,10 +259,15 @@ impl Dice {
     }
 }
 
+/// So many, counted from `FROM`: who runs for long sets it, and new cases come each time.
+fn seeds(many: u64) -> std::ops::Range<u64> {
+    let from = std::env::var("FROM").map_or(0, |n| n.parse().unwrap());
+    from..from + many
+}
+
 #[test]
 fn long_rows_by_chance() {
-    let runs = std::env::var("RUNS").ok().and_then(|n| n.parse().ok()).unwrap_or(400);
-    for run in 0..runs {
+    for run in seeds(std::env::var("RUNS").map_or(400, |n| n.parse().unwrap())) {
         let mut dice = Dice(0x9E37_79B9 * (run + 1));
         let mut world = World::with_samples(PAGES[dice.throw(PAGES.len())], run as usize);
         for _ in 0..60 {
@@ -289,7 +294,7 @@ fn long_rows_by_chance() {
 #[test]
 fn what_waits_by_chance() {
     let mut count = 0;
-    for run in 0..3_000 {
+    for run in seeds(3_000) {
         let mut dice = Dice(0x9E37_79B9 * (run + 1));
         let mut world = World::with_samples(PAGES[dice.throw(PAGES.len())], run as usize);
         let rows = &world.screens[0].rows[&1];
@@ -331,7 +336,13 @@ fn what_waits_by_chance() {
         world.settles();
         world.letters_stand();
         // a first block of nothing but properties becomes the head
-        assert_eq!(world.core.whole(PAGE).matches('@').count(), 1, "on {:?}: {:?}", world.source, world.deeds);
+        assert_eq!(
+            world.core.whole(PAGE).matches('@').count(),
+            1,
+            "seed {run}, on {:?}: {:?}",
+            world.source,
+            world.deeds
+        );
         count += 1;
     }
     assert!(count > 1_500, "only {count}");

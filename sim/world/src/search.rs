@@ -49,9 +49,14 @@ pub fn replay(situation: Situation, picks: &[u32]) -> Option<Failure> {
     one(situation, Choices::given(picks.to_vec()), true).1
 }
 
+/// Every seed below counts from `FROM` in the environment: who runs for long sets it, and new cases come each time.
+fn choices(seed: u64) -> Choices {
+    Choices::by_chance(std::env::var("FROM").map_or(0, |n| n.parse::<u64>().unwrap()) + seed)
+}
+
 /// What happens with this seed, step by step, and whether it goes wrong. The same each time, or runs can't be repeated.
 pub fn story_of(situation: Situation, seed: u64) -> String {
-    match one(&|sim| situation(sim).and(Err("nothing went wrong".into())), Choices::by_chance(seed), true).1 {
+    match one(&|sim| situation(sim).and(Err("nothing went wrong".into())), choices(seed), true).1 {
         Some(failure) => failure.to_string(),
         None => unreachable!("it always ends with an error"),
     }
@@ -59,7 +64,7 @@ pub fn story_of(situation: Situation, seed: u64) -> String {
 
 /// Runs the seeds one after the other. The first failure is made small before it is returned.
 pub fn by_chance(situation: Situation, seeds: std::ops::Range<u64>) -> Option<Failure> {
-    let found = seeds.into_iter().find_map(|seed| one(situation, Choices::by_chance(seed), false).1)?;
+    let found = seeds.into_iter().find_map(|seed| one(situation, choices(seed), false).1)?;
     Some(smaller(situation, found))
 }
 

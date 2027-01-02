@@ -8,7 +8,7 @@ If you have another Tine, it stays as it is. Tine Next has its own settings and 
 
 | System | File | First start |
 |---|---|---|
-| Windows 10, 11 | `…-windows-x86_64-setup.exe`; for ARM computers `…-windows-arm64-setup.exe` | It isn't signed, so Windows warns: "Windows protected your PC". Press **More info**, then **Run anyway**. It needs no administrator. |
+| Windows 10, 11 | `…-windows-x86_64-setup.exe`; for ARM computers `…-windows-arm64-setup.exe` | It isn't signed, so Windows warns: "Windows protected your PC". Press **More info**, then **Run anyway**. It needs no administrator. What is different on Windows: [WINDOWS.md](WINDOWS.md). |
 | the same, without installing | `….zip` | Unpack it, start `tine-next.exe` in the folder. The same warning. |
 | Mac, macOS 14.4 or newer | `….dmg`, for every Mac | Open it and drag Tine Next to Applications. It is signed and notarised. |
 | Debian, Ubuntu, Mint | `….deb` | `sudo apt install ./FILE.deb` |

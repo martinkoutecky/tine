@@ -1,6 +1,6 @@
 use crate::utf16::OnScreen;
 use acts::{Clip, Reason, Step, Told, WaitsFor, What, Wish};
-use page::{BlockLook, GivenId, Kind, Opens, Print, QueryText, ReadOnly, Web, Worked};
+use page::{BlockLook, GivenId, GridRow, Kind, Opens, Print, QueryText, ReadOnly, Web, Worked};
 use rules::{BlockId, Letters, PageId, Spot, Stamp};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -37,6 +37,8 @@ pub struct Author {
     pub name: String,
     /// The row above is not by the same.
     pub begins: bool,
+    /// The row below is, too.
+    pub continues: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
@@ -300,6 +302,24 @@ pub struct Embed {
     pub page: SectionPage,
 }
 
+/// How a block shows what is under it (09).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub enum Shape {
+    Outline,
+    Table,
+    Grid,
+    /// It has a query, whose answer looks as it is wanted; what is under the block is an outline.
+    Answer,
+}
+
+/// A row that shows what is under it as a grid.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct Grid {
+    pub section: u32,
+    pub block: BlockId,
+    pub folded: bool,
+    pub rows: Vec<GridRow>,
+}
 /// A row whose text holds a query.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct QueryRow {

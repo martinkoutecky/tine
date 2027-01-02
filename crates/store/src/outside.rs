@@ -46,6 +46,12 @@ pub fn graphs(drawers: &Path) -> Result<Vec<Place>> {
     Ok(drawer::places(&system, drawers)?.into_iter().map(place).collect())
 }
 
+/// Whether somebody has the graph of this drawer open, also if he can't be spoken to. Only to be asked when it matters: for a moment
+/// it takes the lock itself. `false` too where nothing can be locked.
+pub fn is_held(drawers: &Path, drawer: &str) -> bool {
+    drawer::while_closed(&Machine::default(), drawers, drawer, || Ok(())).is_err_and(|why| why.kind == Hindrance::Busy)
+}
+
 /// By what this graph is known here (`Place`), if it was ever opened.
 pub fn drawer_of(graph: &Path, drawers: &Path) -> Option<String> {
     let folder = Drawer::folder_in(&Machine::default(), graph, drawers)?;
@@ -154,15 +160,27 @@ pub(crate) fn exchange(system: &Machine, path: &Path, part: &str, bytes: &[u8], 
     system.rename(&part, path, Rename::Over)
 }
 
+const SETTINGS: &str = "settings.jsonl";
+
 /// Where the settings of this device stand, which hold for all graphs.
 pub fn device_settings_file(drawers: &Path) -> PathBuf {
-    drawers.join("settings.jsonl")
+    drawers.join(SETTINGS)
 }
 
 /// `None`: there is no such file, so nothing was ever set.
 pub fn device_settings(drawers: &Path) -> Result<Option<Vec<u8>>> {
+    device_file(drawers, SETTINGS)
+}
+
+/// As `set_device_file`.
+pub fn set_device_settings(drawers: &Path, bytes: &[u8]) -> Result<()> {
+    set_device_file(drawers, SETTINGS, bytes)
+}
+
+/// A file beside those settings, of this name; `None`: it isn't there.
+pub fn device_file(drawers: &Path, name: &str) -> Result<Option<Vec<u8>>> {
     let system = Machine::default();
-    let path = device_settings_file(drawers);
+    let path = drawers.join(name);
     match system.open(&path, Open { write: false, make: Make::No, empty: false, follow: true }) {
         Err(e) if e.kind() == ErrorKind::NotFound => Ok(None),
         file => read_all(&system, &file?).map(Some),
@@ -170,10 +188,10 @@ pub fn device_settings(drawers: &Path) -> Result<Option<Vec<u8>>> {
 }
 
 /// The file is exchanged whole. Another Tine, on another graph, may do the same at this moment: each has a part of its own.
-pub fn set_device_settings(drawers: &Path, bytes: &[u8]) -> Result<()> {
+pub fn set_device_file(drawers: &Path, name: &str, bytes: &[u8]) -> Result<()> {
     let system = Machine::default();
     crate::drawer::make_folder(&system, drawers)?;
-    exchange(&system, &device_settings_file(drawers), &format!("{}.part", std::process::id()), bytes, true)
+    exchange(&system, &drawers.join(name), &format!("{}.part", std::process::id()), bytes, true)
 }
 
 /// The backups of all graphs, also of those that have moved or are gone (chapter 12). They are put back into the graph that is
@@ -259,11 +277,17 @@ fn part_in<S: System>(system: &S, path: &Path, from: u64, len: u64) -> Result<Pa
 }
 
 /// A folder for sockets that only this account can enter, made if it is missing. The system allows a socket's path only
-/// some hundred bytes: hence rather the short one it has made for such things.
+/// some hundred bytes: hence rather the short one it has made for such things. macOS has that too, but clears it of what nobody has
+/// touched for days, while a window may stay open for weeks: so there only where the home's own way is too long.
 /// `ours`: the program's own name for the system; other programs, an older Tine too, have theirs beside it.
 pub fn socket_folder(ours: &str, drawers: &Path) -> Result<PathBuf> {
     let runtime = std::env::var_os("XDG_RUNTIME_DIR").filter(|folder| !folder.is_empty());
-    let folder = runtime.map_or_else(|| drawers.join("run"), |runtime| Path::new(&runtime).join(ours));
+    let mut folder = runtime.map_or_else(|| drawers.join("run"), |runtime| Path::new(&runtime).join(ours));
+    /// Of the 103 bytes that macOS takes, without the longest of our names.
+    const MOST: usize = 103 - "/ffffffff-ffffffffffffffff".len();
+    if cfg!(target_os = "macos") && folder.as_os_str().len() > MOST {
+        folder = std::env::temp_dir().join(ours);
+    }
     private_folder(&Machine::default(), &folder)?;
     Ok(folder)
 }

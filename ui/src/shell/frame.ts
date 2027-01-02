@@ -18,6 +18,7 @@ import { Journal } from "./journal";
 import type { ShownQuery } from "./look";
 import type { Box } from "./parts";
 import { focusNotes, isSamePdf } from "./pdf-host";
+import { Grids } from "./grid";
 import { Queries } from "./queries";
 import { Feet } from "./under";
 import { view } from "./views";
@@ -215,7 +216,7 @@ export class Frame {
   /** All of it, also what only a later Tine knows. */
   private readonly replace: (next: Arrangement) => void;
   private readonly setOver: (side: Side | null) => void;
-  private readonly columns = new Map<Holder, { readonly element: HTMLElement; readonly column: Column; readonly feet: Feet; readonly queries: Queries; readonly way: Accessor<WayIn>; journal: Journal | null }>();
+  private readonly columns = new Map<Holder, { readonly element: HTMLElement; readonly column: Column; readonly feet: Feet; readonly queries: Queries; readonly grids: Grids; readonly way: Accessor<WayIn>; journal: Journal | null }>();
   /** Where one was in what is out of sight now. */
   private readonly places = new WeakMap<Parked, Visit["place"]>();
   /** How the view that stands there takes the keys. */
@@ -322,7 +323,7 @@ export class Frame {
     const head = { isOfOne: () => "show" in holder && holder.show !== "Journal", leads: (way: readonly Waypoint[], section: number) => void setWay(way.map(({ block, words }) => ({ at: { section, block }, words }))) };
     const column = this.window.column(element, "tabs" in holder ? null : head);
     const queries = new Queries(this, this.core, column);
-    this.columns.set(unwrap(holder), { element, column, feet: new Feet(this, this.core, column, queries), queries, way, journal: null });
+    this.columns.set(unwrap(holder), { element, column, feet: new Feet(this, this.core, column, queries), queries, grids: new Grids(this, column), way, journal: null });
   }
   /** What is parked has a column only while it is seen: folded, or with the side bar shut, it asks for nothing and nothing is drawn (W7). */
   isSeen(parked: Parked): boolean {
@@ -377,11 +378,19 @@ export class Frame {
   }
 
   /** The keys go to where the user is, or to this column: the one place that gives the focus (H11). */
-  focus(column: Column = this.here().column): void {
+  focus(column: Column = this.columnHere()): void {
     const holder = this.holderOf(column);
     if (holder && viewOf(placeIn(holder).show)) return this.takes.get(unwrap(holder))?.();
     focusNotes();
     column.focus();
+  }
+  /** That of the cell, if he is in one. */
+  private columnHere(): Column {
+    const inCell = (column: Column): Column => {
+      const its = [...this.columns.values(), ...this.cells].find((one) => one.column === column)?.grids.here();
+      return its ? inCell(its) : column;
+    };
+    return inCell(this.here().column);
   }
   goesOn(column: Column): void {
     const holder = this.holderOf(column);
@@ -1057,6 +1066,7 @@ export class Frame {
     its.feet.end();
     its.journal?.end();
     its.queries.end();
+    its.grids.end();
     its.column.close();
     isClosed(its.column);
   }
@@ -1153,7 +1163,29 @@ export class Frame {
 
   /** Other queries stand on the screen of this column, or one is written otherwise. */
   queries(column: Column): void {
-    for (const its of this.columns.values()) if (its.column === column) its.queries.given();
+    for (const its of [...this.columns.values(), ...this.cells]) if (its.column === column) its.queries.given();
+  }
+  /** Other grids do, or one has other rows or cells. */
+  grids(column: Column): void {
+    for (const its of [...this.columns.values(), ...this.cells]) if (its.column === column) its.grids.given();
+  }
+  /** An arrow pressed in this column may lead into a grid. */
+  entersGrid(name: string, column: Column): boolean {
+    return [...this.columns.values(), ...this.cells].some((its) => its.column === column && its.grids.enters(name));
+  }
+  private readonly cells = new Set<{ readonly column: Column; readonly queries: Queries; readonly grids: Grids }>();
+  /** A column in a cell of a grid, with the answers and the grids in it; `keys` it is asked first. */
+  cell(parent: HTMLElement, keys: (name: string) => boolean): { readonly its: Column; close(): void } {
+    const column = this.window.cell(parent, keys);
+    const its = { column, queries: new Queries(this, this.core, column), grids: new Grids(this, column) };
+    this.cells.add(its);
+    const close = (): void => {
+      if (!this.cells.delete(its)) return;
+      its.queries.end();
+      its.grids.end();
+      column.close();
+    };
+    return { its: column, close };
   }
   /** What `<% current page %>` stands for, in the side bar too: the page of the split where the user is; null: it is not one page. */
   get pageInView(): PageName | null {

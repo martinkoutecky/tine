@@ -292,9 +292,9 @@ pub(crate) fn lines(
             // what is shown by itself is open, unless it is folded here or keeps its fold
             let own_fold = said.folded && (look.keeps_fold || look.root != Some(block.id));
             let folds = look.folds.get(&block.id).copied().unwrap_or(own_fold) && !is_open.contains(&block.id);
-            let is_table = is_asked && said.is_table() == Some(true) && !is_open.contains(&block.id);
+            let is_in_box = is_asked && said.is_in_box() && !is_open.contains(&block.id);
             folded = (folds && has_children).then_some(block.depth);
-            if is_table && !folds && has_children && table.is_none() {
+            if is_in_box && !folds && has_children && table.is_none() {
                 table = below.map(|first| (first.depth, false));
             }
             is_folded_here = folds;
@@ -317,8 +317,13 @@ pub(crate) fn lines(
             Some(end) => said.text[..end].into(),
             None => said.text.clone(),
         };
-        let above = lines.last().and_then(|l| l.author.as_ref()).map(|a| &*a.name);
-        let author = said.author.as_deref().map(|name| Author { name: name.into(), begins: above != Some(name) });
+        let above =
+            lines.last_mut().and_then(|l| l.author.as_mut()).filter(|a| said.author.as_deref() == Some(&*a.name));
+        let begins = above.is_none();
+        if let Some(above) = above {
+            above.continues = true;
+        }
+        let author = said.author.as_deref().map(|name| Author { name: name.into(), begins, continues: false });
         let (block, look) = (block.id, said.look.clone());
         lines.push(Line {
             section,

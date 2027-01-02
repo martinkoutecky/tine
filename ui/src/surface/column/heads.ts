@@ -34,6 +34,8 @@ export class Heads {
   private readonly head: Head | null;
   private readonly held: Held;
   private readonly visit: () => Visit;
+  /** The column stands in a cell: nothing is said over it. */
+  private readonly isBare: boolean;
   /** `isNew`: with pages that come in just now. */
   private readonly show: (heads: readonly Section[], isNew: boolean) => void;
   private drawn: readonly Section[] = [];
@@ -44,10 +46,11 @@ export class Heads {
   /** How the block reads that is shown by itself. */
   private calledSo: string | undefined;
 
-  constructor(window: Window, stand: Stand, held: Held, column: Column, head: Head | null, visit: () => Visit, show: (heads: readonly Section[], isNew: boolean) => void) {
+  constructor(window: Window, stand: Stand, held: Held, column: Column, isBare: boolean, head: Head | null, visit: () => Visit, show: (heads: readonly Section[], isNew: boolean) => void) {
     this.window = window;
     this.stand = stand;
     this.column = column;
+    this.isBare = isBare;
     this.head = head;
     this.held = held;
     this.visit = visit;
@@ -95,26 +98,18 @@ export class Heads {
     const under = (foot: Foot | undefined): Section[] => (foot ? foot.parts.map((s) => this.ofFoot(foot, s)) : []);
     const { all } = stand;
     const heads = [
-      ...stand.roots.flatMap(({ section, isZoomed }) => [isZoomed ? this.ofBlock(section) : this.ofPage(section), ...under(stand.footOf(section))]),
+      ...stand.roots.flatMap(({ section, isZoomed }) => [this.isBare ? this.bare(section) : isZoomed ? this.ofBlock(section) : this.ofPage(section), ...under(stand.footOf(section))]),
       ...[...stand.allFeet].filter((f) => typeof f.under !== "number").flatMap(under),
       ...window.embeds.filter((e) => all.includes(e.within) && e.told !== e.section).map((e) => ({ ...this.bare(e.section), isEmbed: true, from: window.near.way(e.section).length ? said(e.page.name) : undefined })),
     ];
-    const zoomed = stand.zoomed();
+    const zoomed = this.isBare ? null : stand.zoomed();
     const isOld = areSame(heads, this.drawn);
     if (isOld && zoomed?.words === this.calledSo) return;
     this.calledSo = zoomed?.words;
     this.drawn = heads;
     if (!isOld) this.show(heads, this.held.hasFresh);
-    if (this.visit().isBefore) return; // those there are still the ones before, and the way back has the next one already
+    if (this.isBare || this.visit().isBefore) return; // those there are still the ones before, and the way back has the next one already
     window.around.titled(column, heads.flatMap((h) => (h.title ? [pageName(h.title)] : [])), zoomed);
-  }
-  /** For a column of which one sees only the words. */
-  drawBare(): void {
-    if (this.window.isGone) return;
-    const heads = this.stand.roots.map((s) => this.bare(s.section));
-    if (areSame(heads, this.drawn)) return;
-    this.drawn = heads;
-    this.show(heads, false);
   }
 
   private bare(section: number): Section {

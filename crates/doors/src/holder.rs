@@ -193,7 +193,12 @@ pub(crate) fn take(
             Ok(running) => {
                 let (heard, hears) = mpsc::channel();
                 let windows = Arc::new(windows(running.clone()));
-                let socket = take_commands(graph, &running, windows.questions(), Role::App(windows.clone()), heard)?;
+                let socket = take_commands(graph, &running, windows.questions(), Role::App(windows.clone()), heard);
+                // the lock holds the graph, and no window waits for a socket: only other programs can't speak to it
+                let socket = socket.map_err(|why| {
+                    let says = words::graph_no_socket(windows.language(), &why.message);
+                    windows.tell_now_or_first(None, ToWindow::OfLink { says, link: None });
+                });
                 let (want, folder) = (want.clone(), graph.to_path_buf());
                 thread::spawn(move || {
                     for heard in hears {
@@ -211,7 +216,7 @@ pub(crate) fn take(
                     folder: graph.to_path_buf(),
                     drawer: store::outside::drawer_of(graph, &drawers()?).unwrap_or_default(),
                     graph: running,
-                    socket: Mutex::new(Some(socket)),
+                    socket: Mutex::new(socket.ok()),
                     is_told: AtomicBool::new(false),
                 }));
             }

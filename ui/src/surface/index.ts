@@ -15,7 +15,7 @@ export { BOXES } from "./box-name";
 export { noClick } from "./dragging";
 export { writesIn } from "./fallen";
 export { holdsHand, listensToHand, takesKeys } from "./hand";
-export { afterPaint, type DrawBox, type DrawSlot, type InSlot, type NameOfSlot, type SlotOf, isHeld, isLetter, nameOf, timeOf, titleAt, type WaitingKey, wordsOf } from "./glass";
+export { afterPaint, type DrawBox, type DrawSlot, type InSlot, type NameOfSlot, type SlotOf, isHeld, isLetter, nameOf, timeOf, titleAt, type WaitingKey, type Way, wordsOf } from "./glass";
 /** Whether two names are one, and whether a text fits what was typed: the core's own rules. */
 export { begins, dayTitle, fits, holds, nameKey, pageName, propertyName, said } from "./near/near.js";
 /** The `id::` of a block: made from what stands in a page, and as it is written there. */
@@ -23,6 +23,7 @@ export { givenId, idAsWritten } from "./near/near.js";
 export { arrangesToday, formulaLiteral, formulaName, formulaSource, looksWith, searchFor, searchText, sectionsOfToday } from "./near/near.js";
 export { whyReadOnly } from "./read-only";
 export { type Around, type Link, now, type Waiter, Window } from "./window";
+export type { Picture } from "./picture";
 export type { Offer, Point } from "./glass";
 
 /** Loads `near`. Nothing of the surface may be used before. */

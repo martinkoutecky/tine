@@ -446,10 +446,35 @@ fn uuid_of(device: u64) -> Option<String> {
     ours.next()?.file_name().into_string().ok()
 }
 
-/// Nobody has looked up yet how to ask for the volume's number here; without it the path counts too.
+/// The volume's own number goes with it to another place. A drive of the net may have none.
 #[cfg(target_vendor = "apple")]
-fn drive_of(_: &File) -> Result<Drive> {
-    Ok(Drive { number: None, numbers_folders: true })
+fn drive_of(folder: &File) -> Result<Drive> {
+    let mut about = MaybeUninit::<libc::statfs>::uninit();
+    // SAFETY: it is filled when the call says so.
+    done(unsafe { libc::fstatfs(folder.as_raw_fd(), about.as_mut_ptr()) })?;
+    let sort = unsafe { about.assume_init() }.f_fstypename;
+    let sort = sort.iter().take_while(|letter| **letter != 0).map(|letter| *letter as u8).collect::<Vec<_>>();
+    Ok(Drive { number: uuid_of(folder), numbers_folders: matches!(&*sort, b"apfs" | b"hfs") })
+}
+
+#[cfg(target_vendor = "apple")]
+fn uuid_of(folder: &File) -> Option<String> {
+    /// What `getattrlist` (2) writes: how much there is, then what was asked for.
+    #[repr(C, packed)]
+    struct Answer {
+        len: u32,
+        uuid: [u8; 16],
+    }
+    // SAFETY: numbers alone, for which all zeros are right.
+    let mut asked: libc::attrlist = unsafe { std::mem::zeroed() };
+    asked.bitmapcount = libc::ATTR_BIT_MAP_COUNT;
+    asked.volattr = libc::ATTR_VOL_INFO | libc::ATTR_VOL_UUID;
+    let mut answer = Answer { len: 0, uuid: [0; 16] };
+    let (what, into) = ((&raw mut asked).cast(), (&raw mut answer).cast());
+    // SAFETY: both are ours, and it is told how long the second is.
+    done(unsafe { libc::fgetattrlist(folder.as_raw_fd(), what, into, size_of::<Answer>(), 0) }).ok()?;
+    let is_given = answer.len as usize == size_of::<Answer>() && answer.uuid != [0; 16];
+    is_given.then(|| answer.uuid.iter().map(|byte| format!("{byte:02x}")).collect())
 }
 
 /// This thread and those it starts wait behind the others for the processor. A wish: if it fails, all goes on as before.

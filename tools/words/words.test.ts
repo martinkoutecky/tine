@@ -178,7 +178,7 @@ function findEnglishInSource(sf: SourceFile, file: string): string[] {
   };
   const isIgnoredString = (n: Node, text: string): boolean => {
     if (text === "– Tine Next") return true;
-    if (/^@(layer|scope) [^"]*\{$|^@scope /.test(text)) return true; // how a part of a style sheet begins
+    if (/^@layer [^"]*\{$/.test(text)) return true; // how a part of a style sheet begins
     if (text.startsWith("Guide/")) return true; // the name of a page of the Guide, which is in English
     if (/^<[a-z]+( (role|dir)="[a-z]*"?)+>?$/.test(text)) return true; // an opening tag, with nothing in it that is said
     if (/^(E+|do|d+|M+|y+)([ ,.-]+(E+|do|d+|M+|y+))+$/.test(text)) return true; // how a day is written, in a pattern

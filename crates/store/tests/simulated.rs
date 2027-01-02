@@ -610,6 +610,11 @@ mod refused {
     fn acts() {
         Case { drive: || refusing(Settings::ext4()), deeds: ACTS, limits: FAULTS, ..USUAL }.try_all();
     }
+    /// Also on a page whose folder can't be listed yet: the deletion has nothing in the file to take along.
+    #[test]
+    fn one_file_twice_in_an_act() {
+        Case { drive: || refusing(Settings::ext4()), deeds: ANEW, limits: FAULTS, ..USUAL }.try_all();
+    }
     /// The drive of the log. What was refused stays undone, also after a start that finds the line in the log after all.
     #[test]
     fn the_log_of_edits() {

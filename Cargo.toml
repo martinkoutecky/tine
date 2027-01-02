@@ -28,6 +28,12 @@ sim-model = { path = "sim/model" }
 sim-costs = { path = "sim/costs" }
 lsdoc = { path = "lsdoc" }
 
+mac = { path = "crates/mac" }
+dispatch2 = { version = "=0.3.1", default-features = false, features = ["alloc"] }
+objc2 = "=0.6.5"
+objc2-app-kit = { version = "=0.3.2", default-features = false, features = ["std"] }
+objc2-foundation = { version = "=0.3.2", default-features = false, features = ["std"] }
+objc2-web-kit = { version = "=0.3.2", default-features = false, features = ["std", "WKWebView", "objc2-app-kit"] }
 git2 = { version = "=0.22.0", default-features = false, features = ["vendored-libgit2"] }
 libgit2-sys = "=0.19.0"
 httparse = "=1.10.1"

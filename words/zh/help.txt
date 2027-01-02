@@ -60,8 +60,8 @@ help.note.textSize.for = 字体 字形 大小 缩放 放大 缩小
 help.note.plugins = 此版本尚不支持插件。
 # en: plugin plugins extension extensions
 help.note.plugins.for = 插件 扩展
-# en: Your own styles for a graph stand in logseq/custom.css, as in Logseq. They apply as soon as the file is saved; Shift+F1 switches them off and on.
-help.note.styles = 图谱的自定义样式写在 logseq/custom.css 中，与 Logseq 相同。文件保存后立即生效；按 Shift+F1 可关闭或重新启用。
+# en: You can write your own styles in Settings, under Themes: for one graph or for this device. Those of a graph stand in logseq/custom.css, as in Logseq. They hold at once; Shift+F1 switches them off and on.
+help.note.styles = 在“设置”的“主题”中可以编写自己的样式：用于某个图谱，或用于本设备。图谱的样式存放在 logseq/custom.css，与 Logseq 相同。它们立即生效；按 Shift+F1 可关闭或启用。
 # en: custom css styles stylesheet theme look
 help.note.styles.for = 自定义 css 样式 样式表 主题 外观
 # en: Git sync in the window is not built in this version yet (Git-tracked CLI runs work with tine-next run).

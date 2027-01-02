@@ -5,7 +5,7 @@ use crate::attachments::{Attachments, Outside};
 use crate::bringing::{Bringing, Given, Offered, Offers};
 use crate::changes::LastChanges;
 use crate::coming::{Coming, NeverCame};
-use crate::device::{Device, DeviceSetting, DeviceSettings, Dress, InLanguage, Set, system_language};
+use crate::device::{Device, DeviceSetting, DeviceSettings, Dress, InLanguage, Set, Theme, system_language};
 use crate::diagnostics::{Activity, Diagnostics, Inspection};
 use crate::files::{self, Looks};
 use crate::links::{TineLink, graph_id, is_tine_link};
@@ -13,6 +13,8 @@ use crate::pdf::{self, OpenHow, OutsidePdfs, PdfFile};
 use crate::plugins::{Door, Failed, Plugins, Shown, Tells, TheEngine};
 use crate::print::{PendingPrints, PrintOutcome};
 use crate::styles::{OwnStyles, Styles};
+use crate::styles_written::{StylesHeld, StylesOf, StylesTyped, StylesWent};
+use crate::themes::{self, NoTheme};
 use crate::workspaces::{Woken, WorkspaceWish, Workspaces};
 use crate::{File, NoFile, Piece, Stretch, guide, places, trial, words};
 use authority::{
@@ -233,8 +235,12 @@ pub enum ToWindow {
     Device(Device),
     /// The styles of this graph, whenever they are otherwise, or are switched off or on.
     OwnStyles(OwnStyles),
+    /// What he opens to write, as he wished by `OpenStyles`.
+    StylesHeld(StylesHeld),
+    StylesWent(StylesOf, StylesWent),
     /// One could not be set, in this file and for this reason: it is as it was.
     DeviceNotSet(String),
+    NoTheme(NoTheme),
     /// It would leave the browser and the mail program aside: the user is shown it and asked, then it is sent again as sure.
     AskFirst(String),
     /// A link to a PDF outside the graph: show its exact resolved path and ask before reading anything (chapter 11).
@@ -305,6 +311,7 @@ pub enum ToWindow {
     /// The cursor to this block of it, if one is named.
     Go(Show, Option<BlockId>),
     /// Of a `tine://` link that wasn't followed: why it can't be, or what it leads to, with the link to be followed if he wants.
+    /// Without a link also of other programs that can't reach this graph.
     OfLink {
         says: String,
         link: Option<String>,
@@ -465,11 +472,21 @@ pub enum FromWindow {
     HideBox,
     /// A setting of this device; answered to all windows by `ToWindow::Device`, or by `DeviceNotSet`.
     SetDevice(DeviceSetting),
-    /// Everything so many steps larger, or smaller; 0: as at first. Answered as `SetDevice` is.
+    /// The text of a file with a theme: it is kept and worn, as after `SetDevice`, or `ToWindow::NoTheme` says why not.
+    TakeTheme(String),
     /// The styles he has written himself are to be off, or on again, in all windows of all graphs, until Tine is started again.
     OwnStyles {
         are_off: bool,
     },
+    /// He opens them to write. Answered by `StylesHeld`.
+    OpenStyles(StylesOf),
+    /// Whenever he pauses. Answered by `StylesWent`, once or more often.
+    TypedStyles(StylesOf, StylesTyped),
+    /// What he typed isn't to be saved any more: he has taken what the graph's file holds.
+    LeavesTypedStyles,
+    /// He would rather write them in the program that this computer has for it.
+    StylesInOwnProgram(StylesOf),
+    /// Everything so many steps larger, or smaller; 0: as at first. Answered as `SetDevice` is.
     Resize(i8),
     PlayFile(String),
     /// The file of this page is to be shown in its folder, or opened in the program that this computer has for it. Answered by
@@ -520,6 +537,8 @@ pub enum ForTheApp {
     EndBoxes,
     /// `Graphs::capture_key` is another one.
     CaptureKey,
+    /// For `Graphs::styles_of_device_are_other`.
+    StylesOfDevice,
     /// For `Graphs::styles_are_off`.
     OwnStyles {
         are_off: bool,
@@ -806,7 +825,7 @@ impl Windows {
         let coming = Coming::of(graph.own().clone());
         let attachments = Attachments::of(folder.to_path_buf(), graph.clone());
         let all = open.clone();
-        let styles = Styles::of(&graph, unstyled, move |styles| {
+        let styles = Styles::of(&graph, &drawers, unstyled, move |styles| {
             lock(&all).all_hear(|| ToWindow::OwnStyles(styles.said()));
         });
         let (looks, bringing) = (Looks::of(&graph), Bringing::default());
@@ -834,6 +853,13 @@ impl Windows {
             first: Mutex::default(),
             plugins,
             styles,
+        }
+    }
+
+    pub(crate) fn styles_of_device_are_other(&self) {
+        if self.styles.looks() {
+            self.styles_are_switched();
+            self.styles.are_seen();
         }
     }
 
@@ -870,7 +896,7 @@ impl Windows {
 
     /// What the first window is to show, whatever it showed before, or to say.
     pub(crate) fn begins_with(&self, first: Option<ToWindow>) {
-        *lock(&self.first) = Vec::from_iter(first);
+        lock(&self.first).extend(first);
     }
 
     /// A link for other programs (chapter 16). `Err`: none can be made, and why.
@@ -921,17 +947,17 @@ impl Windows {
         let before = self.arrangements.begins();
         if before.is_empty() {
             let mut all = lock(&self.first);
-            let first = match all.first() {
-                Some(ToWindow::Go(show, block)) => {
-                    let (show, is_all) = (show.clone(), block.is_none());
-                    // what is to be said, and where the cursor is to go, the window hears
-                    if is_all {
-                        all.remove(0);
-                    }
-                    Some(show)
-                }
+            let first = all.iter().enumerate().find_map(|(at, one)| match one {
+                ToWindow::Go(show, block) => Some((at, show.clone(), block.is_none())),
                 _ => None,
-            };
+            });
+            // what is to be said, and where the cursor is to go, the window hears
+            let first = first.map(|(at, show, is_all)| {
+                if is_all {
+                    all.remove(at);
+                }
+                show
+            });
             drop(all);
             let show =
                 first.or_else(|| self.graph.settings(SETTINGS).home.clone().map(Show::Page)).unwrap_or(Show::Journal);
@@ -1366,6 +1392,35 @@ impl Windows {
                     wanted.extend(ends_boxes.then_some(ForTheApp::EndBoxes));
                     wanted.extend(is_key.then_some(ForTheApp::CaptureKey));
                 }
+                FromWindow::TakeTheme(text) => match themes::read(&text) {
+                    Ok(theme) => {
+                        let worn = Theme::Made(theme.id.clone());
+                        let mut all = self.device.with_what_is_wished().themes;
+                        match all.iter_mut().find(|one| one.id == theme.id) {
+                            Some(older) => *older = theme,
+                            None => all.push(theme),
+                        }
+                        self.device.wish(DeviceSetting::Themes(all));
+                        self.device.wish(DeviceSetting::Colours(worn));
+                    }
+                    Err(why) => drop(to_window.send(ToWindow::NoTheme(why))),
+                },
+                FromWindow::OpenStyles(of) => drop(to_window.send(ToWindow::StylesHeld(self.styles.written.held(of)))),
+                FromWindow::TypedStyles(StylesOf::Graph, typed) => {
+                    self.styles.written.of_graph_is(typed, to_window.clone())
+                }
+                FromWindow::TypedStyles(StylesOf::Device, typed) => {
+                    let went = self.styles.written.of_device_is(&typed);
+                    if matches!(went, StylesWent::Saved(_)) {
+                        wanted.push(ForTheApp::StylesOfDevice);
+                    }
+                    let _ = to_window.send(ToWindow::StylesWent(StylesOf::Device, went));
+                }
+                FromWindow::LeavesTypedStyles => self.styles.written.gives_up(),
+                FromWindow::StylesInOwnProgram(of) => match self.styles.written.file(of, &self.folder) {
+                    Ok(file) => wanted.push(ForTheApp::OpenFile(file)),
+                    Err(why) => drop(to_window.send(ToWindow::StylesWent(of, StylesWent::Waits(why)))),
+                },
                 FromWindow::OwnStyles { are_off } => wanted.push(ForTheApp::OwnStyles { are_off }),
                 FromWindow::Resize(steps) => self.device.resize(steps),
                 FromWindow::PlayFile(file) => wanted.push(ForTheApp::PlayFile(file)),

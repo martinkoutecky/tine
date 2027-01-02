@@ -65,6 +65,14 @@ pub(crate) fn cannot_old_engine(language: InLanguage, needs: &str, has: &str) ->
         ),
     }
 }
+pub(crate) fn cannot_start(language: InLanguage) -> String {
+    match language {
+        InLanguage::English => "Tine can’t start.",
+        InLanguage::Chinese => "Tine 无法启动。",
+        InLanguage::Persian => "Tine باز نمی‌شود.",
+    }
+    .into()
+}
 pub(crate) fn cannot_window(language: InLanguage) -> String {
     match language {
         InLanguage::English => "Tine couldn’t open a window.",
@@ -651,6 +659,17 @@ pub(crate) fn graph_no_notes(language: InLanguage, folder: &str) -> String {
         InLanguage::Chinese => format!("{folder} 中没有笔记，即没有 Markdown 或 Org 文件。要从头开始，请新建图谱或选择空文件夹。"),
         InLanguage::Persian => format!(
             "در {folder} یادداشتی نیست، یعنی هیچ فایل Markdown یا Org. برای آغازی تازه، گرافی بسازید یا پوشه‌ای خالی برگزینید."
+        ),
+    }
+}
+pub(crate) fn graph_no_socket(language: InLanguage, why: &str) -> String {
+    match language {
+        InLanguage::English => format!(
+            "Other programs can't reach this graph while it is open here: neither the command line nor another start of Tine. All else works, and your notes are saved. Why: {why}"
+        ),
+        InLanguage::Chinese => format!("此图谱在这里打开期间，其他程序无法访问它：命令行和再次启动的 Tine 都不行。其余一切正常，你的笔记会照常保存。原因：{why}"),
+        InLanguage::Persian => format!(
+            "تا وقتی این گراف اینجا باز است، برنامه‌های دیگر به آن دسترسی ندارند: نه خط فرمان و نه اجرای دوبارهٔ Tine. بقیهٔ چیزها کار می‌کند و یادداشت‌های شما ذخیره می‌شوند. دلیل: {why}"
         ),
     }
 }

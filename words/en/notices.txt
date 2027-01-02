@@ -99,3 +99,4 @@ styles.unreadAll = Your styles (logseq/custom.css) can’t be read, so none of t
 styles.web = Your styles (logseq/custom.css) ask for something from the web. Tine doesn’t fetch it, as its address could tell others which pages you look at. The rest of them works.
 plainStart.with = Keep my styles
 plainStart.without = Without my styles
+styles.typed = What you last wrote in your own styles isn’t in their file yet. Open them, and it is saved, or you choose.

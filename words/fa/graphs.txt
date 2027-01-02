@@ -106,6 +106,8 @@ graph.database = {folder} گراف پایگاه‌داده‌ای Logseq است.
 graph.noNotes = در {folder} یادداشتی نیست، یعنی هیچ فایل Markdown یا Org. برای آغازی تازه، گرافی بسازید یا پوشه‌ای خالی برگزینید.
 # en: {folder} lies inside {graph}, which is open. Close that first.
 graph.within = {folder} درون {graph} است که باز است. نخست آن را ببندید.
+# en: Other programs can't reach this graph while it is open here: neither the command line nor another start of Tine. All else works, and your notes are saved. Why: {why}
+graph.noSocket = تا وقتی این گراف اینجا باز است، برنامه‌های دیگر به آن دسترسی ندارند: نه خط فرمان و نه اجرای دوبارهٔ Tine. بقیهٔ چیزها کار می‌کند و یادداشت‌های شما ذخیره می‌شوند. دلیل: {why}
 # en: {graph}, which is open, lies inside {folder}. Close that first.
 graph.around = {graph} که باز است درون {folder} قرار دارد. نخست آن را ببندید.
 # en: A folder can't have this name on every system. It must not be empty or longer than 255 letters, begin with a dot, end with a dot or a blank, or contain / \ < > : " | ? *; and Windows keeps a few names for itself, such as CON.

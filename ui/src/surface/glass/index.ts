@@ -9,6 +9,6 @@ export { difference } from "./redraw";
 export { titleAt } from "./look";
 export type { DrawBox, DrawSlot, InSlot, NameOfSlot, SlotOf } from "./slots";
 export type { FoundPart } from "./found";
-export { type Drawing, Glass, type Habits, type Hands, type InBlock, type Point, type Pressed, type Sees, type SelectedText, type Target } from "./glass";
+export { type AtRest, type Drawing, Glass, type Habits, type Hands, type InBlock, type Point, type Pressed, type Sees, type SelectedText, type Target, type Way } from "./glass";
 export type { Kin } from "./layout";
 export type { OnPicture } from "./picture";

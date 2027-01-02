@@ -104,6 +104,11 @@ pub fn table_of_children(block: &Block, kind: Kind) -> Option<QueryText> {
         .map(|query| QueryText { asks_nothing: false, ..query })
 }
 
+/// Does the block show what is under it as a grid (09)? Also one with a query: that is not asked then, and its text stays.
+pub fn is_grid(block: &Block, kind: Kind) -> bool {
+    block.whole_text().contains("grid") && Looks::read(block, kind, true).blocks.view == Some(View::Grid)
+}
+
 /// More in one block stay as they are written.
 const MOST: usize = 20;
 const MACROS: [(&str, Language); 2] = [("query", Language::Logseq), ("tine-query", Language::Tine)];

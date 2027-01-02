@@ -1,5 +1,5 @@
 //! Tine can't begin on this system. Whoever started it with a press on its picture reads no terminal, so a box of the system says it.
-use doors::{Cannot, Graphs};
+use doors::Cannot;
 
 /// The oldest that has all our pages ask for, as Safari 17.4 and so macOS 14.4 (app/Info.plist).
 #[cfg(target_os = "linux")]
@@ -23,8 +23,8 @@ pub(crate) fn engine() -> Option<Cannot> {
 }
 
 /// Comes back when he has closed the box.
-pub(crate) fn says(all: &Graphs, why: &Cannot) {
-    let [what, about] = all.says_cannot(why);
+pub(crate) fn says(why: &Cannot) {
+    let [what, about] = why.says();
     eprintln!("tine: {what} {about}");
     #[cfg(target_os = "linux")]
     if gtk::init().is_ok() {
@@ -37,5 +37,8 @@ pub(crate) fn says(all: &Graphs, why: &Cannot) {
         told.run();
     }
     #[cfg(not(target_os = "linux"))]
-    rfd::MessageDialog::new().set_level(rfd::MessageLevel::Error).set_title(what).set_description(about).show();
+    {
+        let told = rfd::MessageDialog::new().set_level(rfd::MessageLevel::Error).set_title("Tine Next");
+        told.set_description(format!("{what}\n\n{about}")).show();
+    }
 }

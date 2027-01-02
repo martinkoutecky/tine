@@ -70,12 +70,15 @@ html[dir=rtl] .setting select { background-position: left 9px center; }
   .settings [role=tablist] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .settings > header { padding: 10px 14px; }
 }
-.theme-cards { order: 2; flex-basis: 100%; display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 10px; padding-block: 4px; }
-.theme-cards > button { border: 1px solid var(--line); border-radius: var(--round-box); overflow: hidden; background: var(--back); color: var(--text); text-align: start; }
-.theme-cards > button > i { display: block; height: 78px; background: no-repeat linear-gradient(var(--text) 0 0) 50% 12px / 62% 6px, no-repeat linear-gradient(var(--quiet) 0 0) 42% 30px / 46% 3px, no-repeat linear-gradient(var(--link) 0 0) 50% 40px / 30% 3px,
+.theme-cards { order: 2; flex-basis: 100%; display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 10px; align-items: start; padding-block: 4px; }
+.theme-cards [role="radio"] { display: block; width: 100%; border: 1px solid var(--line); border-radius: var(--round-box); overflow: hidden; background: var(--back); color: var(--text); text-align: start; }
+.theme-cards [role="radio"] > i { display: block; height: 78px; background: no-repeat linear-gradient(var(--text) 0 0) 50% 12px / 62% 6px, no-repeat linear-gradient(var(--quiet) 0 0) 42% 30px / 46% 3px, no-repeat linear-gradient(var(--link) 0 0) 50% 40px / 30% 3px,
   no-repeat linear-gradient(var(--tag) 0 0) 78% 40px / 14% 3px, no-repeat linear-gradient(var(--todo) 0 0) 24% 54px / 12% 7px, no-repeat linear-gradient(var(--quiet) 0 0) 62% 56px / 40% 3px, no-repeat linear-gradient(var(--side) 0 0) 0 0 / 14% 100%, var(--back); }
-.theme-cards > button > span { display: block; padding: 7px 9px; border-top: 1px solid var(--line); font-size: var(--less); font-weight: 600; }
-.theme-cards > button[aria-checked="true"] { outline: 2px solid var(--accent); }
+.theme-cards [role="radio"] > span { display: block; padding: 7px 9px; border-top: 1px solid var(--line); font-size: var(--less); font-weight: 600; }
+.theme-cards [role="radio"][aria-checked="true"] { outline: 2px solid var(--accent); }
+.theme-cards > .made { position: relative; }
+.theme-cards > .made > .picture:of(parts/icon) { position: absolute; top: 2px; inset-inline-end: 2px; }
+.theme-cards > .takes { min-height: 60px; padding: 0 12px; border: 1px dashed var(--line); border-radius: var(--round-box); color: var(--accent); }
 /* an accent: a dot as it will be in the theme that holds; the first one is the theme's own */
 .hues { display: flex; flex-wrap: wrap; gap: 8px; }
 .hues > button { width: 22px; height: 22px; border-radius: var(--round-full); border: 1px solid var(--line); background: var(--accent); }

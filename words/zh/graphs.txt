@@ -106,6 +106,8 @@ graph.database = {folder} 是 Logseq 的数据库图谱。Tine 只处理由 Mark
 graph.noNotes = {folder} 中没有笔记，即没有 Markdown 或 Org 文件。要从头开始，请新建图谱或选择空文件夹。
 # en: {folder} lies inside {graph}, which is open. Close that first.
 graph.within = {folder} 位于已打开的 {graph} 内部。请先关闭后者。
+# en: Other programs can't reach this graph while it is open here: neither the command line nor another start of Tine. All else works, and your notes are saved. Why: {why}
+graph.noSocket = 此图谱在这里打开期间，其他程序无法访问它：命令行和再次启动的 Tine 都不行。其余一切正常，你的笔记会照常保存。原因：{why}
 # en: {graph}, which is open, lies inside {folder}. Close that first.
 graph.around = 已打开的 {graph} 位于 {folder} 内部。请先关闭前者。
 # en: A folder can't have this name on every system. It must not be empty or longer than 255 letters, begin with a dot, end with a dot or a blank, or contain / \ < > : " | ? *; and Windows keeps a few names for itself, such as CON.

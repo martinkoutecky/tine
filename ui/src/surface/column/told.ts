@@ -1,6 +1,6 @@
-// What the shell has been told of a column: which pages it shows, or which block, and which rows on the screen hold a query. It answers by
+// What the shell has been told of a column: which pages it shows, or which block, which rows on the screen hold a query, and the grids. It answers by
 // putting something under them (`Column.foot`), so nothing is told before the pages themselves stand on the screen.
-import type { GivenId, PageId, PageName, QueryRow } from "../../channel";
+import type { GivenId, Grid, PageId, PageName, QueryRow } from "../../channel";
 import type { Column } from "../column";
 import type { Glass } from "../glass";
 import type { Window } from "../window";
@@ -25,6 +25,8 @@ export interface ToldThere {
   readonly alone: Alone | null;
   /** The rows with a query that have been on the screen or near it since they are there. */
   readonly queries: readonly QueryRow[];
+  /** The blocks that show what is under them as a grid. */
+  readonly grids: readonly Grid[];
   /** The row of a query he is on, or the one under which he is in an answer. */
   queryHere(): QueryRow | null;
   /** From now on this one is changed from beside its text, so it is told at once, also with the cursor in its row. */
@@ -40,6 +42,7 @@ export class Told implements ToldThere {
   given: readonly GivenPage[] = [];
   alone: Alone | null = null;
   queries: readonly QueryRow[] = [];
+  grids: readonly Grid[] = [];
   /** The pages are not on the screen yet. */
   isEarly = false;
   private readonly seen = new Set<string>();
@@ -71,6 +74,10 @@ export class Told implements ToldThere {
       [this.given, this.alone] = [[], null];
       this.window.around.given(this.column);
     }
+    if (this.grids.length) {
+      this.grids = [];
+      this.window.around.grids(this.column);
+    }
     if (!this.queries.length) return;
     this.queries = [];
     this.window.around.queries(this.column);
@@ -93,9 +100,18 @@ export class Told implements ToldThere {
     this.window.around.given(this.column);
   }
 
-  /** A row that one writes in still has the query that it had before. */
-  tellsQueries(): void {
+  /** What stood under a block as an answer or as a grid is told off before the other is told. */
+  tellsBoxes(): void {
     if (this.isToWait) return;
+    const grids = this.stand.all.flatMap((section) => this.window.near.grids(section));
+    const old = this.grids;
+    const isSame = JSON.stringify(grids) === JSON.stringify(old);
+    this.grids = grids;
+    this.tellsQueries(new Set(old.map(keyOf)));
+    if (!isSame) this.window.around.grids(this.column);
+  }
+  /** A row that one writes in still has the query that it had before; not that of `wereGrids`, which had none. */
+  private tellsQueries(wereGrids: ReadonlySet<string>): void {
     const there = this.stand.all.flatMap((section) => this.window.near.queries(section));
     if (!there.length && !this.queries.length) return;
     const { caret } = this.glass().target;
@@ -105,7 +121,7 @@ export class Told implements ToldThere {
     for (const row of this.seen) if (!has.has(row)) this.seen.delete(row);
     const now = there.flatMap((row) => {
       const key = keyOf(row);
-      const isWritten = row.query.language !== "Under" && !this.besides.has(key) && !!caret && keyOf(caret) === key;
+      const isWritten = row.query.language !== "Under" && !this.besides.has(key) && !wereGrids.has(key) && !!caret && keyOf(caret) === key;
       const before = isWritten ? old.get(key) : row;
       return before && this.seen.has(key) ? [{ ...before, folded: row.folded }] : []; // the fold is no letter one is writing
     });

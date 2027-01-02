@@ -207,3 +207,5 @@ notice.cameBack = 此窗口突然停止运行，已重新加载。停止前一�
 notice.cameBackWhole = 此窗口突然停止运行，已重新加载。你输入的内容没有任何丢失。
 # en: This window has stopped again. What you typed last is not saved yet:
 notice.notSaved = 此窗口又停止运行了。你最后输入的内容尚未保存：
+# en: What you last wrote in your own styles isn’t in their file yet. Open them, and it is saved, or you choose.
+styles.typed = 你上次在自己的样式中写的内容还没有存入文件。打开后会保存，或由你选择。

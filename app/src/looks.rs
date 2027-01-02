@@ -29,17 +29,35 @@ pub(crate) fn ground(app: &AppHandle, dress: &Dress) -> Option<Color> {
         Look::Dark => true,
         Look::AsTheSystem => system_is_dark(app)?,
     };
-    let (light, dark) = grounds(dress.colours)?;
-    Some(if is_dark { dark } else { light })
+    let (light, dark) = grounds(&dress.colours)?;
+    let made = dress.made.as_ref().and_then(|made| {
+        let colours = if is_dark { &made.dark } else { &made.light };
+        written_as(colours.get("--ls-primary-background-color")?)
+    });
+    Some(made.unwrap_or(if is_dark { dark } else { light }))
 }
 
-fn grounds(colours: Theme) -> Option<(Color, Color)> {
+/// Of one made by others those of Tine, which it may have left as they are.
+fn grounds(colours: &Theme) -> Option<(Color, Color)> {
     let styles = match colours {
-        Theme::Tine => TINE,
+        Theme::Tine | Theme::Made(_) => TINE,
         other => THEMES.split_once(&format!("[data-colours=\"{other:?}\"] {{"))?.1,
     };
     let (light, dark) = styles.split_once("--back: light-dark(")?.1.split_once(')')?.0.split_once(", ")?;
     Some((colour(light)?, colour(dark)?))
+}
+
+/// Any plain colour, as a theme may have it. What can be seen through stands on the page's own ground, which isn't known here.
+fn written_as(written: &str) -> Option<Color> {
+    let Some((_, numbers)) = written.split_once('(') else { return colour(written) };
+    let mut numbers =
+        numbers.trim_end_matches(')').split([',', '/', ' ']).filter(|part| !part.is_empty()).map(|part| {
+            let of = part.strip_suffix('%').map_or(1.0, |_| 2.55);
+            Some((part.trim_end_matches('%').parse::<f64>().ok()? * of).round().clamp(0.0, 255.0))
+        });
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // it is between 0 and 255
+    let mut next = || numbers.next().flatten().map(|n| n as u8);
+    Some(Color(next()?, next()?, next()?, 255))
 }
 
 /// `#1a1b1e` or `#fff`.
@@ -107,9 +125,10 @@ mod tests {
     #[test]
     fn each_theme_has_its_two_grounds() {
         for colours in [Theme::Tine, Theme::Nord, Theme::Solarized, Theme::Gruvbox, Theme::Soft] {
-            let found = grounds(colours);
+            let found = grounds(&colours);
             assert!(found.is_some_and(|(light, dark)| light.0 > dark.0), "{colours:?}: {found:?}");
         }
-        assert_eq!(grounds(Theme::Tine), Some((Color(255, 255, 255, 255), Color(0x1a, 0x1b, 0x1e, 255))));
+        assert_eq!(written_as("rgba(12, 100%, 0, 0.5)"), Some(Color(12, 255, 0, 255)));
+        assert_eq!(grounds(&Theme::Tine), Some((Color(255, 255, 255, 255), Color(0x1a, 0x1b, 0x1e, 255))));
     }
 }

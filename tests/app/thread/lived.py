@@ -53,7 +53,8 @@ SEEN = """((own, classes, sightOnly) => {
       const c = getComputedStyle(e, which).content;
       if (c && c !== 'none' && c !== 'normal' && c !== '""') said.push(`${which}=${clean(c)}`);
     }
-    if (e.style.cssText) said.push(`style=${e.style.cssText}`);
+    const style = css.display === 'inline' ? e.style.cssText.replace(/(^| )height: [^;]+;/, '').trim() : e.style.cssText; // a word among words has the height of its line, whatever it is given
+    if (style) said.push(`style=${style}`);
     if (e.tagName === 'svg') said.push(e.innerHTML);
     const words = clean([...e.childNodes].filter((n) => n.nodeType === 3).map((n) => n.data).join('')).trim();
     if (words) said.push(`${css.color}${css.opacity === '1' ? '' : ' faint ' + css.opacity}${css.textDecorationLine === 'none' ? '' : ' ' + css.textDecorationLine}`);

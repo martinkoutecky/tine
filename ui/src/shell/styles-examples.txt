@@ -1,0 +1,20 @@
+:root {
+  --ls-link-text-color: #0b6e4f;
+  --tine-tag-color: #a8480f;
+}
+
+:root {
+  --tine-content-font: Georgia, serif;
+  --tine-font-size: 17px;
+  --tine-content-width: 760px;
+}
+
+.tag[data-ref="important"] {
+  color: white;
+  background: #b3261e;
+  border-radius: 4px;
+}
+
+[data-theme="dark"] strong {
+  color: #ffd479;
+}

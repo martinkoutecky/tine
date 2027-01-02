@@ -2009,6 +2009,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "mac"
+version = "0.1.0"
+dependencies = [
+ "dispatch2",
+ "objc2",
+ "objc2-app-kit",
+ "objc2-foundation",
+ "objc2-web-kit",
+]
+
+[[package]]
 name = "make"
 version = "0.1.0"
 dependencies = [
@@ -3847,6 +3858,7 @@ dependencies = [
  "gdkwayland",
  "gtk",
  "httparse",
+ "mac",
  "open",
  "rfd",
  "tauri",

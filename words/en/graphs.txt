@@ -62,6 +62,7 @@ graph.unread = {folder} can't be read: {why}
 graph.database = {folder} is a database graph of Logseq. Tine works with graphs of Markdown and Org files.
 graph.noNotes = There are no notes in {folder}, that is, no Markdown or Org files. To begin anew, create a graph or choose an empty folder.
 graph.within = {folder} lies inside {graph}, which is open. Close that first.
+graph.noSocket = Other programs can't reach this graph while it is open here: neither the command line nor another start of Tine. All else works, and your notes are saved. Why: {why}
 graph.around = {graph}, which is open, lies inside {folder}. Close that first.
 graph.badName = A folder can't have this name on every system. It must not be empty or longer than 255 letters, begin with a dot, end with a dot or a blank, or contain / \ < > : " | ? *; and Windows keeps a few names for itself, such as CON.
 graph.nameTaken = There is something at {folder} already. Choose another name, or open that folder.

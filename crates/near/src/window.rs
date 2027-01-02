@@ -77,6 +77,10 @@ impl Window {
     pub fn queries(&self, section: u32) -> JsValue {
         to_js(&self.0.queries(section))
     }
+    #[wasm_bindgen(unchecked_return_type = "Grid[]")]
+    pub fn grids(&self, section: u32) -> JsValue {
+        to_js(&self.0.grids(section))
+    }
     #[wasm_bindgen(unchecked_return_type = "Matches")]
     pub fn find(
         &mut self,
@@ -419,8 +423,9 @@ impl Window {
     pub fn is_numbered(&self, #[wasm_bindgen(unchecked_param_type = "BlockId")] block: &JsValue) -> bool {
         self.0.is_numbered(from_js(block))
     }
-    pub fn is_table(&self, #[wasm_bindgen(unchecked_param_type = "BlockId")] block: &JsValue) -> Option<bool> {
-        self.0.is_table(from_js(block))
+    #[wasm_bindgen(unchecked_return_type = "Shape | null")]
+    pub fn shape(&self, #[wasm_bindgen(unchecked_param_type = "BlockId")] block: &JsValue) -> JsValue {
+        to_js(&self.0.shape(from_js(block)))
     }
 
     #[wasm_bindgen(unchecked_return_type = "Copied | null")]

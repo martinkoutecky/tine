@@ -1,7 +1,7 @@
 //! Several graphs in one process (N16): which graph a window is of, what the list of graphs asks for, and what follows when a
 //! graph has no window any more.
 use crate::ask::{self, Answer, Means, Question, has_windows};
-use crate::{close, inspectable, open, open_box, stays_for_the_copied};
+use crate::{close, inspectable, leaves, open, open_box, stays_for_the_copied};
 use doors::{Choice, Failure, First, Graphs, Held, LastQuestion, Listed, Opened, Wanted, Wants, Windows};
 #[cfg(target_os = "linux")]
 use gdkwayland::WaylandDisplay;
@@ -94,6 +94,13 @@ pub(crate) fn comes_forward(window: &Window) {
     let _ = window.unminimize();
     let _ = window.set_focusable(true); // one that was made behind another takes no focus on Linux until it is drawn
     let _ = window.set_focus();
+}
+
+/// The window he had last, also if it was put away.
+#[cfg(target_os = "macos")]
+pub(crate) fn front_comes(app: &AppHandle) {
+    let front = graphs(app).front().and_then(|windows| app.get_window(&windows.front_name()?));
+    front.or_else(|| app.get_window(CHOICE)).iter().for_each(comes_forward);
 }
 
 /// His own styles may hide everything, and this question is no page that they reach. The windows come meanwhile.
@@ -296,7 +303,10 @@ fn folder_box(over: &Webview, title: &str, choose: &str, cancel: &str, chosen: i
 #[cfg(not(target_os = "linux"))]
 fn folder_box(over: &Webview, title: &str, _: &str, _: &str, chosen: impl Fn(Option<PathBuf>) + Send + 'static) {
     let asked = rfd::AsyncFileDialog::new().set_title(title).set_parent(&over.window()).pick_folder();
-    tauri::async_runtime::spawn(async move { chosen(asked.await.map(|folder| folder.path().to_path_buf())) });
+    tauri::async_runtime::spawn(async move {
+        let folder = asked.await;
+        chosen(folder.map(|folder| folder.path().to_path_buf()));
+    });
 }
 
 // ---- The end of a graph, and of the program
@@ -306,6 +316,15 @@ static KEEPS_THE_COPIED: AtomicBool = AtomicBool::new(false);
 
 /// How often it is looked whether what is waited for is over.
 const STILL: Duration = Duration::from_millis(500);
+
+/// He quits before he has chosen a graph.
+pub(crate) fn ends_the_choice(app: &AppHandle) {
+    match app.get_window(CHOICE) {
+        Some(choice) => drop(choice.destroy()),
+        None if graphs(app).all().is_empty() => ends(app.clone()),
+        None => {}
+    }
+}
 
 /// A window has gone. A graph without one is let go when it is saved: while he works in another graph it is waited for that, and
 /// he is told; with the last window of all, he is asked (chapter 12). When all are let go the program ends. When the system ends
@@ -327,7 +346,7 @@ pub(crate) fn ends(app: AppHandle) {
                 }
             }
             if !has_windows(&app) && graphs.is_over() {
-                return if KEEPS_THE_COPIED.load(Relaxed) { stays_for_the_copied(&app) } else { app.exit(0) };
+                return if KEEPS_THE_COPIED.load(Relaxed) { stays_for_the_copied(&app) } else { leaves(&app) };
             }
             if graphs.without_windows().is_empty() {
                 graphs.ends_not_yet();
@@ -374,7 +393,7 @@ fn ask_whether_to_end(app: &AppHandle, held: &Arc<Held>, LastQuestion { question
     ];
     let name = "unsaved";
     if !ask::ask(app, None, Question { name: name.to_owned(), asks: question, about, answers }) {
-        return app.exit(0); // the program's log says it (`Held::close`)
+        return leaves(app); // the program's log says it (`Held::close`)
     }
     while is_open.load(Relaxed) {
         // it goes by itself when everything is saved after all, or a window is there again

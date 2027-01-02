@@ -18,8 +18,8 @@ pub(crate) struct Made {
     pub(crate) sources: Vec<(Source, Option<Found>)>,
     /// The section and all in it.
     pub(crate) used: Vec<u32>,
-    /// Places only. A change between plain text, query and table makes all rows anew (see is_table in other_words).
-    pub(crate) queries: Vec<usize>,
+    /// Places only. A change between plain text, query, table and grid makes all rows anew (see shape in other_words).
+    pub(crate) boxes: Vec<usize>,
     /// For the offer to carry tasks from this day. Belongs to the section's own page in pages.
     pub(crate) open_tasks: std::cell::OnceCell<bool>,
     pub(crate) by: By,
@@ -109,11 +109,10 @@ impl Near {
             !section.look.folds.contains_key(&b) && said.is_some_and(|s| !s.folded)
         };
         // its row stands there only as long as the cursor is in it
-        let is_table = |b: BlockId| self.is_table(b) == Some(true);
         section.look.root != Some(row)
             && self.sayings.last(row).is_some_and(|s| s.embeds.is_empty())
             && is_open(row)
-            && above(page, at).into_iter().all(|b| is_open(b) && !is_table(b))
+            && above(page, at).into_iter().all(|b| is_open(b) && !self.is_box(b))
     }
 
     /// Makes the rows of these blocks again, wherever they stand in this section.
@@ -196,8 +195,8 @@ fn other_words(was: &Page, now: &Page) -> Option<Vec<usize>> {
         }
         let (a, b) = (Said::of(a, kind), Said::of(b, kind));
         *at > 0
-            && (a.folded, a.is_numbered, &a.author, &a.embeds, a.is_embed(), a.is_table())
-                == (b.folded, b.is_numbered, &b.author, &b.embeds, b.is_embed(), b.is_table())
+            && (a.folded, a.is_numbered, &a.author, &a.embeds, a.is_embed(), a.shape())
+                == (b.folded, b.is_numbered, &b.author, &b.embeds, b.is_embed(), b.shape())
     };
     differing.iter().all(is_alike).then_some(differing)
 }

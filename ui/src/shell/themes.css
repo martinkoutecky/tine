@@ -32,8 +32,13 @@
   --accent-light: 0.35; --accent-dark: 0.92; --sign-light: 0.365; --sign-dark: 0.92;
 }
 /* what follows from these in each of them */
-[data-colours]:not([data-colours="Tine"]) {
-  --on-colour: light-dark(var(--on-light), var(--on-dark)); --over: light-dark(var(--back), var(--side)); --bracket: var(--bullet); --code-ground: var(--raised);
+[data-colours="Made"] {
+  /* one made by others gives some colours (ui/public-names.ts); these follow from them, as they stand beside them */
+  --over: light-dark(var(--back), var(--side)); --bracket: var(--bullet); --fence-ground: var(--raised); --weak-link: color-mix(in oklab, var(--link) 60%, var(--quiet));
+  --on-colour: light-dark(var(--on-light), var(--on-dark)); --pdf-bg: var(--raised); --pdf-chrome: var(--side); --pdf-border: var(--line); --pdf-ink: var(--text); --pdf-muted: var(--quiet); --pdf-accent: var(--accent);
+}
+[data-colours]:not([data-colours="Tine"], [data-colours="Made"]) {
+  --on-colour: light-dark(var(--on-light), var(--on-dark)); --over: light-dark(var(--back), var(--side)); --bracket: var(--bullet); --code-ground: var(--raised); --fence-ground: var(--raised);
   --harm: light-dark(oklch(var(--accent-light) 0.16 27), oklch(var(--accent-dark) 0.12 27));
   --soft: 10%;
   --todo: light-dark(oklch(var(--sign-light) 0.17 25), oklch(var(--sign-dark) 0.105 25)); --doing: light-dark(oklch(var(--sign-light) 0.13 67), oklch(var(--sign-dark) 0.105 67));
@@ -42,6 +47,10 @@
   --note: var(--now); --tip: var(--done); --important: var(--later); --warning: var(--doing);
   --pdf-bg: var(--raised); --pdf-chrome: var(--side); --pdf-border: var(--line); --pdf-ink: var(--text); --pdf-muted: var(--quiet); --pdf-accent: var(--accent);
 }
+/* how one made by others has its letters, where he has chosen no style himself */
+:root[data-made_letters] { --page-font: "Iowan Old Style", "Palatino Linotype", Palatino, "TeX Gyre Pagella", "P052", Georgia, "Noto Serif", serif; }
+:root[data-made_days] { --day-size: 2.125em; --day-icon: 0px; }
+:root[data-made_line] { --text-line: calc(var(--given-line) / 16); }
 /* How titles and headings stand out, whatever the colours. Book: in letters with feet, a day larger and without its small calendar. */
 :root[data-style="Book"] { --title-font: "Twemoji", "Iowan Old Style", "Palatino Linotype", Palatino, "TeX Gyre Pagella", "P052", Georgia, "Noto Serif", serif; --title-size: 2em; --day-size: 2.125em; --day-icon: 0px; --title-line: 1.25; --heading-1: 1.8; --heading-2: 1.5; --heading-3: 1.25; }
 /* Dense: more of the text on one screen */
@@ -59,8 +68,9 @@
 :root[data-thread_colour="Quiet"] { --thread-ink: var(--quiet); }
 :root[data-thread="Branches"] { --guide-wide: var(--thread-wide); }
 :root[data-thread="Branches"]:not([data-thread_colour="Guides"]) { --guide-1: var(--thread-ink); --guide-2: var(--thread-ink); --guide-3: var(--thread-ink); --guide-4: var(--thread-ink); --guide-5: var(--thread-ink); --guide-6: var(--thread-ink); }
-:root[data-web_links="Dotted"] { --address-line: 1px dotted; }
-:root[data-web_links="Plain"] { --address-line: 0 none; }
+:root[data-embeds_shaded="true"] { --embed-shade: var(--embed-ground); }
+:root[data-web_links="Dotted"] { --address-line: underline dotted 1px; }
+:root[data-web_links="Plain"] { --address-line: none; }
 :root[data-missing_links="Dashed"] { --missing-line: underline dashed; }
 :root[data-missing_links="Alike"] .mark { --missing: var(--link); } /* not of the root: a block with a ground of its own has other colours for links */
 /* An accent from the settings: a hue, and how light it is from the theme. */

@@ -6,6 +6,7 @@
 //   where the keys were   where     | what is on its way          visit  | what keys wait for            waits
 //   what a command means  aims      | folding                     folds  | what a press does             mouse
 //   clipboard and files   transfer  | the words beside a text     says
+//   into a box and out    edges
 import type { Begun, BlockId, Caret, Chosen, Day, Done, Expects, Holding, InItsPlace, Incoming, LookChange, PageId, PageName, QueryRow, Rows, Shown, Stamped, What, Where } from "../channel";
 import { alone } from "../channel";
 import { say } from "../speech";
@@ -14,6 +15,7 @@ import { InRow } from "./column/in-row";
 import { Aims } from "./column/aims";
 import { Beginning } from "./column/begun";
 import type { Doing } from "./column/doing";
+import { Edges } from "./column/edges";
 import { Folds } from "./column/folds";
 import { type Head, Heads } from "./column/heads";
 import { Held } from "./column/held";
@@ -28,7 +30,7 @@ import { type Screen, Whereabouts } from "./column/where";
 import { type Ground, landed } from "./dragging";
 import { Fallen, type Fault, type Left } from "./fallen";
 import { type Later, pageIn, pageOf, type Reference } from "./later";
-import { afterPaint, type Bar, difference, fallenTurn, Glass, isAsideKey, type DrawBox, type DrawSlot, type Drawing, type FoundPart, type Habits, type Hands, type InBlock, type Kin, type Landing, type Point, pressedAt, type RowOf, type Says, type Section, type Sees, type StandsFor, type Turn, type WaitingKey, wordsOf } from "./glass";
+import { afterPaint, type Bar, difference, fallenTurn, Glass, isAsideKey, type DrawBox, type DrawSlot, type Drawing, type FoundPart, type Habits, type Hands, type InBlock, type Kin, type Landing, type Point, pressedAt, type RowOf, type Says, type Section, type Sees, type StandsFor, type Turn, type WaitingKey, type AtRest, wordsOf } from "./glass";
 import { inOne, NOTHING, now, type Window } from "./window";
 
 /** Something has gone wrong in drawing the column that stands in this element (W17). */
@@ -49,6 +51,7 @@ export class Column implements Hands, Ground {
   readonly folds: Folds;
   readonly mouse: Mouse;
   readonly transfer: Transfer;
+  readonly edges: Edges;
   readonly says: Says = SAYS;
   private glass: Glass;
   private readonly parent: HTMLElement;
@@ -57,13 +60,13 @@ export class Column implements Hands, Ground {
   readonly told: ToldThere;
   private readonly tells: Told;
   private readonly begins: Beginning;
-  private queriesDue = false;
+  private boxesDue = false;
   /** Something that was sought is marked in it. */
   private hasFound = false;
   private readonly waits: Waits;
   /** Only what was typed for its pages is still to be written there; then it goes (`Window.aside`). */
   readonly isAside: boolean;
-  /** It shows only the words of one block, in a cell of a table, which takes these keys: true, if one is for it. */
+  /** It shows one block in a cell of a table or a grid, which takes these keys: true, if one is for it. */
   readonly ofCell: ((name: string) => boolean) | null;
   private life = new AbortController();
   /** A split reuses its column across tabs. Work belongs to the visit that began it. */
@@ -118,8 +121,9 @@ export class Column implements Hands, Ground {
     this.folds = new Folds(window, this.stand, this.aims, glass, does);
     this.mouse = new Mouse(window, this.inRow, this.aims, this.folds, this, glass, does);
     this.transfer = new Transfer(window, this.stand, this.inRow, this.aims, this.waits, this, isAside, glass, does);
-    this.heads = new Heads(window, this.stand, this.held, this, head, () => this.visit, (heads, isNew) => this.showHeads(heads, isNew));
+    this.heads = new Heads(window, this.stand, this.held, this, ofCell !== null, head, () => this.visit, (heads, isNew) => this.showHeads(heads, isNew));
     this.told = this.tells = new Told(window, this.stand, this, glass);
+    this.edges = new Edges(window, this.stand, this.where, glass, () => this.takesKeys());
     this.begins = new Beginning(window, this, glass);
     this.parent = parent;
     this.glass = new Glass(parent, this);
@@ -176,18 +180,29 @@ export class Column implements Hands, Ground {
     this.window.follow();
   }
 
-  /** The words of this block and nothing else, with the cursor behind them; at once, if the page is there. */
-  showWords(name: PageName, page: PageId, block: BlockId): void {
+  /** How a section looks at rest; nothing of it stands here. */
+  atRest(into: HTMLElement, section: number): AtRest {
+    return this.glass.atRest(into, section);
+  }
+
+  /**
+   * This block in a cell: its words and nothing else, or with all that is under it. At once, if the page is there. `isMeant`: he goes there,
+   * and the cursor stands behind its words.
+   */
+  showCell(name: PageName, page: PageId, block: BlockId, { isWords, isMeant }: { readonly isWords: boolean; readonly isMeant: boolean }): void {
+    this.isWords = isWords;
     this.visit = new Visit({ names: [name], showing: {} });
     this.keysWait();
-    this.takesKeys();
-    this.glass.focus();
-    this.stand.showsWords(name, page, block);
+    if (isMeant) this.takesKeys(), this.glass.focus();
+    else this.keysGoElsewhere();
+    this.stand.showsOne(name, page, block, isWords);
     this.visit.isNamed = true;
     this.drawHeads();
     this.present();
     this.window.follow();
   }
+  /** Only the words of its block are there: nothing comes before or behind them. */
+  isWords = false;
   /** What is typed next stands instead of what there is. */
   replaces(text: string): void {
     this.presses([{ overAll: true }, text]);
@@ -640,10 +655,16 @@ export class Column implements Hands, Ground {
   /** From a button or a menu, without a target in the text (else `section`): the cursor goes where the answer says, and is seen, unless this `row` is to stand still. */
   wish(what: What, section: number | null = null, row: RowOf | null = null): void {
     this.glass.settle();
+    this.marksToggled(what);
     const sees = row ?? "cursorIfMoved";
     if (this.glass.keysWait && !this.glass.isPlaying) this.glass.inTurn({ wish: what, section: section ?? 0, sees }); // he pressed it behind them
     else this.draw(this.part(this.window.wish(what, "Nothing", this, section)), sees);
     if (!this.window.isLent) this.glass.focus();
+  }
+
+  private marksToggled(what: What): void {
+    const blocks = "Tick" in what ? [what.Tick.block] : "Switch" in what ? [what.Switch.block] : "Cycle" in what ? what.Cycle.blocks : "SetState" in what ? what.SetState.blocks : [];
+    if (blocks.length) this.glass.toggles(blocks);
   }
 
   /** Select all, step by step; false: there is nothing here. */
@@ -672,6 +693,7 @@ export class Column implements Hands, Ground {
     const wish = what && aim?.instead ? { Instead: { letters: aim.instead, then: what } } : what;
     // from a menu he may be far from the cursor; and what is folded stands still
     const sees = !aim ? "cursor" : on && what && "Fold" in what ? { section: on.section, block: on.blocks[0]! } : "cursorIfMoved";
+    if (what) this.marksToggled(what);
     if (wish) this.draw(this.part(this.wished(wish, expects, on?.section ?? null)), sees);
     if (what && "Complete" in what) this.begins.byOfCommand();
     return what !== null || on !== null;
@@ -765,7 +787,7 @@ export class Column implements Hands, Ground {
   private arrived(section: number): void {
     const { visit } = this;
     visit.arriving = null;
-    const [row] = this.ofCell ? this.window.rows(section) : [];
+    const [row] = this.ofCell && this.takes ? this.window.rows(section) : [];
     if (row) {
       this.draw(this.caret({ section, block: row.block, at: row.text.length }, null), "cursor");
       return this.keysWait();
@@ -796,7 +818,7 @@ export class Column implements Hands, Ground {
       if (signal.aborted || this.window.isGone || !this.tells.isEarly) return;
       this.tells.isEarly = false;
       this.tells.tellsPages();
-      this.tells.tellsQueries();
+      this.tells.tellsBoxes();
     };
     if (document.hidden || this.isAway || this.isAside) queueMicrotask(open);
     else {
@@ -830,7 +852,7 @@ export class Column implements Hands, Ground {
   }
   playsNext(): void {
     if (!this.glass.isNextAside) this.visit.going = null; // he goes on by these; who goes back once more has still been where he was
-    const homeless = this.takesCursor() ? [] : this.glass.takeWaiting(0, this.glass.nextPlace());
+    const homeless = this.glass.isNextAimed || this.takesCursor() ? [] : this.glass.takeWaiting(0, this.glass.nextPlace());
     if (homeless.length) return this.offers(homeless);
     this.glass.playsNext();
     if (this.signal.aborted) this.offersBack(); // by that one, while he was elsewhere already
@@ -983,18 +1005,17 @@ export class Column implements Hands, Ground {
   }
 
   private drawHeads(): void {
-    if (this.ofCell) return this.heads.drawBare();
     this.heads.draw();
-    queueMicrotask(() => this.tells.tellsPages()); // who hears it may give a foot at once
+    if (!this.ofCell) queueMicrotask(() => this.tells.tellsPages()); // who hears it may give a foot at once
   }
 
-  /** Something has changed, perhaps a line that is no row's: how an answer looks, or that a block is a table. */
+  /** Something has changed, perhaps a line that is no row's: how an answer looks, or that a block is a table or a grid. */
   seen(): void {
-    if (this.queriesDue || this.isAway) return;
-    this.queriesDue = true;
+    if (this.boxesDue || this.isAway) return;
+    this.boxesDue = true;
     queueMicrotask(() => {
-      this.queriesDue = false;
-      this.tells.tellsQueries();
+      this.boxesDue = false;
+      this.tells.tellsBoxes();
     });
   }
   /** Of the page to which the rows of this section belong. */
@@ -1185,7 +1206,7 @@ export class Column implements Hands, Ground {
   // --- the clipboard
 
   key(name: string): boolean {
-    if (this.ofCell && (name === "backspace" || name === "delete")) return true; // at its ends: there is no other row
+    if (this.isWords && (name === "backspace" || name === "delete")) return true; // at its ends: there is no other row
     return this.window.around.key(name, this);
   }
   /** The key that is being done now has waited here. */

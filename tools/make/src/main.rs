@@ -43,6 +43,8 @@ fn messages(types: &mut Types) {
     types.visit::<near::Children>();
     types.visit::<near::Embed>();
     types.visit::<near::QueryRow>();
+    types.visit::<near::Grid>();
+    types.visit::<near::Shape>();
     types.visit::<near::Folding>();
     types.visit::<near::Matches>();
     types.visit::<page::Mark>();

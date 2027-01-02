@@ -129,7 +129,7 @@ def test_the_menu_of_a_tab(apps):
 
 
 BLOCK = ["Insert block above", "Copy block ref", "Copy block embed", "Copy link to block", "Favorite block", "Copy block", "Copy / export as…", "Cut block", "Duplicate", "Numbered list",
-         "Show children as table", "Move or sort…", "Task…", "Make a template…", "Delete block"]
+         "Show children as table", "Show children as grid", "Move or sort…", "Task…", "Make a template…", "Delete block"]
 MOVING = ["Indent", "Outdent", "Move block up", "Move block down"]
 TASKS = ["Change the task's state", "Choose a priority", "Schedule", "Set a deadline"]
 
@@ -150,7 +150,7 @@ def test_the_menu_of_a_block(apps):
     assert within(app, w, "Move or sort…", **row) == MOVING
     in_text(w, "call bank")
     w.press("Escape", "shift+Up")
-    assert among(menu(app, w, **row), one) == [line for line in BLOCK if "as table" not in line], "of several none can be opened"
+    assert among(menu(app, w, **row), one) == [line for line in BLOCK if not line.startswith("Show children as")], "of several none can be opened"
     assert within(app, w, "Move or sort…", **row)[-1] == "Join selected blocks"
 
 

@@ -1,5 +1,5 @@
 // One for each window: holds `near`, sends the wishes, gives each column what is to be drawn in it (W1, T2).
-import type { Woken, Workspaces, Outside, Attach, BlockId, Seen, BackupId, BackupList, Begun, Bringing, CaptureKey, Caret, Compared, Core, DateKind, Device, Done, Embed, Expects, FromWindow, GitStatus, GivenId, Heard, Holding, InTrash, Incoming, KeptText, Lacks, Moment, NeverCame, News, OldText, OldTextSeen, OwnStyles, PageId, PageName, PluginFailed, PluginShown, ReadOnly, Reason, RestoreCut, Row, SectionPage, Settings, Shelf, Show, Shown, Stamped, Step, Told, Unsaved, Waiting, Waypoint, What, WouldDelete, WouldRestore, Zoomed, WhyThere } from "../channel";
+import type { Woken, Workspaces, Outside, Attach, BlockId, Seen, BackupId, BackupList, Begun, Bringing, CaptureKey, Caret, Compared, Core, DateKind, Device, Done, Embed, Expects, FromWindow, GitStatus, GivenId, Heard, Holding, InTrash, Incoming, KeptText, Lacks, Moment, NeverCame, News, NoTheme, OldText, OldTextSeen, OwnStyles, StylesHeld, StylesOf, StylesWent, PageId, PageName, PluginFailed, PluginShown, ReadOnly, Reason, RestoreCut, Row, SectionPage, Settings, Shelf, Show, Shown, Stamped, Step, Told, Unsaved, Waiting, Waypoint, What, WouldDelete, WouldRestore, Zoomed, WhyThere } from "../channel";
 import { alone, each } from "../channel";
 import type { Aim } from "./act";
 import { Clipboard } from "./clipboard";
@@ -10,6 +10,7 @@ import type { Head } from "./column/heads";
 import type { OnItsWay, Showing } from "./column/visit";
 import type { Reference } from "./later";
 import { Find, type Finding } from "./find";
+import { Picture } from "./picture";
 import { hearDrops } from "./dropping";
 import { say } from "../speech";
 import { type DrawBox, type DrawSlot, type Habits, type Offer, type Point, fallenTurn, hasWaited, pressAgain, type Turn, type WaitingKey, wordsOf, writeIn } from "./glass";
@@ -101,6 +102,9 @@ export interface Around {
   asVideo?(text: string): string | null;
   /** The styles he has written for this graph, whenever they are otherwise, or are switched off or on. */
   styles(own: OwnStyles): void;
+  /** What he opens to write of them; and what came of something typed. */
+  stylesHeld(held: StylesHeld): void;
+  stylesWent(of: StylesOf, went: StylesWent): void;
   /** The settings of this device, whenever one of them was set. */
   device(all: Device): void;
   /** One could not be set, for this reason. */
@@ -110,6 +114,7 @@ export interface Around {
   /** Another program has this page's file before what was typed last is in it. */
   openedAsBefore(page: PageName): void;
   /** Nothing on this computer has opened the address of a link. */
+  noTheme(why: NoTheme): void;
   notOpened(address: string): void;
   /** The graph's attachments lie in this folder outside of it: he is to be asked whether that is right. null: no more. */
   attachments(outside: Outside | null): void;
@@ -202,6 +207,8 @@ export interface Around {
   given(column: Column): void;
   /** `column.told.queries` has changed: rows on the screen or near it that hold a query. */
   queries(column: Column): void;
+  /** Other grids do, or one has other rows or cells. */
+  grids(column: Column): void;
   /** Something is begun before the cursor that a menu can complete; told after each letter of it. null: nothing any more. */
   begun(column: Column, begun: Begun | null): void;
   /** These letters are selected in a row. null: none any more. */
@@ -334,8 +341,25 @@ export class Window {
     return column;
   }
 
+  /**
+   * This block with all under it, or its words alone, as a column would show it, for as long as nobody goes there: a column costs as much as
+   * thirty of these, at rest too. Nothing in it reacts.
+   */
+  picture(parent: HTMLElement, page: PageId, block: BlockId, isWords = false): Picture {
+    this.drawsAtRest ??= new Column(document.createElement("div"), this, true);
+    const section = isWords ? this.near.show_words(page, block) : this.near.show_block(page, block);
+    const picture = new Picture(this.drawsAtRest.atRest(parent, section), section, this, () => this.pictures.delete(picture));
+    this.pictures.add(picture);
+    this.follow();
+    return picture;
+  }
+  private readonly pictures = new Set<Picture>();
+  /** Of no page and never on the screen: only what it knows of looks is asked. */
+  private drawsAtRest: Column | null = null;
+
   /** `Around.habits` has changed what is to be seen. */
   anew(): void {
+    for (const picture of this.pictures) picture.draw();
     this.each((column) => column.anew());
   }
 
@@ -710,6 +734,9 @@ export class Window {
     else if ("AskFirst" in message) this.around.askFirst(message.AskFirst);
     else if ("NoFile" in message) this.around.noFile(message.NoFile);
     else if ("OpenedAsBefore" in message) this.around.openedAsBefore(message.OpenedAsBefore);
+    else if ("StylesHeld" in message) this.around.stylesHeld(message.StylesHeld);
+    else if ("StylesWent" in message) this.around.stylesWent(...message.StylesWent);
+    else if ("NoTheme" in message) this.around.noTheme(message.NoTheme);
     else if ("NotOpened" in message) this.around.notOpened(message.NotOpened);
     else if ("Attachments" in message) this.around.attachments(message.Attachments);
     else if ("Dropped" in message) this.dropped(message.Dropped.files, { clientX: message.Dropped.x, clientY: message.Dropped.y });
@@ -819,6 +846,7 @@ export class Window {
   private draw(shown: Shown, from: Column | null): void {
     this.finding?.changed();
     if (shown.embeds) this.embeds = this.near.embeds();
+    for (const { section } of shown.rows) for (const picture of this.pictures) if (picture.section === section) picture.draw();
     this.each((column) => {
       if (column !== from) column.shown(shown);
       column.seen();

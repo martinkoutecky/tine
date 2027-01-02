@@ -45,7 +45,7 @@ const kinds: readonly Kind[] = [
     look({ rows, whole }) {
       if (whole !== "Yes" || !("Names" in rows)) return null;
       const missing = rows.Names.filter((n) => n.page === null).map((n) => said(n.name));
-      return new Map(missing.map((is) => [is, () => `.mark:is(.PageLink, .Tag.bare)[data-to=${quoted(is)}]{color: var(--missing, var(--weak-link)); text-decoration: var(--missing-line);}`]));
+      return new Map(missing.map((is) => [is, () => `.mark:is(.PageLink, .Tag.bare)[data-to=${quoted(is)}]{color: var(--tine-missing-page-color, var(--missing, var(--weak-link))); text-decoration: var(--missing-line);}`]));
     },
   },
   {

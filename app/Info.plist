@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>LSMinimumSystemVersion</key>
+	<string>14.4</string>
+	<key>NSDocumentsFolderUsageDescription</key>
+	<string>Your notes are files in a folder you choose. Tine reads and writes them there.</string>
+	<key>NSDesktopFolderUsageDescription</key>
+	<string>Your notes are files in a folder you choose. Tine reads and writes them there.</string>
+	<key>NSDownloadsFolderUsageDescription</key>
+	<string>Your notes are files in a folder you choose. Tine reads and writes them there.</string>
+	<key>NSRemovableVolumesUsageDescription</key>
+	<string>Your notes are files in a folder you choose. Tine reads and writes them there.</string>
+	<key>NSNetworkVolumesUsageDescription</key>
+	<string>Your notes are files in a folder you choose. Tine reads and writes them there.</string>
+	<!-- sound and films of the graph come from a server of Tine's own at 127.0.0.1 -->
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
+</dict>
+</plist>

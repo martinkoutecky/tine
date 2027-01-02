@@ -2,7 +2,7 @@
 //   Linux     one file that starts as it is (AppImage), .deb, .rpm
 //   Windows   an installer that needs no administrator, and the same as a folder to unpack (.zip)
 //   macOS     the finished app, not signed, with the list of its programs and its entitlements: whoever has the keys signs it
-// What those who download read is DOWNLOAD.md. They lie in `packages` beside the program. What the packages say of Tine stands in app/tauri.conf.json, "bundle"; packing itself is
+// What those who download read is DOWNLOAD.md and, for Windows, WINDOWS.md. They lie in `packages` beside the program. What the packages say of Tine stands in app/tauri.conf.json, "bundle"; packing itself is
 // Tauri's. The sizes of the icon: npx tauri icon app/icons/icon.svg -o SOME-FOLDER, and from there the six that the settings name.
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";

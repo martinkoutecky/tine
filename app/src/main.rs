@@ -8,6 +8,8 @@ mod graphs;
 #[cfg(target_os = "linux")]
 mod hand;
 mod looks;
+#[cfg(target_os = "macos")]
+mod menu;
 #[cfg(target_os = "linux")]
 mod pasted;
 mod player;
@@ -154,6 +156,10 @@ fn said(app: AppHandle, window: Webview, windows: Own, messages: Vec<FromWindow>
                 graphs(&app).styles_are_off(are_off);
                 Ok(())
             }
+            ForTheApp::StylesOfDevice => {
+                graphs(&app).styles_of_device_are_other();
+                Ok(())
+            }
             ForTheApp::CaptureKey => {
                 capture_key::holds(&app);
                 Ok(())
@@ -204,7 +210,10 @@ fn choose_save(
     let asked = rfd::AsyncFileDialog::new().set_title(save).set_file_name(file_name);
     let asked = asked.set_parent(&window.window()).save_file();
     let own = window.clone();
-    tauri::async_runtime::spawn(async move { finish(&own, asked.await.map(|file| file.path().to_path_buf())) });
+    tauri::async_runtime::spawn(async move {
+        let file = asked.await;
+        finish(&own, file.map(|file| file.path().to_path_buf()));
+    });
 }
 
 /// `false`: nobody here can do that; then its folder has to be enough.
@@ -470,6 +479,8 @@ fn made(builder: WebviewWindowBuilder<'_, tauri::Wry, AppHandle>) -> tauri::Resu
     let may_fall = cfg!(debug_assertions) && std::env::var_os("TINE_TEST_FALLS").is_some();
     let builder = if may_fall { builder.initialization_script(FALLS) } else { builder };
     let window = builder.build()?;
+    #[cfg(target_os = "macos")]
+    mac::pages_hear_keys_first();
     let webview = window.as_ref();
     sizes(webview);
     compose_in_the_page(webview)?;
@@ -853,28 +864,22 @@ pub(crate) fn inspectable(_: &Webview) -> tauri::Result<()> {
 }
 
 /// The windows of all graphs.
-fn quit(app: &AppHandle) {
+pub(crate) fn quit(app: &AppHandle) {
     print::destroy_all(app);
+    graphs::ends_the_choice(app);
     for held in graphs(app).all() {
         held.windows.quit().iter().for_each(|name| close(app, &held.windows, name));
     }
 }
 
-/// The usual menu, in which "Quit" ends the program at once (`NSApplication terminate:`), and Tauri tells us only when nothing
-/// can hold it any more (tao, `applicationWillTerminate`). Ours closes the windows as the command does, so that each says its
-/// last words and he is asked. From the Dock, and at the end of the session, it still ends at once.
-#[cfg(target_os = "macos")]
-fn menu(app: &AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
-    use tauri::menu::{Menu, MenuItem};
-    let menu = Menu::default(app)?;
-    if let Some(own) = menu.items()?.first().and_then(|first| first.as_submenu()) {
-        own.remove_at(own.items()?.len() - 1)?;
-        own.append(&MenuItem::with_id(app, QUIT, "Quit Tine Next", true, Some("Cmd+Q"))?)?;
+/// The program ends now.
+pub(crate) fn leaves(app: &AppHandle) {
+    #[cfg(target_os = "macos")]
+    if mac::session_may_end(true) {
+        return;
     }
-    Ok(menu)
+    app.exit(0);
 }
-#[cfg(target_os = "macos")]
-const QUIT: &str = "quit";
 
 /// What a program has copied goes with it. So this one stays, unseen and without the graph, until another one has taken the
 /// clipboard over or something else is copied: that text may stand nowhere else.
@@ -887,13 +892,13 @@ pub(crate) fn stays_for_the_copied(app: &AppHandle) {
     let own = app.clone();
     let _ = app.run_on_main_thread(move || {
         if !is_ours() {
-            return own.exit(0);
+            return leaves(&own);
         }
         // `owner-change` is not told on Wayland; that ours is gone is told everywhere
         gtk::gdk::Event::set_handler(Some(move |event: &mut gtk::gdk::Event| {
             gtk::main_do_event(event);
             if event.event_type() == gtk::gdk::EventType::SelectionClear && !is_ours() {
-                own.exit(0);
+                leaves(&own);
             }
         }));
     });
@@ -902,7 +907,7 @@ pub(crate) fn stays_for_the_copied(app: &AppHandle) {
 /// Elsewhere the system itself has what was copied.
 #[cfg(not(target_os = "linux"))]
 pub(crate) fn stays_for_the_copied(app: &AppHandle) {
-    app.exit(0);
+    leaves(app);
 }
 
 fn on_event(app: &AppHandle, all: &Graphs, views: &Views, event: RunEvent) {
@@ -952,6 +957,9 @@ fn on_event(app: &AppHandle, all: &Graphs, views: &Views, event: RunEvent) {
             }
             ask::is_over(app, &silent(&label));
         }
+        // a press on its picture in the Dock
+        #[cfg(target_os = "macos")]
+        RunEvent::Reopen { has_visible_windows: false, .. } => graphs::front_comes(app),
         RunEvent::ExitRequested { api, code: None, .. } => {
             api.prevent_exit();
             graphs::ends(app.clone());
@@ -961,26 +969,46 @@ fn on_event(app: &AppHandle, all: &Graphs, views: &Views, event: RunEvent) {
     }
 }
 
+#[cfg(target_os = "macos")]
+fn on_a_mac(app: &AppHandle) {
+    /// So long the end of the session waits for our windows, which take no key and no click meanwhile. Then it is called off, and he
+    /// sees what holds them.
+    const WAITS: std::time::Duration = std::time::Duration::from_secs(10);
+    mac::writes_as_typed();
+    let Some(wanted) = mac::asked_to_quit() else {
+        return eprintln!("tine: Quit in the Dock will end the program without a question");
+    };
+    let app = app.clone();
+    std::thread::spawn(move || {
+        for () in wanted {
+            if ask::is_asking(&app) {
+                mac::session_may_end(false);
+            }
+            let own = app.clone();
+            let _ = app.run_on_main_thread(move || quit(&own));
+            std::thread::spawn(|| {
+                std::thread::sleep(WAITS);
+                mac::session_may_end(false);
+            });
+        }
+    });
+}
+
 fn main() -> ExitCode {
-    let (all, first) = match doors::start(std::env::args().skip(1)) {
+    let (all, first) = match doors::start(std::env::args().skip(1), cannot::engine) {
         Start::Done(code) => return code,
+        Start::Cannot(why) => {
+            cannot::says(&why);
+            return ExitCode::FAILURE;
+        }
         Start::App(all, first) => (all, first),
     };
-    if let Some(why) = cannot::engine() {
-        cannot::says(&all, &why);
-        all.close();
-        return ExitCode::FAILURE;
-    }
     let turns = Arc::new(Turns::default());
     let views = Arc::new(Views::default());
     let seen = views.clone();
     let builder = tauri::Builder::default();
     #[cfg(target_os = "macos")]
-    let builder = builder.menu(menu).on_menu_event(|app, event| {
-        if event.id() == QUIT {
-            quit(app);
-        }
-    });
+    let builder = builder.menu(menu::bar).on_menu_event(|app, event| menu::chosen(app, &event));
     let app = builder
         .manage(all.clone())
         .manage(views.clone())
@@ -1065,12 +1093,13 @@ fn main() -> ExitCode {
         })
         .register_uri_scheme_protocol("tine-plugin", |context, _| plugins::frame(context.webview_label()))
         .setup(move |app| {
+            #[cfg(target_os = "macos")]
+            on_a_mac(app.handle());
             #[cfg(target_os = "linux")]
             hand::begin();
             if let Err(e) = graphs::begins(app.handle(), first) {
-                let all = graphs(app.handle());
-                cannot::says(&all, &Cannot::Window(e.to_string()));
-                all.close();
+                cannot::says(&Cannot::Window(e.to_string()));
+                graphs(app.handle()).close();
                 std::process::exit(1); // given back, tauri would make a panic of it
             }
             capture_key::holds(app.handle());
@@ -1083,7 +1112,7 @@ fn main() -> ExitCode {
     let app = match app {
         Ok(app) => app,
         Err(e) => {
-            cannot::says(&all, &Cannot::Window(e.to_string()));
+            cannot::says(&Cannot::Window(e.to_string()));
             all.close();
             return ExitCode::FAILURE;
         }

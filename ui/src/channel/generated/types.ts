@@ -371,7 +371,11 @@ export type Author = { name: string,
 /**
  * The row above is not by the same.
  */
-begins: boolean, };
+begins: boolean, 
+/**
+ * The row below is, too.
+ */
+continues: boolean, };
 
 /**
  * A thin line, a faint ground, or none; the name stands with either.
@@ -774,7 +778,11 @@ called: PageName | null, };
 /**
  * What is in force. A new setting: a field here, a line in `DeviceSetting`, one in `with` and one in `default`.
  */
-export type Device = { dress: Dress, language: Spoken, 
+export type Device = { dress: Dress, 
+/**
+ * Those made by others that he has loaded.
+ */
+themes: Array<MadeTheme>, language: Spoken, 
 /**
  * The outline begins at the right: its bullets, its guide lines, its depth. `None`: as the language is read.
  */
@@ -879,7 +887,7 @@ size: number, };
 /**
  * One of them. In the file each stands in a line of its own: `{"Look":"Dark"}`.
  */
-export type DeviceSetting = { "Look": Look } | { "Colours": Theme } | { "Accent": number | null } | { "OwnAccent": string } | { "Style": Style } | { "TextFont": string | null } | { "TitleFont": string | null } | { "CodeFont": string | null } | { "Width": number } | { "WideWidth": number | null } | { "Wide": boolean } | { "OneGuide": boolean } | { "Thread": Thread } | { "ThreadWidth": number } | { "ThreadColour": ThreadColour } | { "EmbedsShaded": boolean } | { "EmbedSources": boolean } | { "WebLinks": WebLinks } | { "MissingLinks": MissingLinks } | { "Authors": AuthorMarks } | { "Language": Spoken } | { "OutlineFromRight": boolean | null } | { "Habits": boolean } | { "VideoPaste": boolean } | { "Pinyin": boolean } | { "Backups": number } | { "ClosesPairs": boolean } | { "OwnWordsFirst": boolean } | { "BlankBehindLink": boolean } | { "ReferenceZooms": boolean } | { "Arrows": Arrows } | { "WrapsCode": boolean } | { "PinsParents": boolean } | { "DocumentMode": boolean } | { "UndoesHere": boolean } | { "CarriesFrom": number } | { "CarriesOutline": boolean } | { "CarriesHeading": boolean } | { "OffersToCarry": boolean } | { "FileNames": string } | { "ShortNames": boolean } | { "CaptureEnterFiles": boolean } | { "CaptureReady": boolean } | { "CaptureKey": string } | { "PdfTone": PdfTone } | { "HelpButton": boolean } | { "Workspaces": boolean } | { "Size": number };
+export type DeviceSetting = { "Look": Look } | { "Colours": Theme } | { "Themes": Array<MadeTheme> } | { "Accent": number | null } | { "OwnAccent": string } | { "Style": Style | null } | { "TextFont": string | null } | { "TitleFont": string | null } | { "CodeFont": string | null } | { "Width": number } | { "WideWidth": number | null } | { "Wide": boolean } | { "OneGuide": boolean } | { "Thread": Thread } | { "ThreadWidth": number } | { "ThreadColour": ThreadColour } | { "EmbedsShaded": boolean } | { "EmbedSources": boolean } | { "WebLinks": WebLinks } | { "MissingLinks": MissingLinks } | { "Authors": AuthorMarks } | { "Language": Spoken } | { "OutlineFromRight": boolean | null } | { "Habits": boolean } | { "VideoPaste": boolean } | { "Pinyin": boolean } | { "Backups": number } | { "ClosesPairs": boolean } | { "OwnWordsFirst": boolean } | { "BlankBehindLink": boolean } | { "ReferenceZooms": boolean } | { "Arrows": Arrows } | { "WrapsCode": boolean } | { "PinsParents": boolean } | { "DocumentMode": boolean } | { "UndoesHere": boolean } | { "CarriesFrom": number } | { "CarriesOutline": boolean } | { "CarriesHeading": boolean } | { "OffersToCarry": boolean } | { "FileNames": string } | { "ShortNames": boolean } | { "CaptureEnterFiles": boolean } | { "CaptureReady": boolean } | { "CaptureKey": string } | { "PdfTone": PdfTone } | { "HelpButton": boolean } | { "Workspaces": boolean } | { "Size": number };
 
 export type Direction = "LeftToRight" | "RightToLeft";
 
@@ -899,6 +907,10 @@ row: string, field: string, text: string, };
  */
 export type Dress = { look: Look, colours: Theme, 
 /**
+ * The one made by others that `colours` names.
+ */
+made: MadeTheme | null, 
+/**
  * Of what is chosen or can be pressed: only its hue in degrees, as how light it is follows from the colours round it. `None`:
  * as those have it.
  */
@@ -908,9 +920,9 @@ accent: number | null,
  */
 own_accent: string | null, 
 /**
- * How titles and headings stand out.
+ * How titles and headings stand out. `None`: as the theme has it.
  */
-style: Style, 
+style: Style | null, 
 /**
  * Fonts of this device for the text, for titles and headings, and for code. `None`: as the style has them.
  */
@@ -1077,7 +1089,7 @@ of: number | null,
 /**
  * The last of `News::Renamed` that it has followed.
  */
-renames: number, arrangement: Arrangement, } } | { "Workspace": WorkspaceWish } | { "IsAt": IsAt } | { "Visited": { of: number | null, page: PageName, } } | { "Deleted": PageName } | { "Chose": { typed: string, name: PageName, } } | { "OpenWindow": Show } | { "ShowInFront": Show } | { "Slip": string | null } | "OpenBox" | "HideBox" | { "SetDevice": DeviceSetting } | { "OwnStyles": { are_off: boolean, } } | { "Resize": number } | { "PlayFile": string } | { "PageFile": { page: PageName, shown: boolean, } } | { "PdfElsewhere": PdfFile } | { "OpenAddress": { address: string, 
+renames: number, arrangement: Arrangement, } } | { "Workspace": WorkspaceWish } | { "IsAt": IsAt } | { "Visited": { of: number | null, page: PageName, } } | { "Deleted": PageName } | { "Chose": { typed: string, name: PageName, } } | { "OpenWindow": Show } | { "ShowInFront": Show } | { "Slip": string | null } | "OpenBox" | "HideBox" | { "SetDevice": DeviceSetting } | { "TakeTheme": string } | { "OwnStyles": { are_off: boolean, } } | { "OpenStyles": StylesOf } | { "TypedStyles": [StylesOf, StylesTyped] } | "LeavesTypedStyles" | { "StylesInOwnProgram": StylesOf } | { "Resize": number } | { "PlayFile": string } | { "PageFile": { page: PageName, shown: boolean, } } | { "PdfElsewhere": PdfFile } | { "OpenAddress": { address: string, 
 /**
  * He has seen the whole address and said yes.
  */
@@ -1168,6 +1180,17 @@ links: Array<Run>, };
  * Letter case and the blanks around it make no other id.
  */
 export type GivenId = { readonly "the id of a block": never };
+
+/**
+ * A row that shows what is under it as a grid.
+ */
+export type Grid = { section: number, block: BlockId, folded: boolean, rows: Array<GridRow>, };
+
+export type GridRow = { block: BlockId, 
+/**
+ * The block of the row has words of its own.
+ */
+says: boolean, cells: Array<BlockId>, };
 
 export type Ground = { 
 /**
@@ -1479,6 +1502,27 @@ logseq: AnswerLook,
 pages_too: PagesBy | null, };
 
 /**
+ * As it was written, but for what this Tine doesn't use.
+ */
+export type MadeTheme = { id: string, name: string, author: string, light: { [key in string]: string }, dark: { [key in string]: string }, 
+/**
+ * Letters with feet for the text.
+ */
+has_serifs: boolean, 
+/**
+ * Days larger, today in the middle, without the calendar sign.
+ */
+has_large_days: boolean, 
+/**
+ * Names of fonts, the best first.
+ */
+text_font: string | null, title_font: string | null, code_font: string | null, 
+/**
+ * How high a line of the text is, in pixels at the usual size.
+ */
+line: number | null, };
+
+/**
  * The block is a template of this name from now on, and stays where it is (05).
  */
 export type MakeTemplate = { page: PageId, block: BlockId, 
@@ -1687,6 +1731,8 @@ export type NoColumnName = "CannotBe" | "IsNamed" | { "IsUsed": PageName } | "No
  */
 export type NoResult = { "NotRead": { start: number, end: number, } } | { "NoSuchName": { start: number, end: number, } } | { "NamedInVain": [string, number] } | { "Comma": string | null } | "Fixed" | "NoNumber" | "TooLarge";
 
+export type NoTheme = { "NotOne": string } | { "Newer": string } | { "NotAllowed": string };
+
 /**
  * Which cell could not be written, and why.
  */
@@ -1863,9 +1909,17 @@ export type OwnStyles = {
  */
 text: string | null, 
 /**
+ * Those of this device, for all graphs; weaker than the graph's.
+ */
+of_device: string | null, 
+/**
  * He has switched them off, until Tine is started again.
  */
 are_off: boolean, trouble: StylesTrouble | null, 
+/**
+ * What he typed in them earlier isn't in the file yet; that is said once, by one window.
+ */
+lies_typed: boolean, 
 /**
  * They name something of the web, which is not fetched; that is said once, by one window.
  */
@@ -2798,6 +2852,11 @@ queries_with_today: Array<string>,
 publishing: Publishing, shortcuts: Array<[string, Array<string> | null]> | null, };
 
 /**
+ * How a block shows what is under it (09).
+ */
+export type Shape = "Outline" | "Table" | "Grid" | "Answer";
+
+/**
  * The backups of another graph.
  */
 export type Shelf = { 
@@ -3035,9 +3094,38 @@ export type Stretch = { run: Run, fate: Fate, };
 export type Style = "Tine" | "Book" | "Dense";
 
 /**
+ * For who opens them to write.
+ */
+export type StylesHeld = { of: StylesOf, 
+/**
+ * What the file holds.
+ */
+text: string | null, 
+/**
+ * Typed before, and not in the file yet.
+ */
+typed: StylesTyped | null, 
+/**
+ * The file can't be read, for this reason: nothing can be written over it.
+ */
+unread: string | null, };
+
+export type StylesOf = "Graph" | "Device";
+
+/**
  * Why the file is not in force as it stands now.
  */
 export type StylesTrouble = { "Unread": string } | "CutOff";
+
+/**
+ * What is typed: in the place of `from` the file is to hold `to`. `null`: there is no file.
+ */
+export type StylesTyped = { from: string | null, to: string, };
+
+/**
+ * What came of something typed. Until it is `Saved`, it lies on this device.
+ */
+export type StylesWent = { "Saved": string } | "Open" | { "Changed": string | null } | { "Waits": string };
 
 export type Subject = "Content" | "Task" | "Priority" | "Scheduled" | "Deadline" | "Created" | "Modified" | "Name" | "Day" | "Journal" | "Namespace" | "UsedAsTag" | "Ref" | "DirectRef" | "Tag" | "PageTag" | { "Property": PropertyName } | { "PageProperty": PropertyName };
 
@@ -3110,9 +3198,9 @@ export type Taken = { title: string, state: TakeState, };
 export type TestAs = "Equal" | "Different" | "Less" | "AtMost" | "More" | "AtLeast" | "Between" | "Like" | "Matches" | "Regexp" | "Set" | "Missing" | "Contains";
 
 /**
- * The themes that come with Tine (`ui/src/shell/themes.css`).
+ * The themes that come with Tine (`ui/src/shell/themes.css`), and any other by its id.
  */
-export type Theme = "Tine" | "Nord" | "Solarized" | "Gruvbox" | "Soft";
+export type Theme = "Tine" | "Nord" | "Solarized" | "Gruvbox" | "Soft" | { "Made": string };
 
 export type Thread = "No" | "Path" | "Branches";
 
@@ -3150,7 +3238,7 @@ private: Array<string>, };
  */
 export type ToReader = { "Load": { address: string, name: string, outside: boolean, page: number | null, kept: string | null, search: string | null, tone: PdfTone, dress: Dress, language: InLanguage, size: number, } } | { "Jump": { page: number, } } | { "Dress": { tone: PdfTone, dress: Dress, language: InLanguage, size: number, } } | { "Command": ReaderCommand } | "Focus";
 
-export type ToWindow = { "Git": GitStatus } | "BoxShown" | { "CaptureKey": CaptureKey } | { "DeviceResult": { ticket: number, result: "Invalid" | "TooLarge" | { "Copy": { stable: boolean, text: string, } } | { "Differences": { here: boolean, there: boolean, only_here: Array<string>, only_there: Array<string>, different: Array<string>, } }, } } | { "Inspected": [number, string, boolean, boolean] | null } | { "Saved": boolean | null } | { "Printed": { ticket: number, outcome: PrintOutcome, } } | { "NearPage": { page: PageId, news: string, } } | { "Near": string } | { "News": News } | { "YourLast": { request: number, sign: number, } } | { "LastChanges": Array<[PageId, number | null]> } | "AllRead" | { "Workspaces": Workspaces } | { "Woken": Woken } | "NotWoken" | { "Recent": Array<PageName> } | { "WordsWent": Array<PageName> } | { "Device": Device } | { "OwnStyles": OwnStyles } | { "DeviceNotSet": string } | { "AskFirst": string } | { "AskFirstPdf": { address: string, shown: string, how: OpenHow, } } | { "OpenPdf": { file: PdfFile, page: number | null, how: OpenHow, } } | { "OutsidePdf": { path: string, address: string | null, } } | { "NotOpened": string } | { "OpenedAsBefore": PageName } | { "NoFile": PageName } | { "Answer": { number: number, answer: Answer | null, } } | { "AnswersStand": number } | { "File": { file: string, version: string | null, } } | { "Dropped": { x: number, y: number, files: Array<Offered>, } } | { "Attachments": Outside | null } | { "CloseWithoutFiles": number } | { "NotAdded": [string, string] } | { "WaitsFor": Array<string> } | { "NeverCame": Array<NeverCame> } | { "Plugins": Array<PluginShown> } | { "PluginFailed": [string, PluginFailed] } | "CameBack" | "Gone" | { "Closing": number } | { "Go": [Show, BlockId | null] } | { "OfLink": { says: string, link: string | null, } } | { "StillUnsaved": { graph: string, pages: Array<string>, } };
+export type ToWindow = { "Git": GitStatus } | "BoxShown" | { "CaptureKey": CaptureKey } | { "DeviceResult": { ticket: number, result: "Invalid" | "TooLarge" | { "Copy": { stable: boolean, text: string, } } | { "Differences": { here: boolean, there: boolean, only_here: Array<string>, only_there: Array<string>, different: Array<string>, } }, } } | { "Inspected": [number, string, boolean, boolean] | null } | { "Saved": boolean | null } | { "Printed": { ticket: number, outcome: PrintOutcome, } } | { "NearPage": { page: PageId, news: string, } } | { "Near": string } | { "News": News } | { "YourLast": { request: number, sign: number, } } | { "LastChanges": Array<[PageId, number | null]> } | "AllRead" | { "Workspaces": Workspaces } | { "Woken": Woken } | "NotWoken" | { "Recent": Array<PageName> } | { "WordsWent": Array<PageName> } | { "Device": Device } | { "OwnStyles": OwnStyles } | { "StylesHeld": StylesHeld } | { "StylesWent": [StylesOf, StylesWent] } | { "DeviceNotSet": string } | { "NoTheme": NoTheme } | { "AskFirst": string } | { "AskFirstPdf": { address: string, shown: string, how: OpenHow, } } | { "OpenPdf": { file: PdfFile, page: number | null, how: OpenHow, } } | { "OutsidePdf": { path: string, address: string | null, } } | { "NotOpened": string } | { "OpenedAsBefore": PageName } | { "NoFile": PageName } | { "Answer": { number: number, answer: Answer | null, } } | { "AnswersStand": number } | { "File": { file: string, version: string | null, } } | { "Dropped": { x: number, y: number, files: Array<Offered>, } } | { "Attachments": Outside | null } | { "CloseWithoutFiles": number } | { "NotAdded": [string, string] } | { "WaitsFor": Array<string> } | { "NeverCame": Array<NeverCame> } | { "Plugins": Array<PluginShown> } | { "PluginFailed": [string, PluginFailed] } | "CameBack" | "Gone" | { "Closing": number } | { "Go": [Show, BlockId | null] } | { "OfLink": { says: string, link: string | null, } } | { "StillUnsaved": { graph: string, pages: Array<string>, } };
 
 export type TodaySection = { 
 /**
@@ -3251,7 +3339,7 @@ begins: boolean, };
 
 export type ValueKind = "Unknown" | "Text" | "Number" | "Date" | "Datetime" | "Checkbox" | "Ref" | "Choice";
 
-export type View = "List" | "Table" | "Board" | "Excerpts";
+export type View = "List" | "Table" | "Board" | "Grid" | "Excerpts";
 
 export type Visit = { show: Show, 
 /**

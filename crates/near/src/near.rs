@@ -7,7 +7,7 @@ use crate::rows::{Line, Look, Sayings, above};
 use crate::utf16::{OnScreen, Said};
 use crate::{
     Arrow, Begun, Brought, Caret, Child, Children, CodeHere, Copied, Done, Embed, Part, PasteAs, Pastes, Planned, Row,
-    Rows, SectionPage, Shown, Stamped, Submission, Waiting, Waypoint,
+    Rows, SectionPage, Shape, Shown, Stamped, Submission, Waiting, Waypoint,
 };
 use acts::{
     Accepted, Answers, Clip, Cursor as Left, Expects, Given, Hears, Hello, LARGEST_PASTE, Leave, MayChange, News,
@@ -1189,9 +1189,13 @@ impl Near {
     pub fn is_numbered(&self, block: BlockId) -> bool {
         self.sayings.last(block).is_some_and(|said| said.is_numbered)
     }
-    /// Is what is under it shown as a table? `None`: it has a query, whose answer looks as it is wanted.
-    pub fn is_table(&self, block: BlockId) -> Option<bool> {
-        self.sayings.last(block)?.is_table()
+    /// How what is under it is shown.
+    pub fn shape(&self, block: BlockId) -> Option<Shape> {
+        self.sayings.last(block).map(|said| said.shape())
+    }
+    /// What is under it stands in one box, and not as rows of the outline.
+    pub(crate) fn is_box(&self, block: BlockId) -> bool {
+        self.sayings.last(block).is_some_and(|said| said.is_in_box())
     }
     /// Signs of a list before the cursor that go at once: with Backspace those with which a line begins; `new`: `1. ` alone in
     /// its block, which makes this a numbered one.

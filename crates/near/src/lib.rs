@@ -27,8 +27,8 @@ pub use search::{
     sections_of_today,
 };
 pub use shown::{
-    Arrow, Author, Begun, Brought, Caret, Child, Children, CodeHere, Copied, Done, Embed, Ends, Holding, Match,
-    Matches, Part, PasteAs, Pastes, Planned, QueryRow, Row, RowState, Rows, SectionPage, Selected, Shown, Stamped,
-    Submission, Undone, Waiting, Waypoint,
+    Arrow, Author, Begun, Brought, Caret, Child, Children, CodeHere, Copied, Done, Embed, Ends, Grid, Holding, Match,
+    Matches, Part, PasteAs, Pastes, Planned, QueryRow, Row, RowState, Rows, SectionPage, Selected, Shape, Shown,
+    Stamped, Submission, Undone, Waiting, Waypoint,
 };
 pub use window::Window;

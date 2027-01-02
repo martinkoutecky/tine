@@ -3,6 +3,7 @@
 import { StateEffect } from "@codemirror/state";
 import { type EditorView, WidgetType } from "@codemirror/view";
 import type { BlockId, Quoted, Slot, SlotKind } from "../../channel";
+import { isAtRest } from "./at-rest";
 import { type LineLook, looksAs, wear } from "./dress";
 import { ours, writtenRow } from "./focus";
 import { heldStill } from "./still";
@@ -247,7 +248,7 @@ export class Boxes {
   private changeAll(view: EditorView): void {
     const { changes } = this;
     this.changes = [];
-    if (!view.dom.isConnected) return changes.forEach((change) => change());
+    if (!view.dom.isConnected || isAtRest(view)) return changes.forEach((change) => change());
     heldStill(view, [writtenRow(view.state)], 0, false, null, () => {
       changes.forEach((change) => change());
       view.requestMeasure(); // before it is asked where the row is now: else the editor, which hears later of the new heights, moves the page for them once more
@@ -306,6 +307,9 @@ export class Boxes {
       if (kind && pixels <= UNKNOWN) this.small.set(kind, pixels);
     }
     for (const name of this.high.keys()) if (this.high.size > HEIGHTS) this.high.delete(name); // the oldest
-    if (others.length) heldStill(view, [writtenRow(view.state)], 0, false, null, () => view.dispatch({ effects: boxesAnew.of(null), annotations: ours.of(true) }));
+    if (!others.length) return;
+    const draws = (): void => view.dispatch({ effects: boxesAnew.of(null), annotations: ours.of(true) });
+    if (isAtRest(view)) draws();
+    else heldStill(view, [writtenRow(view.state)], 0, false, null, draws);
   }
 }

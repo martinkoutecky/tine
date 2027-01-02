@@ -1,0 +1,15 @@
+.grid { overflow-y: hidden; margin: 2px 0 6px; }
+/* not while he writes in it: every letter would draw all of it anew, in twice the time */
+.grid:focus-within { mask-image: none; animation: none; }
+.grid-row { display: grid; grid-template-columns: repeat(var(--wide), minmax(8em, 1fr)); }
+.grid.worded .grid-row { grid-template-columns: minmax(6em, 0.7fr) repeat(var(--wide), minmax(8em, 1fr)); }
+.grid-cell { min-width: 0; min-height: 1.9em; box-sizing: border-box; border: 0 solid var(--line); border-block-end-width: 1px; border-inline-end-width: 1px; overflow: hidden; }
+/* no cell reaches over the edge, or there would be a bar to scroll, which takes the presses */
+.grid-row:first-child > .grid-cell { border-block-start-width: 1px; }
+.grid-cell:first-child { border-inline-start-width: 1px; }
+.grid-cell.of-row { background: color-mix(in srgb, var(--line) 30%, transparent); }
+.grid-cell.chosen { outline: 2px solid var(--link); outline-offset: -2px; }
+.grid-cell.chosen ::selection { background: transparent; }
+/* the cell is the block, so what stands before its first row, the bullet, is outside */
+.grid-cell .cm-editor { height: auto; --margin: 0px; margin-inline-start: calc(-1 * var(--first-letters) * var(--text-size)); }
+.grid-cell .cm-content { min-height: 0; padding: 2px 4px; }

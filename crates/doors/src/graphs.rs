@@ -58,18 +58,6 @@ pub struct Led {
     pub says: String,
 }
 
-/// Why Tine can't begin on this system.
-pub enum Cannot {
-    /// What draws our pages is not there: WebView2, WebKitGTK.
-    NoEngine,
-    OldEngine {
-        has: String,
-        needs: String,
-    },
-    /// No window could be made; what the system said.
-    Window(String),
-}
-
 /// What the app begins with.
 pub enum First {
     Graph(Opened),
@@ -235,6 +223,10 @@ impl Graphs {
         self.of_all.unstyled.store(are_off, Relaxed);
         self.all().iter().for_each(|held| held.windows.styles_are_switched());
     }
+    /// He has written others for this device.
+    pub fn styles_of_device_are_other(&self) {
+        self.all().iter().for_each(|held| held.windows.styles_of_device_are_other());
+    }
 
     /// Tine was ended just before this start and had such styles, so he may have seen nothing because of them: the question, about
     /// what, and its answers, without them and with them. `None`: there is nothing to ask.
@@ -245,19 +237,6 @@ impl Graphs {
             let (without, with) = (words::plain_start_without(lang), words::plain_start_with(lang));
             [words::plain_start_ask(lang), words::plain_start_about(lang), without, with]
         })
-    }
-
-    /// What he is told, and what he can do.
-    pub fn says_cannot(&self, why: &Cannot) -> [String; 2] {
-        let lang = self.of_all.device.now().spoken();
-        match why {
-            Cannot::NoEngine if cfg!(windows) => [words::cannot_no_engine(lang), words::cannot_get_web_view(lang)],
-            Cannot::NoEngine => [words::cannot_no_engine(lang), words::cannot_get_web_kit(lang)],
-            Cannot::OldEngine { has, needs } => {
-                [words::cannot_old_engine(lang, needs, has), words::cannot_newer_system(lang)]
-            }
-            Cannot::Window(why) => [words::cannot_window(lang), why.clone()],
-        }
     }
 
     /// The windows that are asked for from outside; to be taken once.
@@ -587,7 +566,10 @@ impl Graphs {
         let lang = self.of_all.device.now().spoken();
         let ours = self.all().into_iter().map(|held| held.folder.clone());
         let others = outside::graphs(&self.drawers).unwrap_or_default().into_iter().map(|graph| {
-            let is_held = move || graph.address.as_deref().and_then(socket::connect).is_some();
+            let is_held = move || {
+                graph.address.as_deref().and_then(socket::connect).is_some()
+                    || outside::is_held(&self.drawers, &graph.drawer) // an app that has no socket
+            };
             (graph.folder, Box::new(is_held) as Box<dyn Fn() -> bool>)
         });
         for (other, is_open) in ours.map(|folder| (folder, Box::new(|| true) as Box<dyn Fn() -> bool>)).chain(others) {

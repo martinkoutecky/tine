@@ -1,11 +1,12 @@
 import { EditorSelection, EditorState, findClusterBreak, type Transaction, type TransactionSpec } from "@codemirror/state";
-import { type BlockInfo, BlockType, EditorView, keymap, dropCursor, type MouseSelectionStyle } from "@codemirror/view";
+import { type BlockInfo, BlockType, Direction as Reading, EditorView, keymap, dropCursor, type MouseSelectionStyle } from "@codemirror/view";
 import { cursorDocEnd, cursorDocStart, standardKeymap } from "@codemirror/commands";
 import type { BlockId, Caret, Holding, Incoming, Mark, MarkKind, Rows, Stamped } from "../../channel";
 import type { Fault } from "../fallen";
 import { type Later, isPlace } from "../later";
 import type { Between, InRow, Mouse, Says, Transfer } from "./asks";
 import { BothWays, pastWord } from "./both-ways";
+import { drawAtRest, type Still } from "./at-rest";
 import { Composing } from "./composing";
 import { Copies } from "./copies";
 import { cutsOf, TOO_LONG, withCuts } from "./cut";
@@ -13,7 +14,7 @@ import { type Due, DueWord } from "./due";
 import { allOf, type Blocks, blocksBetween, chosenOf, focus, focusOf, type Focus, isChosen, isReadOnly, onlyReads, ours, type Section, sectionsOf, setFocus, setPressed, setSections, stretched, stretchedTo, withMore } from "./focus";
 import { setOnlyCode, onlyCode, rowWithSigns } from "./only-code";
 import { withoutFences } from "./fences";
-import { edgeInItsBox } from "./code";
+import { coloursAnew, edgeInItsBox } from "./code";
 import { acrossAt, guideAt, type Steps, stepsOf, textAt } from "./guides";
 import { exchanges, isAtOnce, readPending, readRightly } from "./input";
 import { bringToEye, found, type FoundPart, placeOf, setFound } from "./found";
@@ -105,7 +106,7 @@ export interface Hands {
    *  "waits": keys wait from now on, and this is the first of them. */
   menuKey(name: string, time: number): boolean | "waits";
   /** Not null: of one block its words alone. */
-  readonly ofCell: ((name: string) => boolean) | null;
+  readonly isWords: boolean;
   /** The title of this section was clicked; false: that means nothing more than the row under it. */
   pressTitle(section: number): boolean;
   /** The text of a block is to be written in that shows another in its place (W9). */
@@ -183,9 +184,19 @@ type DropPlace = { readonly caret: Caret; readonly position: number } | { readon
  *  A row: this one stands still, for the hand is at it. */
 export type Sees = "cursor" | "cursorIfMoved" | "stays" | RowOf;
 
+export type Way = "up" | "down" | "left" | "right";
+
+/** What `Glass.atRest` has drawn. */
+export interface AtRest {
+  draw(rows: Rows["rows"]): void;
+  end(): void;
+}
+
 export class Glass {
   private readonly view: EditorView;
   private readonly hands: Hands;
+  /** With nothing in it: what is at rest begins from here. */
+  private readonly resting: EditorState;
   private readonly looks: Looks;
   private readonly keys: Keys;
   private readonly composing: Composing;
@@ -209,6 +220,7 @@ export class Glass {
   private isPointed = false;
   private sections: readonly number[] = [];
   private readonly boxes: Boxes;
+  private toggled: ReadonlySet<number> = new Set();
 
   constructor(parent: HTMLElement, hands: Hands) {
     this.hands = hands;
@@ -218,9 +230,11 @@ export class Glass {
       isLate: (g) => this.copies.has(g),
       isLeftAlone: (g) => this.composing.row?.block === g.block && this.composing.row.section === g.section,
       boxes: (this.boxes = new Boxes(hands.drawSlot, asks)),
+      isJustToggled: (g) => this.toggled.has(g.block),
       wrapsCode: () => hands.habits().wrapsCode,
       ...asks,
     });
+    this.resting = EditorState.create({ extensions: [focus(() => false), this.looks.extension, found] });
     this.view = new BothWays({
       parent,
       state: EditorState.create({
@@ -300,6 +314,34 @@ export class Glass {
   }
 
   /** The sections of the column from top to bottom; their rows come with `draw`. `atTop`: as there. */
+  /** A section at rest, outside of this editor and as it would look here. */
+  atRest(into: HTMLElement, section: number): AtRest {
+    const [outer, scroller, content] = [this.view.dom, this.view.scrollDOM, this.view.contentDOM].map(({ className }) => Object.assign(document.createElement("div"), { className }));
+    into.append(outer!);
+    outer!.append(scroller!);
+    scroller!.append(content!);
+    const draws = (): void => {
+      const { decorations, wrappers } = (look ??= this.looks.atRest(view))();
+      content!.replaceChildren();
+      const old = undo;
+      undo = drawAtRest(content!, view, decorations, wrappers);
+      old(); // behind that: a box that stands in both is not drawn anew
+    };
+    const still: { -readonly [K in keyof Still]: Still[K] } = { state: this.resting, viewport: { from: 0, to: 0 }, dom: outer!, dispatch: draws, requestMeasure: () => {} };
+    const view = still as EditorView;
+    let look: ReturnType<Looks["atRest"]> | null = null;
+    let undo = (): void => {};
+    return {
+      draw: (rows) => {
+        const { layout, changes } = redraw(layoutOf(this.resting), this.resting.doc, after([], [{ section, at: 0, gone: 0, rows }], [section]), null);
+        still.state = this.resting.update({ changes, effects: drawn.of(layout), annotations: ours.of(true) }).state;
+        still.viewport = { from: 0, to: still.state.doc.length };
+        draws();
+      },
+      end: () => (undo(), outer!.remove()),
+    };
+  }
+
   show(sections: readonly Section[], atTop = false): void {
     readPending(this.view);
     this.sections = sections.flatMap((s) => (s.isEmbed || s.section === null ? [] : [s.section]));
@@ -772,7 +814,7 @@ export class Glass {
   }
 
   private select(blocks: Focus, head = this.view.state.selection.main.head): void {
-    if (this.hands.ofCell && typeof blocks !== "string") return; // only its words are here
+    if (this.hands.isWords && typeof blocks !== "string") return; // only its words are here
     this.view.dispatch({ selection: { anchor: head }, effects: setFocus.of(blocks), annotations: ours.of(true) });
     this.draw(this.hands.caret(null, null), "stays"); // whoever selects by keys brings the end of it to the eye himself
   }
@@ -1462,6 +1504,16 @@ export class Glass {
     for (const d of this.readComposed()) this.draw(d, "stays");
   }
 
+  /** He changes the state of these tasks himself: for a moment they are drawn so that a style sheet of his can tell. */
+  toggles(blocks: readonly number[]): void {
+    const now = (this.toggled = new Set(blocks));
+    setTimeout(() => {
+      if (this.toggled !== now) return;
+      this.toggled = new Set();
+      if (this.view.dom.isConnected) this.view.dispatch({ effects: coloursAnew.of(null) });
+    }, 1000);
+  }
+
   /** If a composition is over, what waited for its row is drawn. While one is on, nothing: the word would be torn. So whoever must have it ended
    *  first (a button under a finger ends none) waits for `rest`. */
   settle(): void {
@@ -1574,6 +1626,21 @@ export class Glass {
 
   scrollAt({ clientY }: Point): boolean {
     return scrollsAt(this.view, clientY);
+  }
+
+  /** Where an arrow that way would lead: to another row, or nowhere, as there is none. null: it stays in the row. */
+  arrowLeads(way: Way): "toRow" | "nowhere" | null {
+    const { state } = this.view;
+    const { main } = state.selection;
+    const from = this.cursor();
+    if (!from || !main.empty) return null;
+    const isOver = way === "up" || way === "down";
+    const isOn = isOver ? way === "down" : (way === "right") === (this.view.textDirectionAt(main.head) === Reading.LTR);
+    const { head } = isOver ? this.view.moveVertically(main, isOn) : this.view.moveByChar(main, isOn);
+    const to = layoutOf(state).place(state.doc, head);
+    if (to && to.row !== from.row) return "toRow";
+    const top = (at: number): number | undefined => this.view.coordsAtPos(at)?.top;
+    return head === main.head || (isOver && top(head) === top(main.head)) ? "nowhere" : null; // from the first line CodeMirror goes to its begin
   }
 
   get target(): Target {
@@ -1802,6 +1869,9 @@ export class Glass {
   }
   get isNextAside(): boolean {
     return this.keys.isNextAside;
+  }
+  get isNextAimed(): boolean {
+    return this.keys.isNextAimed;
   }
   /** Its turn has come, also if the others go on waiting. */
   playsNext(): void {

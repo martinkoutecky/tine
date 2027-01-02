@@ -5,6 +5,7 @@ import solid from "vite-plugin-solid";
 import { drawLargePictures } from "./large-pictures";
 import { oneLayer } from "./one-layer";
 import { ownNames } from "./own-names";
+import { publicNames } from "./public-names";
 
 /** All engines of spec/19 read woff2: the other forms of KaTeX's letters would only make the app larger. */
 const woff2Only: Plugin = {
@@ -157,14 +158,20 @@ const pdfAssets: Plugin = {
     for (const folder of ["wasm", "cmaps", "standard_fonts", "iccs"]) {
       cpSync(resolve(pkg, folder), resolve(out, folder), { recursive: true });
     }
-    const worker = readFileSync(resolve(pkg, "build/pdf.worker.mjs"), "utf8");
+    const worker = readFileSync(resolve(pkg, "legacy/build/pdf.worker.mjs"), "utf8");
     writeFileSync(resolve(out, "pdf.worker.sparse.mjs"), sparseWorker(worker));
   },
 };
 
 export default defineConfig({
   root: import.meta.dirname,
+  // pdf.js's modern build asks for Safari 26.2
+  resolve: { alias: [
+    { find: /^pdfjs-dist$/, replacement: "pdfjs-dist/legacy/build/pdf.mjs" },
+    { find: /^pdfjs-dist\/web\/pdf_viewer\.mjs$/, replacement: "pdfjs-dist/legacy/web/pdf_viewer.mjs" },
+  ] },
   plugins: [ownNames(resolve(import.meta.dirname, "..")), woff2Only, solid(), oneLayer, pdfAssets],
+  css: { postcss: { plugins: [publicNames()] } }, // after `@import`, so each sheet that takes in look.css has them
   // The oldest engines of spec/19: iOS 15.4 and macOS 12.3; the last web view for Android 7.
   build: {
     target: ["safari15.4", "chrome119"],

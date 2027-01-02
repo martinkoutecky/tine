@@ -65,3 +65,5 @@ row.isPage = این ردیف یک صفحه است.
 row.noPlace = جدول پرس‌وجو جایی برای ردیف تازه ندارد. آن را همان‌جا که جایش است بنویسید تا پیدا شود.
 # en: This row is gone, or its page can't be read.
 row.gone = این ردیف دیگر نیست، یا صفحه‌اش خوانده نمی‌شود.
+# en: Grid
+grid.label = شبکه

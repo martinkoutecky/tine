@@ -29,7 +29,7 @@ icon:: 🧪
 - ## Safety, settings, help, and command line
 	- Automatic saves, recovery log, automatic backups of notes with restore, per-page older versions with side-by-side diff and restore, trash restore, and a history with Git.
 	- **Looks:** light, dark or as the system; themes (`t` `i`), accent colour (`c` `c`), fonts, width of the text and wide mode (`t` `w`); everything larger or smaller (`Ctrl+=`, `Ctrl+-`, `Ctrl+0`).
-	- **Your own styles** for a graph stand in `logseq/custom.css`, as in Logseq. They apply as soon as the file is saved, in whichever program, and fetch nothing from the web. If they ever hide something, `Shift+F1` switches them off and on.
+	- **Your own styles** for a graph stand in `logseq/custom.css`, as in Logseq. Write them in Settings, under Themes, where there are examples and all names, or in any program: they apply at once, and fetch nothing from the web. Those for this device hold in every graph. A theme made by others is loaded there from its file (`theme.json`). If they ever hide something, `Shift+F1` switches them off and on.
 	- Searchable Settings (`Ctrl+,`) in categories, showing which choices live in `logseq/config.edn` and which stay on this device; your own keys (**Keyboard shortcuts**); menus and messages in English, 简体中文 or فارسی; searchable Help (`F1`, even while Settings or a dialog is open) with live keys, an editable Guide graph in its own window (with **Start the Guide afresh**), release notes, first-run screen, and version info.
 	- Full `tine-next` CLI for reading, writing, searching, querying, checking (`doctor`), and Git-recorded agent runs (`run begin/show/end/revert`).
 - Back to [[Guide]].

@@ -4,3 +4,4 @@ cannot.newerSystem = Update your system and start Tine again.
 cannot.noEngine = Tine can’t start: what draws its pages is missing on this system.
 cannot.oldEngine = Tine can’t start: it needs WebKitGTK {needs} or newer, and this system has {has}.
 cannot.window = Tine couldn’t open a window.
+cannot.start = Tine can’t start.

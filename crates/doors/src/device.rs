@@ -1,5 +1,6 @@
 //! The settings of this device, for all graphs (17, H1): one small file in Tine's own folder. What is set there is in force when
 //! the file holds it, and not before; so what a window shows is true.
+use crate::themes::MadeTheme;
 use crate::{CaptureKey, words};
 use serde::de::IgnoredAny;
 use serde::{Deserialize, Serialize};
@@ -15,6 +16,8 @@ use ts_rs::TS;
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
 pub struct Device {
     pub dress: Dress,
+    /// Those made by others that he has loaded.
+    pub themes: Vec<MadeTheme>,
     pub language: Spoken,
     /// The outline begins at the right: its bullets, its guide lines, its depth. `None`: as the language is read.
     pub outline_from_right: Option<bool>,
@@ -83,6 +86,7 @@ impl Default for Device {
     fn default() -> Self {
         Device {
             dress: Dress::default(),
+            themes: vec![],
             language: Spoken::default(),
             outline_from_right: None,
             habits: true,
@@ -161,10 +165,11 @@ fn parse_locale(locale: &str) -> Option<InLanguage> {
 pub enum DeviceSetting {
     Look(Look),
     Colours(Theme),
+    Themes(Vec<MadeTheme>),
     Accent(Option<u16>),
     /// `#rrggbb`.
     OwnAccent(String),
-    Style(Style),
+    Style(Option<Style>),
     TextFont(Option<String>),
     TitleFont(Option<String>),
     CodeFont(Option<String>),
@@ -224,13 +229,15 @@ pub enum PdfTone {
 pub struct Dress {
     pub look: Look,
     pub colours: Theme,
+    /// The one made by others that `colours` names.
+    pub made: Option<MadeTheme>,
     /// Of what is chosen or can be pressed: only its hue in degrees, as how light it is follows from the colours round it. `None`:
     /// as those have it.
     pub accent: Option<u16>,
     /// Instead of it: any colour, `#rrggbb`, taken as it is.
     pub own_accent: Option<String>,
-    /// How titles and headings stand out.
-    pub style: Style,
+    /// How titles and headings stand out. `None`: as the theme has it.
+    pub style: Option<Style>,
     /// Fonts of this device for the text, for titles and headings, and for code. `None`: as the style has them.
     pub text_font: Option<String>,
     pub title_font: Option<String>,
@@ -261,9 +268,10 @@ impl Default for Dress {
         Dress {
             look: Look::default(),
             colours: Theme::default(),
+            made: None,
             accent: None,
             own_accent: None,
-            style: Style::default(),
+            style: None,
             text_font: None,
             title_font: None,
             code_font: None,
@@ -290,8 +298,8 @@ impl Dress {
     }
 }
 
-/// The themes that come with Tine (`ui/src/shell/themes.css`).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+/// The themes that come with Tine (`ui/src/shell/themes.css`), and any other by its id.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub enum Theme {
     #[default]
     Tine,
@@ -299,6 +307,7 @@ pub enum Theme {
     Solarized,
     Gruvbox,
     Soft,
+    Made(String),
 }
 
 /// How titles and headings stand out (`ui/src/shell/themes.css`), in whatever colours.
@@ -429,6 +438,7 @@ impl Device {
         match setting {
             DeviceSetting::Look(look) => self.dress.look = look,
             DeviceSetting::Colours(colours) => self.dress.colours = colours,
+            DeviceSetting::Themes(themes) => self.themes = themes,
             DeviceSetting::Accent(hue) => {
                 (self.dress.accent, self.dress.own_accent) = (hue.map(|hue| hue % 360), None);
             }
@@ -490,7 +500,14 @@ impl Device {
     /// What a newer Tine has written, or nobody understands, counts as not set.
     fn of(lines: &[Line]) -> Self {
         let settings = lines.iter().filter_map(|line| serde_json::from_str(&line.text).ok());
-        settings.fold(Device::default(), Device::with)
+        let mut device = settings.fold(Device::default(), Device::with);
+        if let Theme::Made(id) = &device.dress.colours {
+            device.dress.made = device.themes.iter().find(|one| one.id == *id).cloned();
+            if device.dress.made.is_none() {
+                device.dress.colours = Theme::default();
+            }
+        }
+        device
     }
 }
 

@@ -482,3 +482,59 @@ setting.guideColours.also = 缩进 参考线 颜色
 setting.thread.also = 缩进 参考线 路径 当前
 # en: missing empty pages color
 setting.missingLinks.also = 缺少 空白 页面
+# en: Remove the theme {name}
+theme.goes = 移除主题 {name}
+# en: Load a theme from a file
+theme.load = 从文件载入主题
+# en: This theme is made for a newer Tine, so it is not loaded: {why}
+theme.newer = 此主题是为更新版本的 Tine 制作的，因此未载入：{why}
+# en: This theme is not loaded, as no theme may have this in it: {why}
+theme.notAllowed = 此主题未载入，因为主题中不允许包含：{why}
+# en: This file is no theme of Tine, or it is broken: {why}
+theme.notOne = 此文件不是 Tine 主题，或已损坏：{why}
+# en: Colours
+styles.example.colours = 颜色
+# en: Only in the dark
+styles.example.dark = 仅深色时
+# en: Letters and width
+styles.example.letters = 字体和宽度
+# en: One tag
+styles.example.tag = 某个标签
+# en: On this device
+styles.write.Device = 本设备
+# en: In this graph
+styles.write.Graph = 本图谱
+# en: Another program has changed these styles. Yours are kept here; choose which ones to have.
+styles.write.changed = 另一个程序更改了这些样式。你写的仍保留在这里；请选择要用哪一份。
+# en: They hold in every graph on this device. Where the styles of a graph say otherwise, those win.
+styles.write.deviceAbout = 对本设备上的所有图谱有效。图谱自己的样式与之不同时，以图谱的为准。
+# en: Done
+styles.write.done = 完成
+# en: Open in my own program
+styles.write.elsewhere = 用我自己的程序打开
+# en: Add an example:
+styles.write.examples = 添加示例：
+# en: Another program has removed the file with these styles. Yours are kept here; choose which ones to have.
+styles.write.gone = 另一个程序删除了存放这些样式的文件。你写的仍保留在这里；请选择要用哪一份。
+# en: They lie in the graph (logseq/custom.css) and go with it to your other devices. What you write holds at once, and is saved as you write.
+styles.write.graphAbout = 存放在图谱中（logseq/custom.css），随图谱到你的其他设备。你写的内容立即生效，并在书写时保存。
+# en: Keep mine
+styles.write.keep = 保留我的
+# en: Open them
+styles.write.look = 打开
+# en: All names and parts you can use
+styles.write.names = 可以使用的所有名称和部分
+# en: Not saved yet: a bracket or a quote is still open.
+styles.write.open = 尚未保存：有括号或引号没有闭合。
+# en: Saved.
+styles.write.saved = 已保存。
+# en: See the others
+styles.write.see = 查看另一份
+# en: Take the others
+styles.write.take = 采用另一份
+# en: These styles can’t be read: {why}
+styles.write.unread = 无法读取这些样式：{why}
+# en: Not saved yet; Tine keeps what you wrote and tries again: {why}
+styles.write.waits = 尚未保存；Tine 保留了你写的内容，并会再试：{why}
+# en: Where these styles hold
+styles.write.where = 这些样式在哪里有效

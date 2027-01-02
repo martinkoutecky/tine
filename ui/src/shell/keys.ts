@@ -220,7 +220,7 @@ export class Keys {
   }
 }
 
-const SHOWN: Readonly<Record<string, string>> = { mod: isMac ? "⌘" : "Ctrl", alt: isMac ? "⌥" : "Alt", shift: isMac ? "⇧" : "Shift", up: "↑", down: "↓", left: "←", right: "→", pageup: "PageUp", pagedown: "PageDown" };
+const SHOWN: Readonly<Record<string, string>> = { mod: isMac ? "⌘" : "Ctrl", ctrl: "⌃", alt: isMac ? "⌥" : "Alt", shift: isMac ? "⇧" : "Shift", up: "↑", down: "↓", left: "←", right: "→", pageup: "PageUp", pagedown: "PageDown" };
 
 /** "Ctrl" on Linux and Windows, "⌘" on macOS. */
 export const modKey = (): string => SHOWN["mod"]!;

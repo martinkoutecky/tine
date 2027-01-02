@@ -82,6 +82,7 @@ export const menus: Menus = {
     "editor/expand-block-children",
     { menu: "folding" },
     "editor/show-as-table",
+    "editor/show-as-grid",
     "editor/show-as-outline",
     { menu: "moving" },
     { menu: "task" },

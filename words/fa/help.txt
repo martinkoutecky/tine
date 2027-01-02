@@ -60,8 +60,8 @@ help.note.textSize.for = قلم فونت اندازه بزرگ‌نمایی
 help.note.plugins = افزونه‌ها هنوز در این نسخه نیستند.
 # en: plugin plugins extension extensions
 help.note.plugins.for = افزونه پلاگین
-# en: Your own styles for a graph stand in logseq/custom.css, as in Logseq. They apply as soon as the file is saved; Shift+F1 switches them off and on.
-help.note.styles = سبک‌های خودتان برای یک گراف در logseq/custom.css است، مانند Logseq. با ذخیرهٔ فایل به کار می‌افتند؛ Shift+F1 آن‌ها را خاموش و روشن می‌کند.
+# en: You can write your own styles in Settings, under Themes: for one graph or for this device. Those of a graph stand in logseq/custom.css, as in Logseq. They hold at once; Shift+F1 switches them off and on.
+help.note.styles = سبک‌های خود را می‌توانید در تنظیمات، زیر پوسته‌ها، بنویسید: برای یک گراف یا برای این دستگاه. سبک‌های گراف مانند Logseq در logseq/custom.css می‌مانند. بی‌درنگ برقرار می‌شوند؛ Shift+F1 خاموش و روشنشان می‌کند.
 # en: custom css styles stylesheet theme look
 help.note.styles.for = سبک css پوسته ظاهر
 # en: Git sync in the window is not built in this version yet (Git-tracked CLI runs work with tine-next run).

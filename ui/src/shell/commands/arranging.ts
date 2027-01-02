@@ -9,6 +9,7 @@ import { openOlder } from "../older";
 import { sendToPdf } from "../pdf-host";
 import { chooseSplit } from "../choose-split";
 import { switchesOwn } from "../own-styles";
+import { writesStyles } from "../styles-editor";
 import { openCommands } from "../palette";
 import { renameLinked, renamePage } from "../renaming";
 import { openSettings } from "../settings";
@@ -17,10 +18,14 @@ import { chooseIcon } from "../page-icon";
 import { said } from "../../surface";
 import { say } from "../../speech";
 import { copyText, type PageName } from "../../channel";
+import { isMac } from "../keys";
 import type { Command, Now, OnPage } from "./command";
 import type { Do } from "../do";
 import type { Frame } from "../frame";
 import { isOnlyShown } from "../names";
+
+/** On a Mac Cmd+Tab is the system's. */
+const [NEXT, PREVIOUS]: readonly [readonly string[], readonly string[]] = isMac ? [["ctrl+tab", "mod+shift+]"], ["ctrl+shift+tab", "mod+shift+["]] : [["mod+tab"], ["mod+shift+tab"]];
 
 /** What is written down must lead to the page tomorrow as well; if it can't, that is said. */
 function hasOwnName(name: PageName, all: Do): boolean {
@@ -80,10 +85,10 @@ export const arranging: readonly Command[] = [
   { name: "tab/move-left", keys: ["mod+shift+pageup"], run: (frame) => frame.shiftTab(-1) },
   { name: "tab/move-right", keys: ["mod+shift+pagedown"], run: (frame) => frame.shiftTab(1) },
   { name: "tab/new", keys: ["mod+t"], tab: (frame, { split }) => frame.newTab(split) },
-  { name: "tab/next", keys: ["mod+pagedown", "mod+tab"], run: (frame) => frame.nextTab(1) },
+  { name: "tab/next", keys: ["mod+pagedown", ...NEXT], run: (frame) => frame.nextTab(1) },
   { name: "tab/out", keys: [], unlisted: true, tab: (frame, at) => frame.levelTab(at, -1), now: (frame, at) => (frame.canLevel(at, -1) ? {} : null) },
   { name: "tab/pin", keys: [], tab: (frame, at) => frame.pin(at), now: (_, { tab }) => ({ on: tab.pinned }) },
-  { name: "tab/previous", keys: ["mod+pageup", "mod+shift+tab"], run: (frame) => frame.nextTab(-1) },
+  { name: "tab/previous", keys: ["mod+pageup", ...PREVIOUS], run: (frame) => frame.nextTab(-1) },
   { name: "tab/reopen", keys: ["mod+shift+t"], run: (frame) => frame.reopenTab() },
   { name: "tab/to-1", keys: ["mod+1"], unlisted: true, run: (frame) => frame.nthTab(0) },
   { name: "tab/to-2", keys: ["mod+2"], unlisted: true, run: (frame) => frame.nthTab(1) },
@@ -99,6 +104,7 @@ export const arranging: readonly Command[] = [
   { name: "ui/toggle-document-mode", keys: ["t d"], run: (frame) => frame.setDevice({ DocumentMode: !frame.device.document_mode }) },
   { name: "ui/toggle-left-sidebar", keys: ["t l"], run: (frame) => frame.open("left", !frame.isOpen("left")) },
   { name: "ui/toggle-right-sidebar", keys: ["t r"], run: (frame) => frame.open("right", !frame.isOpen("right")) },
+  { name: "ui/own-styles", keys: [], run: (frame) => writesStyles(frame.core) },
   { name: "ui/toggle-own-styles", keys: ["shift+f1"], fixed: true, run: switchesOwn }, // no graph can take the key away together with what it hides
   { name: "ui/toggle-theme", keys: ["t t"], run: (frame) => frame.setDevice({ Look: isDark(frame.device.dress.look) ? "Light" : "Dark" }) },
   { name: "ui/toggle-wide-mode", keys: ["t w"], run: (frame) => frame.setDevice({ Wide: !frame.device.dress.wide }) },

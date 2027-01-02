@@ -28,6 +28,7 @@ mod settings;
 mod sheet;
 mod slip;
 mod standing;
+mod styles_file;
 mod today;
 mod trash;
 mod undo;
@@ -56,6 +57,7 @@ pub use running::{Connection, Inventory, NotOpened, Part, Running, STYLES};
 pub use senders::Answered;
 pub use slip::SLIP;
 pub use standing::{AtTheEnd, Closed, Standing};
+pub use styles_file::StylesSaved;
 
 /// What Tine calls itself, also in `--version` and `status`. `bin/release` builds with the commit in it, and the number that the
 /// user knows: `0.1.0+1a2b3c4d, build 20`.

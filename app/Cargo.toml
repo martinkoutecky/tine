@@ -23,6 +23,9 @@ webkit2gtk.workspace = true
 [target.'cfg(not(target_os = "linux"))'.dependencies]
 rfd.workspace = true
 
+[target.'cfg(target_os = "macos")'.dependencies]
+mac.workspace = true
+
 [build-dependencies]
 tauri-build.workspace = true
 

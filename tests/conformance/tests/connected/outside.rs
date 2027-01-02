@@ -71,7 +71,7 @@ pub(super) fn link(what: &str, name: &str, graph: Option<&str>) -> String {
 pub(crate) fn in_window() -> ExitCode {
     let args: Vec<_> = std::env::args().skip(1).collect();
     let [flag, path, json, _, name, id] = &args[..] else { panic!() };
-    let started = doors::start([flag.clone(), path.clone()].into_iter());
+    let started = doors::start([flag.clone(), path.clone()].into_iter(), || None);
     let Start::App(all, First::Graph(Opened { windows, .. })) = started else { panic!() };
     let show = Show::Page(name.clone());
     let window = windows.planned(Begin::With(show.clone())).name;
@@ -97,7 +97,7 @@ pub(crate) fn in_window() -> ExitCode {
         std::thread::sleep(Duration::from_millis(1));
     }
     let command = [flag.clone(), path.clone(), json.clone(), "page".into(), "current".into()];
-    let Start::Done(exit) = doors::start(command.into_iter()) else { panic!() };
+    let Start::Done(exit) = doors::start(command.into_iter(), || None) else { panic!() };
     windows.closed(&window);
     all.close();
     exit

@@ -14,6 +14,7 @@ use crate::senders::{Answered, Senders};
 use crate::settings::{SettingsFile, is_settings_file};
 use crate::sheet::Sheet;
 use crate::slip::Slip;
+use crate::styles_file::{Saving, is_styles};
 use crate::today::Today;
 use crate::trash::Trash;
 use crate::undo::Steps;
@@ -88,6 +89,8 @@ pub struct Authority<W: Writer = Store> {
     pub(crate) unused: Unused,
     pub(crate) rereads: Vec<Reread>,
     pub(crate) adding: Vec<Adding>,
+    /// The styles that are on their way into their file, one on the other.
+    pub(crate) saving_styles: Vec<Saving>,
     /// For acts that wait for them: by the window and its number the way to the file, or that it did not come.
     pub(crate) brought: BTreeMap<(Sender, u64), Option<String>>,
     /// Those that come although their window has gone.
@@ -539,6 +542,7 @@ impl<W: Writer> Authority<W> {
             unused: Unused::default(),
             rereads: vec![],
             adding: vec![],
+            saving_styles: vec![],
             brought: BTreeMap::new(),
             still_come: BTreeSet::new(),
             approved: None,
@@ -817,6 +821,11 @@ impl<W: Writer> Authority<W> {
                 new.into_iter().for_each(|s| self.see(s));
             }
             Late(path, number, why) if is_settings_file(&path) => self.settings_file.late(number, why.detail),
+            Finished(path, number, new) if is_styles(&path) => {
+                self.styles_are_saved(number);
+                new.into_iter().for_each(|s| self.see(s));
+            }
+            Late(path, number, why) if is_styles(&path) => self.styles_are_late(number, &why.detail),
             Finished(path, number, new) => {
                 let now = self.now();
                 self.with_sheet(&path, |sheet| sheet.finished(number, now));
@@ -1006,7 +1015,10 @@ impl<W: Writer> Authority<W> {
             return;
         }
         let is_logged = self.is_logged();
-        let is_saved = self.owing.is_empty() && !self.settings_file.owes() && self.to_keep().next().is_none();
+        let is_saved = self.owing.is_empty()
+            && !self.settings_file.owes()
+            && self.saving_styles.is_empty()
+            && self.to_keep().next().is_none();
         let is_late = self.now() >= until;
         // the user has been asked and ends all the same (`at_the_end`), or nobody can be asked
         let has_no_log = is_late && (self.line.is_stuck || !is_logged && self.cannot_log());

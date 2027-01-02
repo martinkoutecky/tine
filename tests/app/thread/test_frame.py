@@ -519,7 +519,7 @@ def test_the_buttons_at_the_side_of_the_mouse(apps):
     shows(app, w, ["ferry times", "bus"])
     press = lambda button: app.screen.click(*w.locate(".split .cm-content"), button)  # the driver waits for the page's own events; these are made for it
     press(8)
-    app.wait(lambda: rows(w)[0].startswith("one"), "back")
+    app.wait(lambda: [row[:3] for row in rows(w)[:1]] == ["one"], "back")
     press(9)
     shows(app, w, ["ferry times", "bus"])
 
@@ -590,7 +590,7 @@ def test_a_side_button_turns_no_page_behind_a_box(apps, box):
     w.press("Escape")
     app.wait(lambda: not is_open(), "it is shut")
     app.screen.click(*w.locate(".split .cm-content"), 8)
-    app.wait(lambda: rows(w)[0].startswith("one"), "now it goes back")
+    app.wait(lambda: [row[:3] for row in rows(w)[:1]] == ["one"], "now it goes back")
 
 
 def test_the_link_at_the_cursor_by_key(apps):

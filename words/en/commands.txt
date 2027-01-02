@@ -131,6 +131,7 @@ command.editor/priority-none = Take the priority off
 command.editor/redo = Redo
 command.editor/schedule = Schedule
 command.editor/select-all-blocks = Select all, step by step
+command.editor/show-as-grid = Show children as grid
 command.editor/show-as-outline = Show children as outline
 command.editor/show-as-table = Show children as table
 command.editor/sort-children = Sort children by name
@@ -333,3 +334,4 @@ command.picture/width-75 = Picture three quarters as wide as the text
 command.picture/width-own = Picture in its own size
 
 command.editor/insert-youtube-timestamp = Insert YouTube timestamp
+command.ui/own-styles = Write my own styles (custom.css)

@@ -14,6 +14,7 @@ import { daysFrom, firstWeekday, openCalendar } from "./calendar";
 import { Capture, CaptureBox } from "./capture";
 import { Completing } from "./completing";
 import { onNewDay } from "./days";
+import type { CommandName } from "./commands";
 import { Do, isText, undoesInField } from "./do";
 import { watchTyping } from "./diagnostics";
 import { Drafts } from "./drafts";
@@ -28,6 +29,7 @@ import { pagesOf } from "./leading";
 import { nothingOpensByADrop } from "./files";
 import { asVideo } from "./players";
 import { switchesOwn, wearsOwn } from "./own-styles";
+import { stylesAreOther, stylesHeld, stylesWent, writesStyles } from "./styles-editor";
 import { middleButtonPastesOnlyInText } from "./middle";
 import { markLinks } from "./missing";
 import { isSame, nameOfBlock, some } from "./names";
@@ -190,9 +192,15 @@ const around: Around = {
     takeDevice(all);
     if (isResized) resized(all.size);
   },
-  styles: (own) => wearsOwn(own, window, notices),
+  styles: (own) => {
+    wearsOwn(own, window, notices, () => writesStyles(core));
+    stylesAreOther(own);
+  },
+  stylesHeld,
+  stylesWent,
   deviceNotSet: (why) => notices.put("device", say("notice.deviceNotSet", { why })),
   askFirst: (address) => void askToOpen(frame, address),
+  noTheme: (why) => notices.put("theme", "NotOne" in why ? say("theme.notOne", { why: why.NotOne }) : "Newer" in why ? say("theme.newer", { why: why.Newer }) : say("theme.notAllowed", { why: why.NotAllowed })),
   notOpened: (address) => notices.put(`address ${address}`, say(hasScheme(address) ? "notice.notOpened" : "notice.notYetOpened"), { words: address }),
   attachments: (outside) => takeOutside(outside, notices, core),
   waiting: (acts) => void waits(acts),
@@ -262,10 +270,11 @@ const around: Around = {
   given: (column) => frame.given(column),
   goesOn: (column) => frame.goesOn(column),
   queries: (column) => frame.queries(column),
+  grids: (column) => frame.grids(column),
   begun: (column, begun) => completing.begun(column, begun),
   selected: (column, part) => selection.selected(column, part),
   menuKey: (name, time, column) => {
-    const taken = (name === "escape" ? escape(column) : completing.key(name, time, column)) || box?.key(name) === true;
+    const taken = (name === "escape" ? escape(column) : completing.key(name, time, column)) || box?.key(name) === true || frame.entersGrid(name, column);
     all.keys().beforeText(name, column, taken !== false);
     return taken;
   },
@@ -373,6 +382,9 @@ document.addEventListener("contextmenu", (e) => {
   else if (!e.defaultPrevented) menuElsewhere(all, e);
 });
 
+// the menu bar of a Mac (`app/src/menu.rs`)
+document.addEventListener("menu", (e) => all.fromMenuBar((e as CustomEvent<CommandName>).detail, layers().length > 0));
+
 document.addEventListener("keydown", (e) => {
   if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
   if (layers().length) {
@@ -391,7 +403,7 @@ document.addEventListener("keydown", (e) => {
   if ((!isText(e.target) && ((nameOf(e) === "escape" && escape()) || box?.key(nameOf(e)))) || all.keyElsewhere(e)) e.preventDefault();
 });
 
-wearsOwn(core.opening.styles, window, notices);
+wearsOwn(core.opening.styles, window, notices, () => writesStyles(core));
 resizesByWheel(frame);
 onEscape("completing", (column) => column !== undefined && completing.escape(column));
 onEscape("beside", (column) => frame.closeOver(column));

@@ -132,15 +132,18 @@ fn walk(case: &Case, rules: Rules, seed: u64) -> Result<usize, (Disagreement, Ve
     Ok(steps)
 }
 
-fn runs() -> u64 {
-    std::env::var("RUNS").map_or(20, |r| r.parse().unwrap())
+/// `RUNS=800 FROM=1000`: more of them, and others.
+fn seeds() -> std::ops::Range<u64> {
+    let [runs, from] =
+        [("RUNS", 20), ("FROM", 0)].map(|(name, usual)| std::env::var(name).map_or(usual, |n| n.parse().unwrap()));
+    from..from + runs
 }
 
 #[test]
 fn agrees_with_the_model() {
     let mut steps = 0;
     for (i, case) in cases().iter().enumerate() {
-        for seed in 0..runs() {
+        for seed in seeds() {
             match walk(case, Rules::ALL, seed + 1000 * i as u64) {
                 Ok(n) => steps += n,
                 Err((disagreement, story)) => panic!("{}\n{disagreement}\nin {case:?}, seed {seed}", story.join("\n")),
@@ -162,7 +165,7 @@ fn sees_a_broken_rule() {
     ];
     let is_seen = |rule: &Rule| {
         let rules = Rules::ALL.without(*rule);
-        cases().iter().enumerate().any(|(i, case)| (0..runs()).any(|s| walk(case, rules, s + 1000 * i as u64).is_err()))
+        cases().iter().enumerate().any(|(i, case)| (seeds()).any(|s| walk(case, rules, s + 1000 * i as u64).is_err()))
     };
     let unseen: Vec<_> = rules.iter().filter(|rule| !is_seen(rule)).collect();
     assert!(unseen.is_empty(), "left out and not noticed: {unseen:?}");

@@ -279,7 +279,7 @@ export function Cells(props: CellsOf): JSX.Element {
     setOpen(cell);
     column = frame.window.cell(words, (name) => (inBox ?? key)(name));
     words.hidden = false;
-    column.showWords(cell.pageName, cell.page, cell.block);
+    column.showCell(cell.pageName, cell.page, cell.block, { isWords: true, isMeant: true });
     if (isBehind) column.presses([text!]);
     else if (text !== null) column.replaces(text);
   };

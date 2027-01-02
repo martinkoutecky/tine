@@ -467,7 +467,11 @@ impl TakeIn {
         let bytes = self.sighting.holds.clone().unwrap_or_default();
         let new = read(&bytes, kind, &mut stamps);
         let (mut versions, known) = self.past.may_have_been_read(&self.sighting, &new.row, self.now);
-        let stood = versions.last().filter(|_| self.is_in_what_goes).map(|v| v.row.clone());
+        let stood = match self.sighting.found {
+            _ if !self.is_in_what_goes => None,
+            Found::InPlace => self.past.is_to_go().cloned(),
+            Found::SwappedOut(_) => versions.last().map(|v| v.row.clone()),
+        };
         if self.page.file.is_none() && self.sighting.found == Found::InPlace && !self.is_in_what_goes {
             // the file was gone, so he had not read what stood in it before (S099)
             versions.clear();
@@ -650,6 +654,13 @@ impl Past {
 
     pub(crate) fn is_empty(&self) -> bool {
         self.stood.is_empty()
+    }
+
+    /// What a deletion that is still owed is to take along: also what has come into no file yet; or his text, if one was taken in since.
+    fn is_to_go(&self) -> Option<&Vec<Arc<Block>>> {
+        let is_it = |s: &Stood| !s.is_in_file && s.is_deletion();
+        let (before, after) = self.stood.split_at(self.stood.iter().rposition(is_it).unwrap_or(self.stood.len()));
+        after.iter().rfind(|s| s.is_in_file).or(before.last()).map(|s| &s.row)
     }
 
     /// The errand that takes the file away.

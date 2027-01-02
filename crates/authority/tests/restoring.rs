@@ -357,6 +357,32 @@ fn a_setting_changed_meanwhile() {
     );
 }
 
+/// Styles are on their way into their file while it is put back: it holds one of the two whole, and who wrote them hears which.
+#[test]
+fn styles_saved_meanwhile() {
+    lives_with(
+        FILES,
+        |_| {},
+        |tine| {
+            let mut row = Row::of(tine);
+            let backup = first(tine, &row);
+            let was = tine.env.text(CSS).unwrap();
+            let wish = row.wishes(tine, all_of(&backup));
+            let held = |text: &str| Some(text.as_bytes().into());
+            let came = tine.authority.save_styles(held(&was), held("p { color: red }\n"));
+            row.until_done(tine, wish);
+            passes(tine, 15 * SECOND);
+            let (said, now) = (came.try_iter().last(), tine.env.text(CSS).unwrap());
+            match said {
+                Some(authority::StylesSaved::Yes) => assert!([&*was, "p { color: red }\n"].contains(&&*now), "{now}"),
+                Some(authority::StylesSaved::Changed(holds)) => assert_eq!(holds.as_deref(), Some(now.as_bytes())),
+                other => panic!("{other:?}"),
+            }
+            closes(tine);
+        },
+    );
+}
+
 /// Which texts there are, and one of them to be looked at.
 #[test]
 fn what_a_page_was() {

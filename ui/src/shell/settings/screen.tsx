@@ -3,7 +3,7 @@
 import { lifetime } from "../parts/press";
 import { createEffect, createMemo, createResource, createSignal, For, type JSX, onMount, onCleanup, Show as When } from "solid-js";
 import { inEnglish, isMirrored, languageNow, say, sayIfAny } from "../../speech";
-import { installedFonts, type PageName } from "../../channel";
+import { installedFonts, type MadeTheme, type PageName } from "../../channel";
 import { holds, isLetter, nameKey, pageName, said } from "../../surface";
 import { About } from "../about";
 import type { Do } from "../do";
@@ -12,6 +12,7 @@ import { CaptureKeySays } from "./capture-key";
 import type { CommandName } from "../commands";
 import type { Frame } from "../frame";
 import { Choose, IconButton, open, TextField } from "../parts";
+import { wearsMade } from "../wears";
 import { pickPage, pickTemplate } from "../search";
 import { categories, type Category, type Choice, type FontControl, type SettingName, type InForce, type Line, FONTS, putsBack, SEARCH, SELDOM, settings, SMALL, type Wanted } from "./list";
 import "./screen.css";
@@ -48,7 +49,7 @@ const calls = (words: Choice["words"]): string => (typeof words === "function" ?
 
 /** What can be done on a page beside its settings; a search finds it too. */
 const acts: Readonly<Record<Category, readonly CommandName[]>> = {
-  looks: [], themes: [], writing: [], tasks: [], files: [], keys: ["go/keyboard-shortcuts"],
+  looks: [], themes: ["ui/own-styles", "ui/toggle-own-styles"], writing: [], tasks: [], files: [], keys: ["go/keyboard-shortcuts"],
   safety: ["graph/backups", "git/history"],
   finding: ["graph/show-folder", "graph/switch"],
   help: ["ui/diagnostics", "ui/recent-errors"],
@@ -86,7 +87,8 @@ function Screen(props: { readonly do: Do; readonly close: () => void; readonly a
 
   function visit(category: Category): void {
     choose(category);
-    (category === "keys" ? field : panel.querySelector("button"))?.focus();
+    // what was looked for may stand far down
+    (category === "keys" ? field : panel.querySelector<HTMLElement>(".acts button") ?? panel.querySelector("button"))?.focus();
   }
 
   function jump(line: Line): void {
@@ -232,7 +234,7 @@ function unknownSign(text: string, isWhole: boolean): string | undefined {
 /** Choices that are chosen by what they look like. Their colours are in the styles, by `data-colours` and the hue. */
 function seenAs(wanted: Wanted, name: string): JSX.ButtonHTMLAttributes<HTMLButtonElement> & { readonly "data-colours"?: string } {
   if (!("device" in wanted)) return {};
-  if ("Colours" in wanted.device) return { "data-colours": wanted.device.Colours };
+  if ("Colours" in wanted.device) return typeof wanted.device.Colours === "string" ? { "data-colours": wanted.device.Colours } : {};
   return "Accent" in wanted.device ? { title: name, ...(wanted.device.Accent === null ? {} : { class: "of-hue", style: { "--own-accent": wanted.device.Accent } }) } : {};
 }
 
@@ -265,6 +267,7 @@ function ControlOf(props: { readonly frame: Frame; readonly line: Line; readonly
         <When when={line.name === "accent"}>
           <OwnAccent now={props.now.device.dress.own_accent} want={(colour) => props.want({ device: { OwnAccent: colour } })} />
         </When>
+        <When when={line.name === "colours"}><MadeThemes frame={frame} now={props.now} want={props.want} /></When>
       </div>
     );
   }
@@ -320,6 +323,39 @@ function ControlOf(props: { readonly frame: Frame; readonly line: Line; readonly
         )}
       </When>
     </div>
+  );
+}
+
+/** Those made by others that he has loaded, beside Tine's own; and a file with one more. */
+function MadeThemes(props: { readonly frame: Frame; readonly now: InForce; readonly want: (wanted: Wanted) => void }): JSX.Element {
+  let file!: HTMLInputElement;
+  const all = () => props.now.device.themes;
+  const isWorn = (theme: MadeTheme): boolean => props.now.device.dress.made?.id === theme.id;
+  const take = async (): Promise<void> => {
+    const taken = file.files?.[0];
+    file.value = "";
+    if (taken) props.frame.core.tell({ TakeTheme: await taken.text() });
+  };
+  const goes = (theme: MadeTheme): void => {
+    if (isWorn(theme)) props.want({ device: { Colours: "Tine" } });
+    props.want({ device: { Themes: all().filter(({ id }) => id !== theme.id) } });
+  };
+  return (
+    <>
+      <For each={all()}>
+        {(theme) => (
+          <div class="made">
+            <button ref={(card) => wearsMade(card, theme)} role="radio" aria-checked={isWorn(theme)} title={theme.author} data-colours="Made" onClick={() => props.want({ device: { Colours: { Made: theme.id } } })}>
+              <i aria-hidden="true" />
+              <span>{theme.name}</span>
+            </button>
+            <IconButton of="close" words={say("theme.goes", { name: theme.name })} does={() => goes(theme)} />
+          </div>
+        )}
+      </For>
+      <button class="takes" onClick={() => file.click()}>{say("theme.load")}</button>
+      <input ref={file} type="file" accept=".json,application/json" hidden onChange={() => void take()} />
+    </>
   );
 }
 

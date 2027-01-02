@@ -1,7 +1,7 @@
 // Every setting there is (17, H1): the screen is drawn from `settings`, and a new one is a line there, with its words in
 // words/en/settings.txt. Where it lives follows from what it wishes for: in the graph's own file, and so it goes along to other
 // devices and to Logseq; or on this device.
-import type { Device, DeviceSetting, PageName, Setting, Settings, Theme } from "../../channel";
+import type { Device, DeviceSetting, PageName, Setting, Settings, Style, Theme } from "../../channel";
 import { type Key, type Plain, sayNumber } from "../../speech";
 import { say } from "../../speech";
 import { dayTitle } from "../../surface";
@@ -87,7 +87,7 @@ const accents = [
   [null, "setting.accent.theme"], [255, "setting.accent.blue"], [195, "setting.accent.teal"], [145, "setting.accent.green"], [95, "setting.accent.yellow"],
   [60, "setting.accent.orange"], [25, "setting.accent.red"], [355, "setting.accent.pink"], [300, "setting.accent.purple"],
 ] as const;
-const styles = [["Tine", "setting.style.Tine"], ["Book", "setting.style.Book"], ["Dense", "setting.style.Dense"]] as const;
+const styles = [[null, "setting.accent.theme"], ["Tine", "setting.style.Tine"], ["Book", "setting.style.Book"], ["Dense", "setting.style.Dense"]] as const;
 const pixels = (width: number) => [width, () => say("setting.width.pixels", { n: width })] as const;
 const widths = [560, 640, 714, 800, 900, 1000].map(pixels);
 const wideWidths: readonly (readonly [number | null, Choice["words"]])[] = [[null, "setting.wideWidth.all"], ...[900, 1000, 1200, 1400, 1700].map(pixels)];
@@ -142,7 +142,7 @@ export const settings: readonly Line[] = [
   onOff("looks", "workspaces", (now) => now.device.workspaces, (on) => ({ device: { Workspaces: on } })),
   onOff("looks", "helpButton", (now) => now.device.help_button, (on) => ({ device: { HelpButton: on } })),
   choice("themes", "colours", themes, (now) => now.device.dress.colours, (colours) => ({ device: { Colours: colours } })),
-  choice("themes", "style", styles, (now) => now.device.dress.style, (style) => ({ device: { Style: style } })),
+  choice<Style | null>("themes", "style", styles, (now) => now.device.dress.style, (style) => ({ device: { Style: style } })),
   aFont("textFont", false, (now) => now.device.dress.text_font, (font) => ({ device: { TextFont: font } })),
   aFont("titleFont", false, (now) => now.device.dress.title_font, (font) => ({ device: { TitleFont: font } })),
   aFont("codeFont", true, (now) => now.device.dress.code_font, (font) => ({ device: { CodeFont: font } })),

@@ -7,6 +7,7 @@ use crate::errands::Noted;
 use crate::settings::{SettingsFile, is_settings_file};
 use crate::sheet::{Owed, Rounds, Sheet, Taking};
 use crate::slip::SLIP;
+use crate::styles_file::is_styles;
 use acts::{Cursor, Edited, News, Told, Who};
 use foreign::Taken;
 use page::{Answer, Card, Directory, Kind, ReadOnly, Settings};
@@ -350,6 +351,9 @@ impl<W: Writer> Authority<W> {
                 self.to_take_in.insert(page);
             }
             None => {
+                if is_styles(&sighting.path) {
+                    self.styles_are_others(&sighting.holds);
+                }
                 self.line.taken.push(Noted::of(&sighting)); // no page: it is only noted that it was seen
                 self.line.since.get_or_insert(self.time.since_start);
             }

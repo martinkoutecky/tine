@@ -65,3 +65,5 @@ row.isPage = 此行是一个页面。
 row.noPlace = 查询表格没有放置新行的位置。请写在它所属的地方，查询就会找到它。
 # en: This row is gone, or its page can't be read.
 row.gone = 此行已不存在，或其页面无法读取。
+# en: Grid
+grid.label = 网格

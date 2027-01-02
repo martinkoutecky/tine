@@ -29,7 +29,7 @@ const levelsOf = new Map<Stands["key"], number>();
 /** Deeper than anybody writes. */
 const DEEPEST = 1000;
 
-const keyOf = ({ section, block }: QueryRow): string => `${section} ${block}`;
+const keyOf = ({ section, block }: Pick<QueryRow, "section" | "block">): string => `${section} ${block}`;
 /** What of its row its answer stands for. */
 const standsFor = ({ is_all }: QueryRow): "row" | "query" => (is_all ? "row" : "query");
 
@@ -192,7 +192,7 @@ export class Queries {
     this.shown.delete(key);
     if ([...this.ahead.values()].includes(answers)) answers.take({ ...stands, show: () => {} });
     else answers.end();
-    stands.show([], true);
+    if (!this.column.told.grids.some((grid) => keyOf(grid) === key)) stands.show([], true);
   }
 
   private name(now: ReadonlyMap<string, QueryRow>): void {

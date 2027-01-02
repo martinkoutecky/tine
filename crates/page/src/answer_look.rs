@@ -11,6 +11,8 @@ pub enum View {
     List,
     Table,
     Board,
+    /// Never the answer of a query: what is under the block, its children as rows and theirs as cells.
+    Grid,
     /// Each result by itself with the place where it stands, and what is under it folded, as a search shows them.
     Excerpts,
 }
@@ -159,6 +161,7 @@ impl View {
             "list" => View::List,
             "table" => View::Table,
             "board" => View::Board,
+            "grid" => View::Grid,
             "search" => View::Excerpts,
             _ => return None,
         })
@@ -168,6 +171,7 @@ impl View {
             View::List => "list",
             View::Table => "table",
             View::Board => "board",
+            View::Grid => "grid",
             View::Excerpts => "search",
         }
     }

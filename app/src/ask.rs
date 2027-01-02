@@ -59,6 +59,9 @@ pub(crate) fn has_windows(app: &AppHandle) -> bool {
 /// `over`: the window it is about. Not on the main thread: on Windows no window can be made there while it answers an event
 /// (`WebviewWindowBuilder::new`). `false`: it can't be asked.
 pub(crate) fn ask(app: &AppHandle, over: Option<&Window>, question: Question) -> bool {
+    // who ends the session can press nothing in our windows before he has our answer
+    #[cfg(target_os = "macos")]
+    mac::session_may_end(false);
     let questions = app.state::<Questions>();
     if let Some(open) = questions.window_of(&question.name).and_then(|window| app.get_window(&window)) {
         return open.set_focus().is_ok();
@@ -144,6 +147,12 @@ fn system_box([asks, about]: [String; 2], [first, last]: [String; 2], answered: 
         let answer = asked.await;
         answered(answer == MessageDialogResult::Ok || answer == MessageDialogResult::Custom(first));
     });
+}
+
+/// One is open.
+#[cfg(target_os = "macos")]
+pub(crate) fn is_asking(app: &AppHandle) -> bool {
+    !app.state::<Questions>().open().is_empty()
 }
 
 /// It is over without an answer.

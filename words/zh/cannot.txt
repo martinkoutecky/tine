@@ -10,3 +10,5 @@ cannot.noEngine = Tine 无法启动：此系统缺少显示页面所需的组件
 cannot.oldEngine = Tine 无法启动：它需要 WebKitGTK {needs} 或更高版本，而此系统的版本是 {has}。
 # en: Tine couldn’t open a window.
 cannot.window = Tine 无法打开窗口。
+# en: Tine can’t start.
+cannot.start = Tine 无法启动。

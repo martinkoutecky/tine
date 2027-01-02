@@ -225,6 +225,12 @@ export class Keys {
     return what !== undefined && isKey(what) && isAsideKey(what);
   }
 
+  /** The first that waits was pressed on something, and is for that: it needs no cursor. */
+  get isNextAimed(): boolean {
+    const what = this.waiting[0]?.what;
+    return typeof what === "object" && !isKey(what) && (("act" in what && what.aim !== null) || ("wish" in what && what.section !== 0));
+  }
+
   /** The turn of the first such one, if it is later than `after`; Infinity: there is none. */
   turnOf(isIt: (one: Later) => boolean, after: number = 0): number {
     return this.waiting.find(({ n, what }) => n > after && typeof what === "object" && !isKey(what) && isIt(what))?.n ?? Infinity;

@@ -2,8 +2,8 @@
 use crate::made::Made;
 use crate::near::Near;
 use crate::rows::{Line, Look, changes, lines};
-use crate::{Embed, Ends, Holding, QueryRow, RowState, Rows, Shown};
-use page::Source;
+use crate::{Embed, Ends, Grid, Holding, QueryRow, RowState, Rows, Shape, Shown};
+use page::{Source, grid_rows};
 use rules::{BlockId, PageId, Spot, Stand};
 use std::collections::HashSet;
 
@@ -25,6 +25,16 @@ pub(crate) struct Section {
     pub(crate) stands: bool,
     /// Of what its rows were made. `None`: they are to be made again, or it stands in another.
     pub(crate) made: Option<Made>,
+}
+
+impl Section {
+    /// The rows that have, or may have, something else under them than an outline.
+    fn those_with_boxes(&self) -> Box<dyn Iterator<Item = &Line> + '_> {
+        match &self.made {
+            Some(made) if !made.is_kept => Box::new(made.boxes.iter().map(|&at| &self.lines[at])),
+            _ => Box::new(self.lines.iter()),
+        }
+    }
 }
 
 /// The row under which a section stands.
@@ -145,15 +155,27 @@ impl Near {
             rules::counts(|cost| cost.blocks += 1);
             let said = self.sayings.last(line.block).filter(|_| !section.look.is_words)?;
             let (query, is_all) = said.query()?;
-            if said.is_table() == Some(true) && self.told_around(line.section).is_some() {
+            if said.shape() == Shape::Table && self.told_around(line.section).is_some() {
                 return None; // there it stays an outline
             }
             Some(QueryRow { section: line.section, block: line.block, query, is_all, folded: line.folded })
         };
-        match &section.made {
-            Some(made) if !made.is_kept => made.queries.iter().filter_map(|&at| query(&section.lines[at])).collect(),
-            _ => section.lines.iter().filter_map(query).collect(),
-        }
+        section.those_with_boxes().filter_map(query).collect()
+    }
+    /// The grids in this section and in all that stands in it, in order; where a query is not asked, a grid stays an outline, too.
+    pub fn grids(&self, section: u32) -> Vec<Grid> {
+        let Some(section) = self.sections.get(&section) else { return vec![] };
+        let grid = |line: &Line| {
+            let said =
+                self.sayings.last(line.block).filter(|said| said.shape() == Shape::Grid && !section.look.is_words)?;
+            if self.told_around(line.section).is_some() {
+                return None;
+            }
+            let page = self.held.shown.get(self.sections.get(&line.section)?.page)?;
+            let rows = grid_rows(page, page.position(line.block)?, said.kind);
+            Some(Grid { section: line.section, block: line.block, folded: line.folded, rows })
+        };
+        section.those_with_boxes().filter_map(grid).collect()
     }
     /// The section that was put under a row, in which this one stands.
     fn told_around(&self, section: u32) -> Option<u32> {
@@ -333,11 +355,11 @@ impl Near {
             sources: making.sought.into_iter().map(source).map(|(at, source)| (source, at)).collect(),
             used: making.used.into_iter().collect(),
             open_tasks: Default::default(),
-            queries: self.sections[&number]
+            boxes: self.sections[&number]
                 .lines
                 .iter()
                 .enumerate()
-                .filter_map(|(at, line)| (self.is_table(line.block) != Some(false)).then_some(at))
+                .filter_map(|(at, line)| (self.shape(line.block) != Some(Shape::Outline)).then_some(at))
                 .collect(),
             by: self.made_by(number),
             is_kept: making.is_kept,

@@ -36,6 +36,7 @@ const FIRST: readonly AnyName[] = [
   "editor/insert-formula-block",
   "editor/insert-table",
   "editor/show-as-table",
+  "editor/show-as-grid",
   "editor/insert-query",
   "editor/insert-file",
   "editor/insert-embed-of-page",

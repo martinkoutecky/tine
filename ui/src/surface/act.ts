@@ -1,5 +1,5 @@
 // What a command that changes the text says of itself. Which there are, and by which keys: the list of `shell` (17, H2).
-import type { BlockId, Children, CodeHere, Expects, Folding, Letters, PageId, PageName, Part, Seen, Stamped, UndoWhich, What } from "../channel";
+import type { BlockId, Children, CodeHere, Expects, Folding, Letters, PageId, PageName, Part, Seen, Shape, Stamped, UndoWhich, What } from "../channel";
 
 /** What a command acts on, as the user sees it when he presses the key or opens the menu (W2): no number in it says where in a text. */
 export interface On {
@@ -43,8 +43,8 @@ export interface Seeing {
   dayBeside(section: number, isBelow: boolean): PageId | null;
   /** Is it a point of a numbered list? */
   is_numbered(block: BlockId): boolean;
-  /** Is what is under it shown as a table? undefined: it has a query, whose answer looks as it is wanted. */
-  is_table(block: BlockId): boolean | undefined;
+  /** How what is under it is shown. */
+  shape(block: BlockId): Shape | null;
 }
 
 export interface Act {

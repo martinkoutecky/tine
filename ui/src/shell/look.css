@@ -16,8 +16,8 @@
 }
 :root { color-scheme: light dark; background: var(--back); }
 /* Weaker than any theme, which says some of these anew. The small picture of a theme in the settings has its colours by its name. */
-:where(:root, [data-colours="Tine"]) {
-  /* each has its value here alone. For what is in them places set: --icon --text-size --link --weak-link --tag --bullet */
+:where(:root, [data-colours="Tine"], [data-colours="Made"]) {
+  /* each has its value here alone. For what is in them places set: --icon --text-size --link --link-over --weak-link --tag --bullet */
   /* grounds */
   --back: light-dark(#fff, #1a1b1e); --side: light-dark(#f7f7f7, #25262b); --raised: light-dark(#eaeaea, #2f3035); --over: light-dark(#fff, #25262b);
   --chosen: light-dark(#d9e8fb, #2f405a); --under: light-dark(#0000000d, #ffffff12); --shadow: light-dark(#0000002e, #00000080);
@@ -31,7 +31,7 @@
   /* the words of tasks, on a ground of their own colour, 15 of 100 of it (`-soft`); the box before one has its colour too. They are today's Tine's, and in the light look some have less than 4.5 to 1 */
   --soft: 15%; --todo: #e05252; --todo-soft: color-mix(in srgb, var(--todo) var(--soft), transparent); --doing: #e0901f; --doing-soft: color-mix(in srgb, var(--doing) var(--soft), transparent); --now: #3b82f6; --now-soft: color-mix(in srgb, var(--now) var(--soft), transparent); --later: #9b6fd4; --later-soft: color-mix(in srgb, var(--later) var(--soft), transparent);
   --waiting: #c08bd0; --waiting-soft: color-mix(in srgb, var(--waiting) var(--soft), transparent); --done: #5fa37a; --done-soft: color-mix(in srgb, var(--done) var(--soft), transparent); --canceled: light-dark(#b8b8b8, #6f7177); --canceled-soft: color-mix(in srgb, var(--canceled) var(--soft), transparent);
-  --embed: color-mix(in srgb, var(--link) 35%, var(--bullet)); --embed-ground: var(--side); --missing-line: none; --address-line: 1px solid; --bullet: light-dark(#adadad, #6f7177); --ring-ink: light-dark(#00000014, #ffffff1a);
+  --embed: color-mix(in srgb, var(--link) 35%, var(--bullet)); --embed-ground: var(--side); --missing-line: none; --address-line: underline 1px; --bullet: light-dark(#adadad, #6f7177); --ring-ink: light-dark(#00000014, #ffffff1a);
   /* the line under an open block, by its level; then from the first again; `--guide`: of all, if he wants them alike. And the path along them */
   --guide: light-dark(#0000001f, #ffffff26); --guide-wide: 1px; --thread-wide: calc(var(--own-thread_width, 2) * 1px);
   --guide-1: light-dark(#4773bc8a, #79aaf18c); --guide-2: light-dark(#b684268a, #e3b75e8c); --guide-3: light-dark(#2e8e7f8a, #5cc6b78c);
@@ -56,9 +56,11 @@
   /* and for the grounds of whole blocks; in the dark the same */
   --block-color-yellow: light-dark(#fdf4d3, var(--ls-highlight-color-yellow)); --block-color-red: light-dark(#fbdada, var(--ls-highlight-color-red)); --block-color-pink: light-dark(#fadfee, var(--ls-highlight-color-pink)); --block-color-green: light-dark(#dbf4e1, var(--ls-highlight-color-green));
   --block-color-blue: light-dark(#dce9f9, var(--ls-highlight-color-blue)); --block-color-purple: light-dark(#ebe1f8, var(--ls-highlight-color-purple)); --block-color-gray: light-dark(#e9eaec, var(--ls-highlight-color-gray));
-  --code-ground: light-dark(#f1f1f1, #2a2b30);
+  --code-ground: light-dark(#f1f1f1, #2a2b30); --fence-ground: light-dark(#f1f1f1, #2a2b30);
   /* code: today's Tine's colours, those of tasks and links; in the light look some have less than 4.5 to 1 */
   --code-word: var(--later); --code-text: var(--done); --code-number: var(--doing); --code-name: var(--link); --code-type: var(--now); --code-note: var(--faint);
+  /* what has the colour of another thing, until a theme or a style sheet says otherwise (ui/public-names.ts); `initial`: none of its own */
+  --title-ink: var(--text); --link-over: var(--link); --code-ink: initial; --selection: initial; --block-chosen: var(--chosen); --said-ground: var(--raised); --bullet-size: 6px; --embed-shade: transparent;
   /* a picture seen large, dark in both; its chequers show where it is clear */
   --large-back: #141414f5; --large-text: #eee; --large-under: #ffffff2e; --chequer: #fff; --chequer-other: #eee;
 
@@ -111,7 +113,7 @@
 /* What moves, moves only for the eye: nothing waits for it, and it holds still for who asks the system for less motion. */
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { transition: none !important; animation: none !important; } }
 /* the colour of an author: only the row knows which */
-.signed { --by: hsl(var(--author) 45% 55%); }
+.signed { --author-color: hsl(var(--author) 45% 55%); --by: var(--author-color); }
 
 /* The page of a PDF is another document (pdf.html). Its paper follows the tone chosen for it, not the look. */
 :where(:root, [data-colours="Tine"]) {

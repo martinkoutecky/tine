@@ -1,7 +1,9 @@
 //! The styles that the user has written for a graph (chapter 17): what stands in its `logseq/custom.css`, for its windows. Nobody here
 //! reads CSS; only whether the file ends in the middle, and whether it names something of the web, which a window fetches for no style.
+use crate::styles_written::{Written, of_this_device};
 use authority::{Running, STYLES, Touched};
 use serde::Serialize;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
@@ -18,9 +20,13 @@ const SOON: u64 = 120;
 pub struct OwnStyles {
     /// `null`: there are none. While the file can't be used: as it was when it last could.
     pub text: Option<String>,
+    /// Those of this device, for all graphs; weaker than the graph's.
+    pub of_device: Option<String>,
     /// He has switched them off, until Tine is started again.
     pub are_off: bool,
     pub trouble: Option<StylesTrouble>,
+    /// What he typed in them earlier isn't in the file yet; that is said once, by one window.
+    pub lies_typed: bool,
     /// They name something of the web, which is not fetched; that is said once, by one window.
     pub name_the_web: bool,
     /// This device has not had any in this graph before: one window says once how they are switched off, before he needs it.
@@ -35,12 +41,19 @@ pub enum StylesTrouble {
     CutOff,
 }
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct Known {
     is_read: bool,
     text: Option<String>,
+    of_device: Option<String>,
     trouble: Option<StylesTrouble>,
     names_the_web: bool,
+}
+
+impl Known {
+    fn are_some(&self) -> bool {
+        self.text.is_some() || self.of_device.is_some()
+    }
 }
 
 /// Those of one graph.
@@ -49,6 +62,9 @@ pub(crate) struct Styles {
     known: Mutex<Known>,
     /// Of the whole process.
     are_off: Arc<AtomicBool>,
+    drawers: PathBuf,
+    pub(crate) written: Arc<Written>,
+    lies_typed: AtomicBool,
     is_web_told: AtomicBool,
     are_new: AtomicBool,
     /// Tine was ended just before this start, and had them.
@@ -57,10 +73,19 @@ pub(crate) struct Styles {
 
 impl Styles {
     /// `heard`: they are otherwise now.
-    pub(crate) fn of(graph: &Running, are_off: Arc<AtomicBool>, heard: impl Fn(&Self) + Send + 'static) -> Arc<Self> {
+    pub(crate) fn of(
+        graph: &Running,
+        drawers: &Path,
+        are_off: Arc<AtomicBool>,
+        heard: impl Fn(&Self) + Send + 'static,
+    ) -> Arc<Self> {
         let last = graph.own().remembered(LAST).and_then(|bytes| String::from_utf8(bytes).ok()?.parse::<u64>().ok());
+        let written = Written::of(graph.clone(), drawers.to_path_buf());
         let styles = Arc::new(Styles {
             graph: graph.clone(),
+            drawers: drawers.to_path_buf(),
+            lies_typed: AtomicBool::new(written.lies()),
+            written,
             known: Mutex::default(),
             are_off,
             is_web_told: AtomicBool::new(false),
@@ -83,19 +108,20 @@ impl Styles {
     pub(crate) fn said(&self) -> OwnStyles {
         let known = self.known();
         let name_the_web = known.names_the_web && !self.is_web_told.swap(true, Relaxed);
-        let are_new = known.text.is_some() && self.are_new.swap(false, Relaxed);
-        let (text, trouble) = (known.text.clone(), known.trouble.clone());
-        OwnStyles { text, are_off: self.are_off.load(Relaxed), trouble, name_the_web, are_new }
+        let are_new = known.are_some() && self.are_new.swap(false, Relaxed);
+        let lies_typed = self.lies_typed.swap(false, Relaxed);
+        let Known { text, of_device, trouble, .. } = known.clone();
+        OwnStyles { text, of_device, are_off: self.are_off.load(Relaxed), trouble, lies_typed, name_the_web, are_new }
     }
 
     /// He may have ended Tine because of them.
     pub(crate) fn may_lock_out(&self) -> bool {
-        self.is_soon && self.known().text.is_some()
+        self.is_soon && self.known().are_some()
     }
 
     /// Said at the start, and when Tine ends or lets the graph go.
     pub(crate) fn are_seen(&self) {
-        if self.known().text.is_some() {
+        if self.known().are_some() {
             let _ = self.graph.own().remember(LAST, now().to_string().as_bytes()); // without it he is not asked, no more
         }
     }
@@ -109,17 +135,21 @@ impl Styles {
         known
     }
 
-    fn looks(&self) -> bool {
+    pub(crate) fn looks(&self) -> bool {
         self.reads(&mut self.known.lock().unwrap_or_else(PoisonError::into_inner))
     }
 
     /// Whether anything is otherwise.
     fn reads(&self, known: &mut Known) -> bool {
         known.is_read = true;
+        let of_device = of_this_device(&self.drawers).unwrap_or_else(|_| known.of_device.clone()); // the last good ones
+        let of_device = of_device.filter(|text| !without_comments(text).trim().is_empty());
+        let is_other_here = of_device != known.of_device;
+        known.of_device = of_device;
         let came = match self.graph.styles() {
             Ok(None) => {
                 known.is_read = false; // it changes just now, so it is heard of again
-                return false;
+                return is_other_here;
             }
             Ok(Some(Some(bytes))) => {
                 let text = String::from_utf8_lossy(&bytes).into_owned();
@@ -130,7 +160,7 @@ impl Styles {
                 }
             }
             // a folder that is away takes no styles with it
-            Ok(Some(None)) if !self.graph.is_there() => return false,
+            Ok(Some(None)) if !self.graph.is_there() => return is_other_here,
             Ok(Some(None)) => Ok(None),
             Err(why) => Err(StylesTrouble::Unread(why.to_string())),
         };
@@ -143,7 +173,7 @@ impl Styles {
             known.names_the_web = text.as_deref().is_some_and(names_the_web);
             known.text = text;
         }
-        is_other
+        is_other || is_other_here
     }
 }
 
@@ -153,7 +183,7 @@ fn now() -> u64 {
 
 /// No comment, no text in quotes and no bracket is open at the end, by the rules of CSS for these. Whoever reads CSS closes them
 /// by himself, and so would take half a rule for a whole one.
-fn is_whole(css: &str) -> bool {
+pub(crate) fn is_whole(css: &str) -> bool {
     let mut open = Vec::new();
     let mut rest = css.chars();
     while let Some(sign) = rest.next() {

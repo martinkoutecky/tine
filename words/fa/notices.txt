@@ -207,3 +207,5 @@ notice.cameBack = این پنجره ناگهان از کار ایستاده بو
 notice.cameBackWhole = این پنجره ناگهان از کار ایستاده بود و دوباره بارگذاری شد. چیزی از آنچه نوشتید از دست نرفته است.
 # en: This window has stopped again. What you typed last is not saved yet:
 notice.notSaved = این پنجره دوباره از کار ایستاد. آنچه آخر نوشتید هنوز ذخیره نشده است:
+# en: What you last wrote in your own styles isn’t in their file yet. Open them, and it is saved, or you choose.
+styles.typed = آنچه آخرین بار در سبک‌های خود نوشتید هنوز در پروندهٔ آن‌ها نیست. بازشان کنید تا ذخیره شود، یا خودتان انتخاب کنید.

@@ -8,7 +8,7 @@ import { type CodeRange, onlyCodeField, rowWithSigns } from "./only-code";
 import { type Answer, answerOf, answerWith } from "./answers";
 import { Codes, coloursAnew, edgeKeys, isCode, placeOfCode, seenInItsBox } from "./code";
 import { howMany } from "./cut";
-import { coloursOf, type Dress, dressOf, groundOf, hasFromRight, Instead, instead, isOfLines, isPressed, type LineLook, nameOf, readApart, type Way, wayOf } from "./dress";
+import { coloursOf, type Dress, dressOf, groundOf, hasFromRight, Instead, instead, isOfLines, isPressed, type LineLook, readApart, type Way, wayOf } from "./dress";
 import { areSameOffers, focusField, focusOf, isChosen, isPutUnder, type Offer, pressedField, type Section, sectionsField, sectionsOf, writtenAt, writtenRow } from "./focus";
 import { lookOfFound, setFound } from "./found";
 import { type Group, type Layout, layoutField, layoutOf, withinRows } from "./layout";
@@ -16,7 +16,7 @@ import { lengthOf } from "./sheet";
 import { type Boxes, boxesAnew, kindOf, nthOf } from "./slots";
 import { type AskedByTables, tables } from "./table";
 import { guideOf, GUIDES } from "./thread";
-import { type Asks, bracket, type Bracketed, bracketsIn, detail, drawWords, endingOf, isBareTag, leadsTo, pathOf, typedAs, wearMark, wordsOf } from "./words";
+import { type Asks, bracket, type Bracketed, bracketsIn, drawWords, endingOf, isBareTag, pathOf, typedAs, wearMark, wordsOf, wornBy } from "./words";
 
 /** What the rows are asked for. */
 export interface Asked extends Asks {
@@ -26,6 +26,8 @@ export interface Asked extends Asks {
   /** The keyboard composes in it: no box may come or go there (W4). */
   isLeftAlone(group: Group): boolean;
   readonly boxes: Boxes;
+  /** He has changed its state himself, a moment ago. */
+  isJustToggled(group: Group): boolean;
   /** Long lines of code are broken; else the code scrolls sideways. */
   wrapsCode(): boolean;
 }
@@ -82,12 +84,11 @@ const isWrittenIn = (kind: MarkKind, from: number, to: number, cursor: number): 
   typeof kind !== "string" && (("PageLink" in kind && from < cursor && cursor < to) || ("Tag" in kind && from <= cursor && cursor <= to));
 /** `written`: in the row one writes in, where a click puts the cursor. */
 function letters(kind: MarkKind, written: boolean, more: string, dir: Way | null): Decoration {
-  const name = `mark ${nameOf(kind)} ${detail(kind)}${more}${written ? " written" : ""}`;
-  const to = leadsTo(kind);
+  const { element, name, data } = wornBy(kind, `${more}${written ? " written" : ""}`);
   const style = coloursOf(kind);
   // it begins before what stands in the place of all its letters, and so holds that
   const inclusive = !written && holdsName(kind);
-  const made = remembered(`${name} ${style} ${to} ${dir}`, () => Decoration.mark({ class: name, inclusive, ...(dir && { bidiIsolate: dir === "ltr" ? Reading.LTR : null }), attributes: { ...(to === null ? {} : { "data-to": to }), ...(style && { style }), ...(dir && { dir }) } }));
+  const made = remembered(`${name} ${style} ${Object.values(data).join(" ")} ${dir}`, () => Decoration.mark({ tagName: element, class: name, inclusive, ...(dir && { bidiIsolate: dir === "ltr" ? Reading.LTR : null }), attributes: { ...data, ...(style && { style }), ...(dir && { dir }) } }));
   if (dir) readByItself.add(made);
   return made;
 }
@@ -115,10 +116,10 @@ function lineOf(state: EditorState, g: Group, first: boolean, chosen: Chosen | n
   const guide = embed ? guideOfEmbed(state, g) : "";
   const number = first ? (g.number ?? "") : "";
   const author = g.author?.name ?? "";
-  const signed = g.author ? ` signed${first && g.author.begins ? " named" : ""}` : "";
+  const signed = g.author ? ` signed${first && g.author.begins ? " named" : ""}${g.author.begins ? "" : " author-run-continued"}${g.author.continues ? " author-run-continues" : ""} authored` : "";
   const ground = groundOf(g.look.ground);
   const inAnswer = answer ? ` answer${kindOfBox(answer)}${isHead ? " saying" : ""}` : "";
-  const name = `row ${g.state} ${bullet}${number && " numbered"}${embed}${signed}${ground.name}${inAnswer}${chosen ? " selected" : ""}${chosen?.isLast ? " last" : ""}${dress.name}`;
+  const name = `row ${g.state}${first && g.state === "Block" ? " ls-block" : ""} ${bullet}${number && " numbered"}${embed}${signed}${ground.name}${inAnswer}${chosen ? " selected" : ""}${chosen?.isLast ? " last" : ""}${dress.name}`;
   const from = embed.includes("begins") ? (sectionsOf(state).find((s) => s.section === g.section)?.from ?? "") : "";
   const style = `--depth:${g.depth}${g.depth && g.depth !== answer?.depth ? `;--branch:${guideOf(g.depth - 1)}` : ""}${chosen ? `;--root:${chosen.root}` : ""}${answer ? placeOf(answer, g.depth) : ""}${guide}${author && `;--author:${hueOf(author)}`}${ground.style}${dress.style}`;
   return { name, style, data: { ...(dir && { dir }), ...(number && { "data-number": number }), ...(author && { "data-author": author }), ...(from && { "data-from": from }) } };
@@ -176,18 +177,20 @@ class Ending extends WidgetType {
 class Tick extends WidgetType {
   private readonly state: State;
   private readonly name: string;
-  constructor(state: State, name: string) {
+  private readonly isNew: boolean;
+  constructor(state: State, name: string, isNew: boolean) {
     super();
     this.state = state;
     this.name = name;
+    this.isNew = isNew;
   }
   override eq(other: Tick): boolean {
-    return other.state === this.state && other.name === this.name;
+    return other.state === this.state && other.name === this.name && other.isNew === this.isNew;
   }
   override toDOM(): HTMLElement {
     const box = document.createElement("span");
     const isDone = this.state === "Done";
-    box.classList.add("tick", "of-row", this.state, ...(isDone ? ["done", "over"] : []));
+    box.classList.add("tick", "block-task-checkbox", "of-row", this.state, ...(isDone ? ["done", "over"] : []), ...(this.isNew ? ["just-toggled"] : []));
     box.role = "checkbox";
     box.ariaChecked = String(isDone);
     box.ariaLabel = this.name;
@@ -291,6 +294,9 @@ function together<T extends { readonly kind: MarkKind; readonly from: number; re
 /** The signs beside the name of a property: none before it, and one colon behind. */
 const colon = Decoration.replace({ widget: new Instead("colon", ": ") });
 
+/** The words of a line in a quotation or in code: what a style sheet says of these gives them colour and letters; the line itself holds the outline. */
+const [quotation, code] = (["blockquote", "pre"] as const).map((tagName) => Decoration.mark({ tagName, class: "of-line" })) as [Decoration, Decoration];
+
 /** A nested name that is shown whole. */
 const named = (name: string): Decoration => remembered(`name ${name}`, () => Decoration.mark({ attributes: { "data-name": name } }));
 
@@ -332,7 +338,7 @@ class Above extends WidgetType {
     return other.kind === this.kind && other.words === this.words && other.isDay === this.isDay && areSameOffers(this.offers, other.offers);
   }
   override toDOM(): HTMLElement {
-    const box = document.createElement("div");
+    const box = document.createElement(this.kind === "title" ? "h1" : "div");
     box.className = this.kind;
     if (this.kind === "title") {
       if (this.words) box.dataset["title"] = this.words;
@@ -558,6 +564,12 @@ class Look {
     this.codes = new Codes(() => asked.wrapsCode());
     this.decorations = this.build(view);
     this.shown = view.viewport;
+  }
+
+  anew(view: EditorView): this {
+    this.decorations = this.build(view);
+    this.codes.goOn(view);
+    return this;
   }
 
   /** What is read by itself among the letters round it. */
@@ -804,6 +816,7 @@ class Look {
       if (at > viewport.to) return;
       const around = places.filter((m) => m.from <= to && m.to >= at).map((m) => ({ kind: m.kind, begins: m.from >= at, ends: m.to <= to }));
       const isLast = n === last;
+      if (at < to) for (const [kind, words] of [["Quote", quotation], ["CodeBlock", code]] as const) if (around.some((m) => m.kind === kind)) made.push(words.range(at, to));
       const look = lineOf(state, g, n === from, chosen && { ...chosen, isLast: chosen.isLast && isLast }, around.length ? dressOf(around, written) : PLAIN, around.some(({ kind }) => kind === "CodeBlock") ? "ltr" : dir);
       const more = isLast ? " end" : isInChips(n) ? " in-chips" : "";
       made.push(line(more ? { ...look, name: look.name + more } : look).range(at));
@@ -833,7 +846,7 @@ class Look {
       }
       if (typeof kind !== "string" && "State" in kind) {
         const isDone = kind.State === "Done";
-        if (isDone || !isOver(kind.State)) made.push(Decoration.widget({ widget: new Tick(kind.State, this.asked.says.tickName(isDone)), side: -1 }).range(a));
+        if (isDone || !isOver(kind.State)) made.push(Decoration.widget({ widget: new Tick(kind.State, this.asked.says.tickName(isDone), this.asked.isJustToggled(layout.groups[row]!)), side: -1 }).range(a));
         if (isOver(kind.State) && !withCursor) {
           const [words, end] = [b + /^\s*/.exec(state.doc.sliceString(b, state.doc.lineAt(b).to))![0].length, layout.end(state.doc, row)];
           made.push(over.range(a, b));
@@ -860,13 +873,15 @@ class Look {
       const widget = sign ? new Typed(sign, source, lookOfFound(state, a, b)) : instead(kind, source, this.asked.says.boxName, wordsOf(this.asked), this.asked.endings());
       const other = kind === "Sign" ? (seen === "opens" ? opens : seen ? closes : hidden) : widget ? Decoration.replace({ widget }) : null;
       const isElse = other !== null && (sign ? isSign : !withCursor) && !source.includes("\n") && state.doc.lineAt(a).to >= b;
-      made.push((isElse ? other : letters(kind, withCursor, `${seen ? ` ${seen}` : ""}${isBareTag(mark, text) ? " bare" : ""}${isWrittenIn(kind, a, b, cursor) ? " here" : ""}`, isMixed ? readApart(kind) : null)).range(a, b));
+      made.push((isElse ? other : letters(kind, withCursor, `${seen ? ` ${seen}` : ""}${isBareTag(mark, text) ? " bare" : ""}${isWrittenIn(kind, a, b, cursor) ? " here" : ""}${typeof kind !== "string" && "State" in kind && this.asked.isJustToggled(layout.groups[row]!) ? " just-toggled" : ""}`, isMixed ? readApart(kind) : null)).range(a, b));
     }
   }
 }
 
 export interface Looks {
   readonly extension: Extension;
+  /** All rows of what stands there, for who draws them without an editor; to be asked again when that says so (`Still.dispatch`). */
+  atRest(view: EditorView): () => { readonly decorations: DecorationSet; readonly wrappers: RangeSet<BlockWrapper> };
   /** What the letter at this place of the document belongs to: a link, a tag, a state. */
   markAt(view: EditorView, position: number): Mark | undefined;
   /** The code round this place, in the document. */
@@ -903,6 +918,10 @@ export function looks(asked: Asked): Looks {
   };
   return {
     extension: [onlyCodeField, plugin, EditorView.blockWrappers.of((view) => view.plugin(plugin)?.wrappers ?? BlockWrapper.set([])), EditorView.bidiIsolatedRanges.of((view) => view.plugin(plugin)?.apart() ?? Decoration.none), seenInItsBox, edgeKeys, headings(asked.boxes), tables(tableLooks)],
+    atRest: (view) => {
+      const look = new Look(view, asked);
+      return () => look.anew(view);
+    },
     codeBlocks: (view, row) => view.plugin(plugin)?.codeBlocks(view, row) ?? [],
     codeAt: (view, position) => view.plugin(plugin)?.codeAt(view, position) ?? null,
     markAt: (view, position) => view.plugin(plugin)?.markAt(view, position),

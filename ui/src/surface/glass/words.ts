@@ -2,13 +2,33 @@
 // reference, which shows those of another block. Whoever is pressed there is found by its box.
 import type { Mark, MarkKind, PageName, Quoted, Slot, SlotKind } from "../../channel";
 import type { Says } from "./asks";
-import { idAsWritten, said } from "../near/near.js";
+import { idAsWritten, nameKey, said } from "../near/near.js";
 import { coloursOf, dressOf, type Endings, instead, isOfLines, isPressed, nameOf, readApart } from "./dress";
 
 /** A heading's rank, a state's word: what the style sheet has to know besides the kind. */
 export function detail(kind: MarkKind): string {
   if (typeof kind === "string") return "";
   return "Heading" in kind ? String(kind.Heading) : "State" in kind ? kind.State : "Priority" in kind ? kind.Priority : "";
+}
+
+/** What the parts of a note are in a page of the web, so that a style sheet of the user's finds them as it would there; how each looks says glass.css. */
+const ELEMENTS: Readonly<Record<string, string>> = { Bold: "strong", Italic: "em", Strike: "del", Underline: "u", Highlight: "mark", Code: "code", Keys: "kbd", Raised: "sup", Lowered: "sub", PageLink: "a", Tag: "a", BlockLink: "a", Address: "a" };
+/** And the names by which it may ask for them (chapter 17). */
+const HOOKS: Readonly<Record<string, string>> = { PageLink: " page-ref", Tag: " tag", Address: " external-link", State: " block-marker" };
+export interface Worn {
+  readonly element: string;
+  readonly name: string;
+  readonly data: Readonly<Record<string, string>>;
+}
+/** How a mark stands in the page, whoever draws it. */
+export function wornBy(kind: MarkKind, more: string): Worn {
+  const name = nameOf(kind);
+  const [to, page] = [leadsTo(kind), pageIn(kind)];
+  return {
+    element: name === "Heading" ? `h${detail(kind)}` : (ELEMENTS[name] ?? "span"),
+    name: `mark ${name}${HOOKS[name] ?? ""} ${detail(kind)}${more}`,
+    data: { ...(to === null ? {} : { "data-to": to }), ...(page === null ? {} : { "data-ref": nameKey(page) }) },
+  };
 }
 
 /** A link that is only the name in its two brackets, or that names a page which is embedded there, is seen in brackets: which of its signs `opens` and which `closes`, and which link `embeds`. */
@@ -65,11 +85,10 @@ export const markOf = (target: EventTarget | null): Mark | undefined => {
 };
 
 const kindOf = (mark: Mark | undefined): Exclude<MarkKind, string> | null => (mark && typeof mark.kind !== "string" ? mark.kind : null);
+const pageIn = (kind: MarkKind): PageName | null => (typeof kind === "string" ? null : "PageLink" in kind ? kind.PageLink : "Tag" in kind ? kind.Tag : null);
 /** The page that this leads to, a link or a tag. */
 export function pageOf(mark: Mark | undefined): PageName | null {
-  const kind = kindOf(mark);
-  if (!kind) return null;
-  return "PageLink" in kind ? kind.PageLink : "Tag" in kind ? kind.Tag : null;
+  return mark ? pageIn(mark.kind) : null;
 }
 export const isReference = (mark: Mark | undefined): boolean => "BlockLink" in (kindOf(mark) ?? {});
 
@@ -139,12 +158,12 @@ export function drawWords(box: HTMLElement, text: string, marks: readonly Mark[]
     }
     const other = instead(mark.kind, text.slice(mark.from, mark.to), asked.says.boxName, wordsOf(asked), asked.endings());
     if (other) return void box.append(other.toDOM());
-    const inner = box.appendChild(document.createElement("span"));
-    inner.className = `mark ${nameOf(mark.kind)} ${detail(mark.kind)}${seen ? ` ${seen}` : ""}${isBareTag(mark, text) ? " bare" : ""}`;
+    const { element, name: names, data } = wornBy(mark.kind, `${seen ? ` ${seen}` : ""}${isBareTag(mark, text) ? " bare" : ""}`);
+    const inner = box.appendChild(document.createElement(element));
+    inner.className = names;
     const dir = readApart(mark.kind);
     if (dir) inner.dir = dir;
-    const leads = leadsTo(mark.kind);
-    if (leads !== null) inner.dataset["to"] = leads;
+    for (const [of, is] of Object.entries(data)) inner.setAttribute(of, is);
     inner.setAttribute("style", coloursOf(mark.kind));
     if (!among.areQuoted || isLink(mark)) marked.set(inner, mark);
     drawWords(inner, text, marks.slice(i + 1), mark.from, mark.to, asked, among, brackets);

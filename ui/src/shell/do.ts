@@ -45,7 +45,7 @@ export function undoesInField(e: KeyboardEvent): boolean {
   return back !== undefined;
 }
 /** Keys that write nothing in a field, whatever it is. */
-const OF_WINDOW = /^(mod\+|meta\+|alt\+|f\d|shift\+f\d)/;
+const OF_WINDOW = /^(mod\+|ctrl\+|meta\+|alt\+|f\d|shift\+f\d)/;
 /** With these one presses a button, or leaves it. */
 const OF_BUTTONS = /^(shift\+)?(enter|space|tab|backspace|delete|up|down|left|right|home|end|pageup|pagedown)$/;
 
@@ -251,6 +251,13 @@ export class Do {
    */
   choose(name: AnyName, target?: Target, sign?: Begun["sign"]): void {
     this.chosen(name, target, sign);
+  }
+
+  /** Undo in a field is the field's. `isBehind`: something lies over the page, and what is for the page does nothing. */
+  fromMenuBar(name: CommandName, isBehind: boolean): void {
+    const which = name === "editor/undo" ? "undo" : name === "editor/redo" ? "redo" : null;
+    if (which && undoes(document.activeElement, which)) return;
+    if (!isBehind || name.startsWith("ui/zoom-")) this.choose(name);
   }
 
   private chosen(name: AnyName, target?: Target, sign?: Begun["sign"]): boolean | Promise<boolean> {

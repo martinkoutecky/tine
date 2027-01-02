@@ -36,9 +36,9 @@ const sort: Act = {
   },
 };
 
-/** What is under it is a table from now on, or an outline again (09). */
-const shown = (as: "Table" | null): Act => ({
-  what: (on, near) => one(on, (page, block) => ({ SetAnswerLook: { page, block, of_pages: false, change: { View: as } } }), (block) => near.is_table(block) === (as === null)),
+/** What is under it is a table or a grid from now on, or an outline again (09). */
+const shown = (as: "Table" | "Grid" | null): Act => ({
+  what: (on, near) => one(on, (page, block) => ({ SetAnswerLook: { page, block, of_pages: false, change: { View: as } } }), (block) => (as === null ? ["Table", "Grid"] : as === "Table" ? ["Outline", "Grid"] : ["Outline", "Table", "Answer"]).includes(near.shape(block) ?? "")),
 });
 
 /** With all that was seen under them; what somebody else has put there meanwhile stays. */
@@ -61,6 +61,7 @@ export const blocks: readonly Command[] = [
   },
   { name: "editor/sort-children", keys: [], act: sort },
   { name: "editor/show-as-table", keys: [], act: shown("Table") },
+  { name: "editor/show-as-grid", keys: [], act: shown("Grid") },
   { name: "editor/show-as-outline", keys: [], act: shown(null) },
   { name: "editor/number", keys: [], act: { ofWhole: true, what: (on) => on && { Number: { page: on.page, blocks: [...on.blocks], on: null } } } },
   { name: "editor/add-block-above", keys: [], act: put("Above") },

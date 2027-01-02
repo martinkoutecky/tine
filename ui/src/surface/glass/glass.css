@@ -48,7 +48,7 @@ html:not(.outline-right) .cm-content .row[dir="rtl"], .outline-right .cm-content
 /* the arrow that folds, and the bullet; glass.ts, `sign`, knows where each ends */
 .cm-content .row::before { --high: calc(var(--text-line) * var(--letter)); position: absolute; top: var(--sign-at, var(--over-it)); inset-inline-start: calc(var(--left) - var(--sign-letters) * var(--letter)); width: calc(2 * var(--letter)); height: var(--high); font-size: var(--letter); line-height: var(--high); color: var(--quiet);
   background: var(--arrow, none) var(--begin) calc(0.21 * var(--letter)) top 50% / var(--arrow-size, 0 0) no-repeat, var(--point, none), var(--ring, none); --arrow-ink: transparent; transition: --arrow-ink 0.1s; }
-.cm-content .row:is(.leaf, .open, .folded)::before { content: ""; --at: var(--begin) calc((var(--sign-letters) - var(--bullet-letters)) * var(--letter)) top 50%; --point: radial-gradient(circle at var(--at), var(--bullet) 2.7px, transparent 3.3px); }
+.cm-content .row:is(.leaf, .open, .folded)::before { content: ""; --at: var(--begin) calc((var(--sign-letters) - var(--bullet-letters)) * var(--letter)) top 50%; --point: radial-gradient(circle at var(--at), var(--bullet) calc(var(--bullet-size) / 2 - 0.3px), transparent calc(var(--bullet-size) / 2 + 0.3px)); }
 .cm-content .row.open::before { --arrow: conic-gradient(from 315deg at 50% 100%, var(--arrow-ink) 0 90deg, transparent 0); --arrow-size: 8px 4px; }
 .cm-content .row.folded::before { --arrow: conic-gradient(from var(--folded-from) at var(--folded-at) 50%, var(--arrow-ink) 0 90deg, transparent 0); --arrow-size: 4px 8px; --ring: radial-gradient(circle at var(--at), var(--ring-ink) 7.7px, transparent 8.3px); }
 /* the arrow shows where the mouse is, and where there is none always; what is folded says it by a ring round its bullet */
@@ -114,7 +114,7 @@ html:not(.outline-right) .cm-content .row[dir="rtl"], .outline-right .cm-content
 .cm-focused .cm-content .path.turns { --way-long: calc(var(--way-turns) + var(--thread-wide)); }
 .cm-content .row.answer { --guides-inside: var(--guides); --answer: linear-gradient(to right, var(--frame-line, var(--line)) 1px, var(--side) 1px calc(100% - 1px), var(--frame-line, var(--line)) calc(100% - 1px)); }
 /* one shape round a selected block and all under it, from its bullet on */
-.cm-content .row.selected { --shape: linear-gradient(var(--chosen), var(--chosen)); --from: calc(var(--left) - (var(--depth) - var(--root)) * var(--step) - 1.5 * var(--letter)); }
+.cm-content .row.selected { --shape: linear-gradient(var(--block-chosen), var(--block-chosen)); --from: calc(var(--left) - (var(--depth) - var(--root)) * var(--step) - 1.5 * var(--letter)); }
 .cm-content .row.selected.last { --high: calc(100% - 2px); }
 /* somebody else's words: a thin line, and a name for which there is room beside the text, so that it moves nothing */
 .cm-content .row.signed { --by-line: linear-gradient(var(--by), var(--by)); --far: min(8em, 25%); }
@@ -135,7 +135,7 @@ html:not(.outline-right) .cm-content .row[dir="rtl"], .outline-right .cm-content
 .cm-content .row.ground { --ground: linear-gradient(var(--tint), var(--tint)); }
 .cm-content .row:is(.box, .said) { --ground: linear-gradient(var(--its-ground), var(--its-ground)); }
 /* what a block or a page says of itself: name and value, smaller and quieter, on a ground of their own */
-.cm-content .row.said { --its-ground: var(--raised); --in: calc(8em / 13.6); font-size: 0.85em; line-height: calc(var(--text-line) * 1em / 0.85); color: var(--quiet); }
+.cm-content .row.said { --its-ground: var(--said-ground); --in: calc(8em / 13.6); font-size: 0.85em; line-height: calc(var(--text-line) * 1em / 0.85); color: var(--quiet); }
 .cm-content .row.said.Head { --in: calc(8em / 14); font-size: 0.875em; line-height: calc(23em / 14); }
 .cm-content .row.said.Head.ends { --under-it: 0px; --out-under: 3px; }
 .cm-content .row.said.starts { --in-over: 4px; }
@@ -216,12 +216,16 @@ html:not(.outline-right) .cm-content .row[dir="rtl"], .outline-right .cm-content
 .becomes .line.rule { border-top: 1px solid var(--line); min-height: 0; margin: 0.8em 0; }
 .instead.check:not(.bullet) { margin-inline-end: 0.4em; }
 /* its letters are smaller, its depth is not */
-.cm-content .row.code { --its-ground: var(--code-ground); --ground: linear-gradient(to right, var(--line) 1px, var(--code-ground) 1px calc(100% - 1px), var(--line) calc(100% - 1px)); line-height: 1.5; }
+.cm-content .row.code { --its-ground: var(--fence-ground); --ground: linear-gradient(to right, var(--line) 1px, var(--fence-ground) 1px calc(100% - 1px), var(--line) calc(100% - 1px)); line-height: 1.5; }
 .cm-content .row.code::before { font-family: var(--text-font); }
 
 /* in a text read both ways a link, a tag and code are each read by themselves, with their own signs (look.ts) */
 .mark[dir] { unicode-bidi: isolate; }
 .slot.reference { unicode-bidi: plaintext; }
+/* they are elements of a page of the web (words.ts); what a browser makes of such by itself is not meant */
+:where(.mark, .of-line, .title) { margin: 0; }
+:where(strong, em, del, u, mark, code, kbd, sup, sub, h1, h2, h3, h4, h5, h6):where(.mark), .of-line { display: inline; font: inherit; color: inherit; background: none; text-decoration: none; vertical-align: baseline; white-space: inherit; }
+.of-line { display: inline !important; margin: 0 !important; padding: 0 !important; border: 0 !important; }
 .mark.Bold { font-weight: 700; }
 .mark.Italic { font-style: italic; }
 .mark.Strike { text-decoration: line-through; }
@@ -241,13 +245,16 @@ html:not(.outline-right) .cm-content .row[dir="rtl"], .outline-right .cm-content
 .found, .row.table th.found { background: var(--found); color: var(--found-text); border-radius: var(--round-word); }
 .found.now, .row.table th.found.now { background: var(--found-now); outline: 1px solid var(--found-now); }
 .mark.Code, .cm-content .row.code { font-family: var(--code-font); font-size: 0.86em; }
-.mark.Code { padding: 1px 5px; border-radius: var(--round-chip); background: var(--code-ground); font-size: 0.88em; }
+.mark.Code { padding: 1px 5px; border-radius: var(--round-chip); background: var(--code-ground); color: var(--code-ink, inherit); font-size: 0.88em; }
 .mark.Heading { font-family: var(--title-font); font-size: calc(var(--larger, 1) * 1em); font-weight: var(--title-weight); line-height: var(--heading-line); }
 .mark.Heading .mark.Bold { font-weight: 900; }
 .mark.PageLink, .mark.BlockLink, .mark.Address, .mark.Tag { color: var(--link); cursor: pointer; }
+.mark:is(.PageLink, .Address):hover { color: var(--link-over); }
 .mark.Tag:not(.bare) { color: var(--tag); }
+/* set by own-styles.ts when there is such a colour */
+.own-selection .cm-content ::selection { background: var(--selection); }
 /* on a ground of colour they stand out as they do on the page */
-.cm-content .row:is(.ground, .selected), .mark:is(.Colored, .Highlight) { --link: var(--link-on-colour); --weak-link: var(--weak-link-on-colour); --tag: var(--tag-on-colour); }
+.cm-content .row:is(.ground, .selected), .mark:is(.Colored, .Highlight) { --link: var(--link-on-colour); --link-over: var(--link-on-colour); --weak-link: var(--weak-link-on-colour); --tag: var(--tag-on-colour); }
 /* a link without its signs still stands in its brackets, which are no text; with the icon of its page before them (missing.ts) */
 .bracket { color: var(--bracket); cursor: text; }
 .bracket.opens::before { content: "[["; }
@@ -258,11 +265,11 @@ html:not(.outline-right) .cm-content .row[dir="rtl"], .outline-right .cm-content
 .mark.embeds:not(.written) { padding-inline-start: 20px; background: var(--sheet) 0 50% / 14px 14px no-repeat; }
 .mark.embeds[dir="rtl"]:not(.written) { background-position: 100% 50%; }
 .cm-content .row.embed.begins { --bullet: var(--embed); }
-[data-embeds_shaded="true"] .cm-content .row.embed:not(.selected) { --shape: linear-gradient(var(--embed-ground) 0 0); --from: calc(var(--left) - 1.5 * var(--letter)); }
+.cm-content .row.embed:not(.selected) { --shape: linear-gradient(var(--embed-shade) 0 0); --from: calc(var(--left) - 1.5 * var(--letter)); }
 /* from which page an embedded block is: beside its first line, as the name of an author */
 [data-embed_sources="true"] .cm-content .row[data-from]:not(.named) { --far: min(12em, 30%); }
 [data-embed_sources="true"] .cm-content .row[data-from]:not(.named)::after { content: attr(data-from); position: absolute; top: var(--over-it); inset-inline-end: 0; max-width: min(12.5em, 28%); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.8em; line-height: calc(var(--text-line) * 1em / 0.8); color: var(--quiet); pointer-events: none; }
-.mark.Address { border-bottom: var(--address-line); }
+.mark.Address { text-decoration: var(--tine-external-link-underline, var(--address-line)); text-decoration-skip-ink: none; text-underline-position: under; }
 .mark.BlockLink { color: inherit; padding-bottom: 3px; border-bottom: 1px solid var(--link); }
 /* a task: its box, its word, how much it matters, and its dates */
 .mark:is(.State, .Priority) { padding: 1px 6px; border-radius: var(--round-chip); vertical-align: 1px; background: var(--its-soft, none); color: var(--its); font-weight: var(--state-weight); font-size: calc(var(--state-size) * 1em); line-height: calc((var(--text-line) + 0.0625) / var(--state-size)); cursor: pointer; }
@@ -318,7 +325,7 @@ html:not(.outline-right) .cm-content .row[dir="rtl"], .outline-right .cm-content
 .above { overflow: hidden; cursor: default; -webkit-user-select: none; user-select: none; }
 
 /* what is offered takes what the words leave (a basis of 0: had it to shrink, the words would by a hair, and wrap), never a second line */
-.title { --sign: 22px; --after-words: 14px; --between: 8px; display: flex; align-items: center; box-sizing: border-box; padding: 20px 0 6px; font-family: var(--title-font); font-size: var(--title-size); line-height: var(--title-line); font-weight: var(--title-weight); }
+.title { color: var(--title-ink); --sign: 22px; --after-words: 14px; --between: 8px; display: flex; align-items: center; box-sizing: border-box; padding: 20px 0 6px; font-family: var(--title-font); font-size: var(--title-size); line-height: var(--title-line); font-weight: var(--title-weight); }
 .title::before { --icon-room: 0.45em; font-size: 0.786em; }
 .title.day { font-size: var(--day-size); }
 .title.day::before { content: ""; display: inline-block; flex: none; width: var(--day-icon); height: 22px; margin-inline-end: var(--after-day); background: var(--faint); opacity: 0.6; -webkit-mask: var(--calendar) center / contain no-repeat; mask: var(--calendar) center / contain no-repeat; }

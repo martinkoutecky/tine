@@ -1,5 +1,6 @@
 use crate::authority::as_file;
 use crate::history::{Acted, Recording};
+use crate::styles_file::StylesSaved;
 use crate::{Answered, AtTheEnd, Authority, Changed, Closed, Message, Out, Snapshot, Standing, Time, Touched, Work};
 use acts::{
     Answers, BackupId, Cause, Cursor, Expects, Given, Hello, KeptId, MayChange, News, OldText, Sender, What, Who, Wish,
@@ -471,6 +472,16 @@ impl Running {
     pub fn styles(&self) -> std::io::Result<Option<Option<Arc<[u8]>>>> {
         let parts = self.held(|graph| Some(graph.store.parts())).ok_or(std::io::ErrorKind::NotConnected)?;
         parts.whole(&FilePath::new(STYLES).expect("a usual name"))
+    }
+
+    /// They are to hold this, if they still hold `from`; `None`: no such file. The answers come as soon as the drive has said it, and none
+    /// if the graph is let go before.
+    pub fn save_styles(&self, from: Option<String>, to: Option<String>) -> Receiver<StylesSaved> {
+        let held = |text: Option<String>| text.map(|text| text.into_bytes().into());
+        match &mut *lock(&self.shared.graph) {
+            Graph::Held(authority) => authority.save_styles(held(from), held(to)),
+            Graph::LetGo(..) => mpsc::channel().1,
+        }
     }
 
     /// Reads every file twice, on the thread that asks. `None`: it was stopped, or the graph was let go.

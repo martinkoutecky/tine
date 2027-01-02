@@ -185,7 +185,7 @@ fn field(name: &str) -> Field {
 fn how_an_answer_is_to_look() {
     let of = |line: &str| looks(line).blocks;
     assert_eq!(of("tine.view:: Search").view, Some(View::Excerpts));
-    assert_eq!(of("tine.view:: grid").view, None);
+    assert_eq!(of("tine.view:: grid").view, Some(View::Grid));
     let sort = |field_name: &str, descending| SortBy { field: field(field_name), descending };
     assert_eq!(of("tine.sort:: priority desc; page").sort, Some(vec![sort("priority", true), sort("page", false)]));
     assert_eq!(of("tine.sort:: Due Date DESC;").sort, Some(vec![sort("due-date", true)]));

@@ -140,9 +140,12 @@ fn inventory_observes_changes_even_when_reversed_and_checks_the_held_folder() {
     assert_eq!(first.files, linked.files);
     fs::rename(dir.join("link"), root.join("moved-link")).unwrap();
     let no_text = dir.join(std::ffi::OsStr::from_bytes(b"caf\xe9.png"));
-    fs::write(&no_text, "x").unwrap();
-    assert!(!scan().stable, "a name that is no text can't stand in it");
-    fs::rename(no_text, root.join("moved-name")).unwrap();
+    // macOS itself refuses such a name
+    if cfg!(not(target_vendor = "apple")) {
+        fs::write(&no_text, "x").unwrap();
+        assert!(!scan().stable, "a name that is no text can't stand in it");
+        fs::rename(no_text, root.join("moved-name")).unwrap();
+    }
     assert_eq!(first.files, calm().files);
     fs::rename(&dir, root.join("old")).unwrap();
     fs::create_dir(&dir).unwrap();

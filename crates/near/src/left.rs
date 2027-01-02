@@ -67,7 +67,7 @@ impl Near {
                 let Some(section) = here.or_else(|| self.section_for(spot)) else {
                     return Some(spot.page);
                 };
-                if self.is_in_table((spot.page, Some(spot.block))) && !self.has_row(section, spot.block) {
+                if self.is_in_box_of(&[section], (spot.page, Some(spot.block))) && !self.has_row(section, spot.block) {
                     return None; // it is seen there; as a row it would stand under the table a second time
                 }
                 self.set_cursor(section, spot.block, spot);
@@ -80,12 +80,15 @@ impl Near {
     fn has_row(&self, section: u32, block: BlockId) -> bool {
         self.sections.get(&section).is_some_and(|s| s.lines.iter().any(|l| (l.section, l.block) == (section, block)))
     }
-    /// Does a block that stands over it, and is a row somewhere, show it in its table?
-    fn is_in_table(&self, (page, block): Touched) -> bool {
+    /// Does a block that stands over it, and is a row somewhere, show it in its table or grid?
+    fn is_in_box(&self, touched: Touched) -> bool {
+        let stand: Vec<u32> = self.sections.iter().filter(|(_, s)| s.stands).map(|(n, _)| *n).collect();
+        self.is_in_box_of(&stand, touched)
+    }
+    /// The same, if that is a row of these sections.
+    fn is_in_box_of(&self, sections: &[u32], (page, block): Touched) -> bool {
         let Some((page, at)) = block.and_then(|b| self.held.shown.remembered_block(page, b)) else { return false };
-        let shows = |b: BlockId| {
-            self.is_table(b) == Some(true) && self.sections.iter().any(|(n, s)| s.stands && self.has_row(*n, b))
-        };
+        let shows = |b: BlockId| self.is_box(b) && sections.iter().any(|n| self.has_row(*n, b));
         above(page, at).into_iter().any(shows)
     }
 
@@ -202,7 +205,7 @@ impl Near {
         }
         let touched = touched(edit);
         let sight = self.in_sight();
-        let is_seen = |t: &&Touched| sight.contains_key(t) || self.is_in_table(**t);
+        let is_seen = |t: &&Touched| sight.contains_key(t) || self.is_in_box(**t);
         let seen = touched.iter().filter(is_seen).map(|t| t.0).collect();
         let stood = touched.iter().filter_map(|t| Some((*t, (*sight.get(t)?, t.1?)))).collect();
         let is_late = self.held.has_gone_on_since(number);
@@ -223,8 +226,8 @@ impl Near {
         let UndoneBy { touched, seen, stood, is_late, .. } = &by;
         let is_late = *is_late;
         let mut told = seen.clone();
-        let in_table = touched.iter().filter(|t| self.is_in_table(**t)).map(|t| t.0).collect::<Vec<_>>();
-        let is_in_table = !in_table.is_empty();
+        let in_table = touched.iter().filter(|t| self.is_in_box(**t)).map(|t| t.0).collect::<Vec<_>>();
+        let is_in_box = !in_table.is_empty();
         told.extend(touched.iter().filter(|t| sight.contains_key(t)).map(|t| t.0).chain(in_table));
         let unseen: Vec<PageId> = touched.iter().map(|t| t.0).filter(|page| told.insert(*page)).collect();
         if !unseen.is_empty() && !answers_stand {
@@ -249,13 +252,11 @@ impl Near {
             rows.clear();
         }
         let first = rows.first().copied();
-        let goal = cursor
-            .filter(is_touched)
-            .or(first)
-            .or_else(|| cursor.filter(|_| shown.elsewhere.is_empty() && !is_in_table));
+        let goal =
+            cursor.filter(is_touched).or(first).or_else(|| cursor.filter(|_| shown.elsewhere.is_empty() && !is_in_box));
         let gone: Vec<_> = stood.iter().filter(|(t, _)| !sight.contains_key(t)).map(|(_, row)| *row).collect();
         let mut named = HashSet::new();
-        let in_outline = touched.iter().filter(|t| !self.is_in_table(**t) && sight.contains_key(&(t.0, None)));
+        let in_outline = touched.iter().filter(|t| !self.is_in_box(**t) && sight.contains_key(&(t.0, None)));
         let pages = in_outline.map(|t| t.0).filter(|page| named.insert(*page)).collect();
         shown.undone = goal.map(|(section, block)| Undone { section, block, is_late, rows, gone, pages });
         shown

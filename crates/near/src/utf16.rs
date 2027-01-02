@@ -1,8 +1,8 @@
-use crate::{Begun, Caret};
+use crate::{Begun, Caret, Shape};
 use page::{
     BlockLook, By, Clock, Embed, GivenId, Kind, Language, Mark, Opening, PropertyName, QueryText, Settings, Slot,
-    Source, Worked, begins_with_many, beside_words, embeds, links_in_values, meaning, opening, paint_with, place_of,
-    queries, sign_typed, signs_before, slots, table_of_children,
+    Source, Worked, begins_with_many, beside_words, embeds, is_grid, links_in_values, meaning, opening, paint_with,
+    place_of, queries, sign_typed, signs_before, slots, table_of_children,
 };
 use rules::{Block, BlockId, Change, Edit, Letters, Page, PageId, Pages, Run, Spot, Stamp, apply};
 use std::ops::Range;
@@ -39,6 +39,8 @@ pub(crate) struct Said {
     pub(crate) folded: bool,
     /// A point of a numbered list.
     pub(crate) is_numbered: bool,
+    /// What is under it is shown as a grid (09), and a query in it is not asked.
+    is_grid: bool,
     /// A comment on the block above it (11).
     pub(crate) is_comment: bool,
     /// When it was worked on, as its time record says.
@@ -101,8 +103,12 @@ impl Said {
         let is_all = |e: &Embed| matches!(e.source, Source::Block(_)) && text.trim() == &block.text()[e.part.clone()];
         let is_embed = embeds.first().is_some_and(is_all);
         let embeds = embeds.into_iter().map(|e| e.source).collect();
+        let is_grid = is_grid(&block, kind);
+        let query = || queries(&block, kind).into_iter().next().or_else(|| table_of_children(&block, kind));
+        let query = if is_grid { None } else { query() };
         Said {
-            query: queries(&block, kind).into_iter().next().or_else(|| table_of_children(&block, kind)),
+            is_grid,
+            query,
             block,
             kind,
             is_words: false,
@@ -133,15 +139,23 @@ impl Said {
         self.is_embed
     }
 
-    /// What is under it is shown as a table, and not as rows. `None`: it has a query, whose answer looks as it is wanted.
-    pub(crate) fn is_table(&self) -> Option<bool> {
-        self.query.as_ref().map_or(Some(false), |query| (query.language == Language::Under).then_some(true))
+    pub(crate) fn shape(&self) -> Shape {
+        match &self.query {
+            _ if self.is_grid => Shape::Grid,
+            None => Shape::Outline,
+            Some(query) if query.language == Language::Under => Shape::Table,
+            Some(_) => Shape::Answer,
+        }
+    }
+    /// What is under it stands in one box, and not as rows of the outline.
+    pub(crate) fn is_in_box(&self) -> bool {
+        matches!(self.shape(), Shape::Table | Shape::Grid)
     }
 
     /// The first query in it, and whether it says nothing else.
     pub(crate) fn query(&self) -> Option<(QueryText, bool)> {
         let query = self.query.as_ref()?;
-        let is_all = self.is_table().is_none() && self.text.trim() == &self.block.text()[query.part.clone()];
+        let is_all = self.shape() == Shape::Answer && self.text.trim() == &self.block.text()[query.part.clone()];
         let part = self.on_screen(query.part.start).units()..self.on_screen(query.part.end).units();
         Some((QueryText { part, ..query.clone() }, is_all))
     }

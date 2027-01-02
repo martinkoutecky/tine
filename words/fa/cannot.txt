@@ -10,3 +10,5 @@ cannot.noEngine = Tine باز نمی‌شود: چیزی که صفحه‌هایش
 cannot.oldEngine = Tine باز نمی‌شود: به WebKitGTK نسخهٔ {needs} یا تازه‌تر نیاز دارد و نسخهٔ این سیستم {has} است.
 # en: Tine couldn’t open a window.
 cannot.window = Tine نتوانست پنجره‌ای باز کند.
+# en: Tine can’t start.
+cannot.start = Tine باز نمی‌شود.
