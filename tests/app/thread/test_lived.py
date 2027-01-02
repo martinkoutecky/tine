@@ -179,7 +179,7 @@ class Day:
         """something that has nothing to do with what this window shows: all in it stays as and where it was"""
         if any(r.startswith("far ") for r in rows(self.w)) or time.monotonic() < self.late:
             raise Skip
-        if self.there(".all-pages"):
+        if self.w.js("document.querySelector('.all-pages') !== null"):  # also one whose middle is scrolled out of sight
             raise Skip  # it says when each page was changed, the newest first: what is written anywhere concerns it
         self.clear(text=False)  # with the cursor above what one sees, a view that is drawn anew may go back to it
         if self.there(".split:first-of-type .column"):
@@ -337,8 +337,8 @@ CHOOSES = ("Escape", "Escape", "Escape")
 
 
 def presses(d, c):
-    """something that folds, sorts or opens"""
-    d.click(c, c.choice([".references .list-name", ".group .fold:not(.answer *)", ".query .fold", ".side.left :is(.side-head, .favourites-head)", ".parked > header > *", ".all-pages .choices button",
+    """something that folds, sorts or opens; not the list of places that only say the name: a window just opened has it shut (`LeftOpen`)"""
+    d.click(c, c.choice([".references:not(.unlinked) .list-name", ".group .fold:not(.answer *)", ".query .fold", ".side.left :is(.side-head, .favourites-head)", ".parked > header > *", ".all-pages .choices button",
                          ".all-pages header > button", ".all-pages .twist:not([disabled])", ".tab-column .tab > [role=tab]", ".tabs .tab > [role=tab]", ".way button"][:-1]))
 
 

@@ -23,6 +23,9 @@ impl Act for Format {
     fn has_own_text(&self) -> bool {
         matches!(&self.how, Formatting::Link(Some(_)))
     }
+    fn is_of_words(&self) -> bool {
+        true
+    }
     fn act(&self, draft: &mut Draft) -> Done {
         draft.page(self.at.page)?;
         let Some(letters) = &self.letters else { return at_cursor(draft, self) };

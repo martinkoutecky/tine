@@ -3,7 +3,7 @@ mod small;
 use acts::*;
 use near::{Caret, Submission};
 use page::{ReadOnly, State};
-use rules::Letters;
+use rules::{Change, Edit, Letters};
 use small::*;
 
 /// A core with one page, a window that shows it with the cursor at a place, and another window.
@@ -679,6 +679,29 @@ fn a_title_typed_into_the_first_row_is_the_new_name() {
     let [.., What::Leave(_), What::Retitle(retitle)] = &sent[..] else { panic!("{sent:?}") };
     assert_ne!(retitle.old, "Draft");
     assert_eq!(me.shows(), "= title:: Draft\n- b|\n");
+}
+
+/// What he writes in the first row while somebody else renames the page gives it no title: as an act of his, that would be one
+/// step of Undo with all he wrote there.
+#[test]
+fn a_page_renamed_from_elsewhere_has_no_new_title() {
+    let (mut core, mut me, mut you) = windows("- a\n- b\n", "a|");
+    me.writes("b c");
+    arrives(&mut core, &mut me, &mut you);
+    me.hear(News::Accepted(Accepted {
+        revision: core.revision + 1,
+        answers: Answers::Wish { sender: YOU, number: 1 },
+        from: Who::Me,
+        because_of: None,
+        edit: Edit(vec![Change::Name { page: PAGE, name: "other".into() }]),
+        whole: vec![],
+        cursor: Cursor::Stays,
+        told: vec![],
+    }));
+    me.out.clear();
+    me.goes(Some(me.at("b|")));
+    let whats: Vec<_> = me.out.iter().map(|s| &s.wish.what).collect();
+    assert!(matches!(whats[..], [What::Leave(_)]), "{whats:?}");
 }
 
 /// Links and file keep the first name over a title that is another page's, and that is over with the next one.

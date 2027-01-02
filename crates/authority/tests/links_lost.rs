@@ -41,20 +41,29 @@ fn the_undo_of_a_join_breaks_nothing() {
     );
 }
 
+/// Undo after "Copy block ref" takes back what was done before it.
 #[test]
-fn an_undo_that_takes_the_id_away_breaks_them() {
+fn an_id_that_was_given_stays_whatever_is_taken_back() {
     let b = format!("- see (({ID}))\n");
     lives_with(
-        &[("pages/a.md", "- low\n"), ("pages/b.md", &b)],
+        &[("pages/a.md", "- low\n- last\n"), ("pages/b.md", &b)],
         |_| {},
         move |tine| {
             let mut row = Row::of(tine);
+            let typed = types(tine, "a", " more");
+            does(tine, &mut row, typed);
             let page = page(tine, "a");
-            let ids = vec![(page.blocks().next().unwrap().id, ID.into())];
+            let ids = page.blocks().map(|b| b.id).zip([ID, "6a3f0c1e-0001-4c2b-9d5a-7e10b2c40002"]);
+            let ids = ids.map(|(block, id)| (block, id.into())).collect();
             does(tine, &mut row, authority::What::GiveId(authority::GiveId { page: page.id, ids }));
-            assert_eq!(told(tine), []);
             does(tine, &mut row, undo());
-            assert_eq!(told(tine), [Told::LinksLeadNowhere { links: 1, ids: vec![ID.into()] }]);
+            let after = format!("- low\n  id:: {ID}\n- last\n  id:: 6a3f0c1e-0001-4c2b-9d5a-7e10b2c40002\n");
+            tine.until(|t| t.env.text("/graph/pages/a.md").as_ref() == Some(&after));
+            does(tine, &mut row, What::OfCore(OfCore::Redo(UndoWhich::default())));
+            tine.until(|t| {
+                t.env.text("/graph/pages/a.md").is_some_and(|text| text.contains(" more") && text.contains(ID))
+            });
+            assert_eq!(told(tine), []);
         },
     );
 }

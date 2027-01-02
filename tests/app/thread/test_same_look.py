@@ -56,7 +56,8 @@ def test_the_lines_of_the_levels_have_their_colours(apps):
     app = opened(apps)
     w = app.main
     line = "(text, n) => { const row = [...document.querySelectorAll('.cm-content .row')].find(r => r.textContent.includes(text)); return getComputedStyle(row).getPropertyValue(n).trim() }"
-    app.wait(lambda: "text under it" in rows(w), "the third level")
+    # drawn as rows of an outline, which is later than that their text is there
+    app.wait(lambda: w.js("(t => ['text under it', 'with a note'].every(one => t.some(said => said.includes(one))))([...document.querySelectorAll('.cm-content .row')].map(r => r.textContent))"), "the levels")
     first, second = (w.js(f"({line})('text under it', '--guide-{n}')") for n in (1, 2))
     assert first and second and first != second
     app.wait(lambda: w.js(f"({line})('with a note', '--wide-1')") == "2px", "that of an embed is wider")

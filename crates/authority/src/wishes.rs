@@ -347,7 +347,10 @@ impl<W: Writer> Authority<W> {
         let asides = self.are_set_aside(&waiting.wish.what, &own, goes, &touched);
         let cause = waiting.wish.because_of.filter(|_| !touched.is_empty() && !is_only_leads(&own));
         let press = cause.and_then(|cause| self.takes_press(cause));
-        let is_step = waiting.wish.from == Who::Me || cause.is_some() || self.came_below_mine(&waiting.wish, &before);
+        // a saved link leads to the id of a block, so the next Undo takes back what was done before, and the id stays (16)
+        let gives_id = matches!(waiting.wish.what, What::GiveId(_));
+        let is_his = waiting.wish.from == Who::Me || cause.is_some() || self.came_below_mine(&waiting.wish, &before);
+        let is_step = is_his && !gives_id;
         if is_step {
             // without its last step the others would be taken back in the wrong order
             if tried(|| self.make_step(waiting, press.as_ref(), &accepted, &own, &before, asides)).is_none() {

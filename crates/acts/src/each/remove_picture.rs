@@ -20,6 +20,9 @@ impl Act for RemovePicture {
     fn pages(&self) -> Vec<PageId> {
         vec![self.letters.page]
     }
+    fn is_of_words(&self) -> bool {
+        true
+    }
     fn act(&self, draft: &mut Draft) -> Done {
         draft.page(self.letters.page)?;
         for there in draft.pages.letters(&self.letters) {

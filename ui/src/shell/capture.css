@@ -9,5 +9,5 @@
 .capture > * > button:hover { background: var(--under); }
 .capture > * > .to, .capture > footer > .yes { color: var(--accent); font-weight: 500; }
 .capture > main { flex: 1; min-height: 0; display: flex; }
-.capture .title, .capture .foot:of(parts/picker) { display: none; }
+.capture .title { display: none; }
 .capture .notices:of(notices) { position: static; max-width: none; padding: 0 8px 8px; }

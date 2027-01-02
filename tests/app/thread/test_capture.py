@@ -4,6 +4,7 @@ import json, os, pathlib, subprocess, time
 import pytest
 
 from tinekit import *
+from test_moving import cursor_is_painted
 from test_settings import press as press_setting, show as show_settings
 
 pytestmark = pytest.mark.needs("window")
@@ -47,6 +48,15 @@ def goes_to(app, box, page):
 def files(app, box, by="ctrl+Return"):
     box.press(by)
     app.wait(lambda: capture_window(app) is None, "it is filed, and the box has gone")
+
+
+def test_the_box_holds_what_one_writes_and_nothing_of_a_page(apps):
+    app = start(apps, {JOURNAL: "- morning\n"})
+    box = open_capture(app)
+    box.activate()
+    app.wait(lambda: cursor_is_painted(app, box), "behind the bullet", 3)
+    there = box.js("[...document.querySelector('.cm-content').children].filter((e) => e.getBoundingClientRect().height).map((e) => e.matches('.row'))")
+    assert there == [True], "one block, and nothing under it"
 
 
 def test_capture_files_to_today_without_moving_main(apps):

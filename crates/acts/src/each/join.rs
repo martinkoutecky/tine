@@ -134,9 +134,10 @@ fn joined(draft: &mut Draft, upper: &Half, lower: &Half, as_line: bool) -> Done 
         return Err(Stop::Refused(Reason::NothingAbove));
     }
     if upper.is_empty && !lower.is_empty && !as_line && !draft.is_root(upper.found) {
-        // the empty one goes, and what stood under it stands under the other
+        // the empty one goes
         keep_id(draft, upper, lower)?;
         take_records(draft, upper, lower.found, true)?;
+        take_children(draft, lower.found, upper.found)?;
         draft.make(Change::Remove { page: upper.found.page.id, blocks: vec![upper.found.id()] });
         draft.cursor = Some(Cursor::At(Spot { page: lower.found.page.id, block: lower.found.id(), behind: None }));
         return Ok(());
@@ -375,22 +376,29 @@ fn keep_id(draft: &mut Draft, goes: &Half, stays: &Half) -> Done {
     Ok(())
 }
 
-fn take_children(draft: &mut Draft, upper: &Found, lower: &Found) -> Done {
-    let children = lower.children();
-    if children.is_empty() {
+/// What stood under either stands under the one that stays, in the order of the page; each keeps what stands under it. Nothing
+/// is left to the rule that lifts who stands too deep (R6): that one knows no parents.
+fn take_children(draft: &mut Draft, stays: &Found, goes: &Found) -> Done {
+    let page = stays.page.id;
+    let (is_one_page, under_it) = (goes.page.id == page, goes.position + 1..goes.page.end_of(goes.position));
+    if is_one_page && under_it.contains(&stays.position) {
+        // it takes the place of the one that goes
+        let place = Place { page, under: goes.parent(), after: Some(goes.id()) };
+        draft.make(Change::Move { page, roots: vec![stays.id()], place });
+    }
+    let mut children = goes.children();
+    children.retain(|c| *c != stays.id());
+    let Some(first) = children.first() else { return Ok(()) };
+    if stays.is_head() {
+        let place = Place { page, under: None, after: None };
+        draft.make(Change::Move { page: goes.page.id, roots: children, place });
         return Ok(());
     }
-    let page = upper.page.id;
-    let place = if upper.is_head() {
-        Place { page, under: None, after: None }
-    } else {
-        // they stay behind the lower one, if that stands under the upper one
-        let own = upper.children();
-        let after = own.iter().find(|c| **c == lower.id()).or(own.last()).copied();
-        Place { page, under: Some(upper.id()), after }
-    };
-    draft.make(Change::Move { page: lower.page.id, roots: children, place });
-    Ok(())
+    let first = goes.page.position(*first);
+    let is_before = |own: &BlockId| !is_one_page || stays.page.position(*own) < first;
+    let place = Place { page, under: Some(stays.id()), after: stays.children().into_iter().rfind(is_before) };
+    draft.make(Change::Move { page: goes.page.id, roots: children, place });
+    draft.unfold(page, Some(stays.id()))
 }
 
 enum Piece<'a> {

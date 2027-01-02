@@ -10,7 +10,7 @@ use page::{
     print_of_page, slots,
 };
 use rules::{Block, BlockId, Change, Edit, Letters, Page, PageId, Pages, Place, Run, Spot, Stamps, apply};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::ops::Range;
 use std::sync::Arc;
 
@@ -1052,6 +1052,29 @@ fn without_its_number(pages: &Pages, edit: &Edit, what: &What) -> Option<BlockId
     })
 }
 
+/// A block that stands under another one than before although the act says nothing of it: it names it as one that moves. Under a
+/// block that goes nothing may be left: where it came to, the act would not have said.
+fn without_its_parent(before: &Pages, after: &Pages, edit: &Edit) -> Option<String> {
+    let parents = |pages: &Pages| -> HashMap<BlockId, (PageId, Option<BlockId>)> {
+        let of = |page: &std::sync::Arc<Page>| {
+            let under = |at: usize| page.parent(at).map(|i| page.row()[i].id);
+            let here = page.row().iter().enumerate().skip(1).filter(|(_, b)| b.is_here());
+            here.map(|(at, b)| (b.id, (page.id, under(at)))).collect::<Vec<_>>()
+        };
+        pages.iter().flat_map(of).collect()
+    };
+    let moves = |c: &Change| if let Change::Move { roots, .. } = c { roots.clone() } else { vec![] };
+    let moved: Vec<BlockId> = edit.0.iter().flat_map(moves).collect();
+    let was = parents(before);
+    let under = |(_, parent): &(PageId, Option<BlockId>)| *parent;
+    let is_lost = |(block, now): &(&BlockId, &(PageId, Option<BlockId>))| {
+        was.get(*block).is_some_and(|was| under(was) != under(now)) && !moved.contains(block)
+    };
+    let now = parents(after);
+    let lost: Vec<_> = now.iter().filter(is_lost).map(|(b, now)| (b, was[b], now)).collect();
+    (!lost.is_empty()).then(|| format!("{lost:?}"))
+}
+
 /// What an edit has split off the section's own block: new blocks, made empty, with letters of it.
 fn split_off(edit: &Edit, root: BlockId) -> Vec<BlockId> {
     let new = |change: &Change| match change {
@@ -1462,6 +1485,9 @@ fn one_round(round: u64, counts: &mut Vec<&'static str>) -> Option<(String, Stri
                 && let Some(broken) = broken_by_a_letter(&g, &cursor, round)
             {
                 return fault("a letter at the cursor", broken);
+            }
+            if let Some(lost) = without_its_parent(&before, &g.pages, &edit) {
+                return fault("another parent", lost);
             }
             if let Some(block) = without_its_number(&g.pages, &edit, &what) {
                 return fault("no number", format!("{block:?} stands in a numbered list"));

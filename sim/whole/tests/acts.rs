@@ -1,6 +1,6 @@
 //! Which of all acts the hands of this world do (`every!` in `crates/acts/tests/each/law.rs`). One that they never do stands
 //! below with the reason; a new act is in neither, and this fails until somebody says which. (bin/check --early looks for the
-//! names in the text of sim/whole, so that a train needn't find it out; Leave and Retitle come by themselves with other deeds.)
+//! names in the text of sim/whole, so that a train needn't find it out; Leave comes by itself with other deeds.)
 #![allow(dead_code, unused_imports)] // of the acts' law only the list is needed
 
 #[path = "../../../crates/acts/tests/each/back.rs"]
@@ -71,7 +71,7 @@ const NEVER_DONE: &[(&str, &[&str])] = &[
         "needs journals, a template or files, and the graph here is two pages",
         &["Attach", "BeginDay", "Carry", "InsertTemplate", "MoveNotes", "RemovePicture"],
     ),
-    ("a rename: RenamePage goes the same way", &["RenameAlias"]),
+    ("a rename: RenamePage goes the same way; and nobody here writes a title", &["RenameAlias", "Retitle"]),
     ("makes a page, and here nobody asks for a third one", &["ArrangeToday", "CreatePage"]),
     ("files what the box for captures holds; the windows here have no such box", &["Capture"]),
     ("only a command does it, and the one here adds", &["TakeBack"]),

@@ -40,11 +40,11 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     container: { image: "debian:12", options: --privileged --shm-size=2g }
-    timeout-minutes: 75
+    timeout-minutes: 45
     strategy:
       fail-fast: false
-      max-parallel: 8
-      matrix: { part: [0, 1, 2, 3, 4, 5, 6, 7] }
+      max-parallel: 10
+      matrix: { part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] }
     steps:
       - name: what the tests need
         run: |
@@ -60,14 +60,15 @@ jobs:
         shell: bash
         run: |
           set -e
-          python3 -m pip install -q --break-system-packages -r tests/app/requirements.txt
+          python3 -m pip install -q --break-system-packages -r tests/app/requirements.txt pillow
+          sed -i 's/^LANES = 3/LANES = 2/' tests/app/lanes.py  # four processors here
           chmod +x out/tine-next; chown -R tester .
           cat > /tmp/go.sh <<'GO'
           set -e
           export HOME=/home/tester TINE_BIN="$PWD/out/tine-next" PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 LANG=C.UTF-8 LC_ALL=C.UTF-8 BUILD_RUN_ID=runner
           git config --global --add safe.directory '*'
           tests/app/webkit make; echo "with WebKitGTK $(tests/app/webkit which)"
-          files=$(ls tests/app/thread/test_*.py | grep -vE '/test_(everywhere|composition|apart|lived)[.]py' | awk "NR % 8 == $1")
+          files=$(ls tests/app/thread/test_*.py | grep -vE '/test_(everywhere|composition|lived)[.]py' | awk "NR % 10 == $1")
           exec python3 tests/app/lanes.py -p no:cacheprovider -rfs $files
           GO
           setpriv --reuid=tester --regid=tester --init-groups bash /tmp/go.sh ${{ matrix.part }}

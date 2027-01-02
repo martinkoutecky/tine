@@ -80,6 +80,7 @@ def test_what_is_being_written_goes_along_with_its_column(apps):
     """S077: in an open cell of another window, and in the outline beside"""
     app, a = begin(apps)
     b = second_window(app)
+    app.wait(lambda: "owner" in heads(b), "the table in the other one")
     owner = column(b, "owner")
     select(app, b, 2, owner)
     b.type("wri")

@@ -429,16 +429,13 @@ export class Glass {
     else change();
     if (sees === "cursor" && hasBlocks && !this.isHeadSeen()) this.seesHead();
     const now = this.cursor();
-    if (cursor && now && before.groups[cursor.row]!.depth !== next.layout.groups[now.row]!.depth) this.paintCursor();
+    // also if its line, which was there before, has only now become a row, as on a page without blocks
+    if (now && (!cursor || before.groups[cursor.row]!.depth !== next.layout.groups[now.row]!.depth)) this.paintCursor();
   }
 
-  /** WebKitGTK goes on with the cursor where it was if only the space round the text of its line, or what it stood in, has changed. */
+  /** The word that is being composed would end. */
   private paintCursor(): void {
-    const selection = this.view.contentDOM.ownerDocument.getSelection();
-    const { focusNode, focusOffset } = selection ?? {};
-    if (this.composing.row || !selection?.isCollapsed || !focusNode || !this.view.contentDOM.contains(focusNode)) return;
-    selection.removeAllRanges();
-    selection.collapse(focusNode, focusOffset);
+    if (!this.composing.row) drawsCaretAnew(this.view);
   }
 
   private stays(own: Group | null, { caret }: Drawing): boolean {

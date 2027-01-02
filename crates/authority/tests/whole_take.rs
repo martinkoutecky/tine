@@ -203,7 +203,9 @@ fn costs(round: u64, size: Size) -> Costs {
                         does(tine, &mut row, undo()).unwrap();
                     }
                 }
-                assert_eq!(tine.authority.text_of(those[0]).unwrap(), was, "after the Undo of {name}");
+                let now = tine.authority.text_of(those[0]).unwrap();
+                // a link may lead to the id of a block by then, so no Undo takes it away (16)
+                assert_eq!(now == was, name != "GiveId", "after the Undo of {name}: {was}\n----\n{now}");
             };
             let (last, first): (Vec<_>, Vec<_>) = EVERY.iter().copied().partition(|name| TAKES_ALL.contains(name));
             for name in first.into_iter().chain(last).filter(|name| *name != "OfCore") {

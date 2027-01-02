@@ -280,19 +280,22 @@ def test_a_page_that_goes_says_how_many_break(apps):
     assert app.read("pages/Org.org") == org
 
 
-def test_an_undo_that_takes_the_id_away_says_so(apps):
-    """the id came with the first reference, which was copied and stands elsewhere by now"""
+def test_undo_after_a_reference_was_copied_takes_back_what_was_done_before_and_leaves_the_id(apps):
     app = start(apps, "- first\n- milk\n  price:: 5\n- other\n")
     w = app.main
     in_text(w, "milk", at=(1, 0.5))
+    w.type("!")
+    app.wait(lambda: "!" in app.read(JOURNAL), "it is written")
     w.press("ctrl+c")
     app.wait(lambda: (app.clipboard() or "").startswith("(("), "a reference")
     given = app.clipboard()[2:-2]
-    app.wait(lambda: app.read(JOURNAL).replace(f"  id:: {given}\n", "") == "- first\n- milk\n  price:: 5\n- other\n" and given in app.read(JOURNAL), "the other lines stay")
+    app.wait(lambda: app.read(JOURNAL).replace(f"  id:: {given}\n", "").replace("!", "") == "- first\n- milk\n  price:: 5\n- other\n" and given in app.read(JOURNAL), "the other lines stay")
     write(app.graph, "pages/Shop.md", f"- get (({given}))\n")
     expect(app, lambda: w.js(COUNTS), ["1"], "it refers to it")
     w.press("ctrl+z")
-    told(app, w, "1 reference to a block leads nowhere now.")
+    app.wait(lambda: "!" not in app.read(JOURNAL), "what was typed is taken back")
+    assert f"id:: {given}\n" in app.read(JOURNAL), "the reference still leads there"
+    expect(app, lambda: w.js(COUNTS), ["1"], "it still refers to it")
 
 
 def test_the_first_reference_brings_the_id_and_undo_takes_both(apps):

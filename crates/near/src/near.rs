@@ -16,7 +16,7 @@ use acts::{
 };
 use page::{
     By, DateKind, Direction, GivenId, Mark, Moment, Pasted, Print, Settings, Slot, Source, meaning, own_name, print_of,
-    print_of_page,
+    print_of_page, title_of,
 };
 use rules::{Block, BlockId, Letters, PageId, Pages, Run, Spot, Stamp, Stamps, Stand};
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -37,8 +37,8 @@ pub struct Near {
     pub(crate) sayings: Sayings,
     pub(crate) cursor: Option<Cursor>,
     picked: Option<Picked>,
-    /// What its page was called when the cursor came into a block that may say so.
-    called: HashMap<BlockId, String>,
+    /// What its page was called when the cursor came into a block that may say so, and the title it had.
+    called: HashMap<BlockId, (String, Option<String>)>,
     /// The title of a page that another page has, and what it was called before: links and file still say so, and follow the next
     /// one.
     unfollowed: HashMap<PageId, (String, String)>,
@@ -312,7 +312,8 @@ impl Near {
         let settled =
             self.unfollowed.iter().filter(|(page, (taken, _))| is_other(**page, taken)).map(|(page, _)| *page);
         let settled = settled.collect::<Vec<_>>();
-        self.unfollowed.retain(|page, (taken, _)| !settled.contains(page) || called.values().any(|c| c == taken));
+        self.unfollowed
+            .retain(|page, (taken, _)| !settled.contains(page) || called.values().any(|(name, _)| name == taken));
         settled
     }
 
@@ -745,9 +746,12 @@ impl Near {
         let left = What::Leave(Leave { page: came.page, block: came.block, state: came.state, astray: came.astray });
         let is_nowhere = self.cursor.is_none();
         let mut submit = if is_here { self.submits(left, now) } else { vec![] };
-        // now, as the page may have its title by that; also if the line went with it: then it is called by its file again
-        let is_otherwise = |old: &String| self.held.shown.get(came.page).is_some_and(|page| own_name(page) != *old);
-        let retitled = called.filter(is_otherwise).map(|called| {
+        // now, as the page may have its title by that; also if the line went with it: then it is called by its file again. A page
+        // renamed meanwhile has the title it had: what he wrote here is no new name then, nor one step of Undo with one
+        let is_otherwise = |(name, title): &(String, Option<String>)| {
+            self.held.shown.get(came.page).is_some_and(|page| own_name(page) != *name && title_of(page) != *title)
+        };
+        let retitled = called.filter(is_otherwise).map(|(called, _)| {
             let before = self.unfollowed.get(&came.page).filter(|(taken, _)| *taken == called);
             What::Retitle(Retitle { page: came.page, old: before.map_or(called, |(_, old)| old.clone()) })
         });
@@ -775,7 +779,7 @@ impl Near {
         if let Some(there) =
             self.held.shown.get(page).filter(|p| p.row().iter().filter(|b| b.is_here()).take(2).any(|b| b.id == block))
         {
-            self.called.entry(block).or_insert_with(|| own_name(there));
+            self.called.entry(block).or_insert_with(|| (own_name(there), title_of(there)));
         }
         let found = self.held.shown.remembered_block(page, block).map(|(p, at)| (&p.row()[at], p.kind()));
         let state = found.and_then(|(row, kind)| meaning(row, kind).state).map(|s| s.0);

@@ -19,6 +19,9 @@ impl Act for SetQueryTitle {
     fn has_own_text(&self) -> bool {
         true
     }
+    fn is_of_words(&self) -> bool {
+        true
+    }
     fn act(&self, draft: &mut Draft) -> Done {
         let found = draft.find(self.page, self.block)?.ok_or(Stop::Refused(Reason::ChangedSince(self.block)))?;
         let patch = set_query_title(found.block(), found.kind(), &self.title);

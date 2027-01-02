@@ -112,13 +112,16 @@ def test_letters_behind_the_undo_of_a_move(apps, delay):
 
 
 CURSOR = """(() => { const s = getSelection(), r = document.createRange(); r.setStart(s.focusNode, s.focusOffset);
-  const { x, y, height } = r.getBoundingClientRect(); return [x, y, height, innerHeight]; })()"""
+  const { x, y, height } = r.getBoundingClientRect(); if (height) return [x, y, height, innerHeight];
+  const line = s.focusNode, box = line.getBoundingClientRect(), { paddingLeft, paddingTop, lineHeight } = getComputedStyle(line); // without letters
+  return [box.left + parseFloat(paddingLeft), box.top + parseFloat(paddingTop) + parseFloat(lineHeight) / 2 - 8, 16, innerHeight]; })()"""
 
 
-def cursor_is_painted(app):
+def cursor_is_painted(app, window=None):
     """is there an upright stroke on the screen where the page says the cursor is? (it blinks)"""
-    x, y, height, inner = app.main.js(CURSOR)
-    left, top, _, outer = app.screen.geometry(app.main.xid)
+    window = window or app.main
+    x, y, height, inner = window.js(CURSOR)
+    left, top, _, outer = app.screen.geometry(window.xid)
     path = app.graph.parent / "cursor.png"
     app.picture(path)
     png = path.read_bytes()
@@ -146,3 +149,13 @@ def test_the_cursor_is_painted_where_it_is(apps):
         app.wait(lambda: cursor_is_painted(app), f"after {key} it is painted in its row", 3)
     app.type("!")
     has(app, ["top", "z", "go!at"])
+
+
+def test_the_cursor_on_a_page_without_blocks_is_painted_beside_the_bullet(apps):
+    app = start(apps, "- one\n")
+    app.press("ctrl+k")
+    app.type("New one")
+    app.press("Return")
+    app.wait(lambda: app.main.js("document.querySelector('.row.Empty') !== null"), "the new page")
+    app.settle()
+    app.wait(lambda: cursor_is_painted(app), "behind the bullet", 3)

@@ -57,6 +57,49 @@ fn an_empty_block_simply_goes() {
     assert_eq!(g.text(), "- ab\n");
 }
 
+/// Of an empty block and the one below it the same becomes as of two with words: what stood under either stands under the one
+/// that is left, in the order of the page, and keeps what stands under it.
+#[test]
+fn what_stands_under_an_empty_block_that_goes_keeps_its_parent() {
+    let cases = [
+        ("\n\t- q\n\t\t- a\n\t\t- b\n\t- z\n- end\n", "\n\t- a\n\t- b\n\t- z\n- end\n"),
+        ("\n\t- q\n\t\t- a\n\t\t\t- a1\n\t\t\t- a2\n\t\t- b\n", "\n\t- a\n\t\t- a1\n\t\t- a2\n\t- b\n"),
+        ("\n\t- q\n\t- y\n\t\t- y1\n\t- z\n", "\n\t- y\n\t\t- y1\n\t- z\n"),
+        ("\n- q\n\t- a\n\t- b\n", "\n\t- a\n\t- b\n"),
+        // folded, so that the next row is the sister: what is hidden under it goes with neither the one nor the one above
+        ("\n  collapsed:: true\n\t- k\n\t- l\n- q\n\t- a\n", "\n\t- k\n\t- l\n\t- a\n"),
+        // what was to be seen is not folded away
+        ("\n\t- q\n\t  collapsed:: true\n\t\t- a\n\t- z\n", "\n\t- a\n\t- z\n"),
+    ];
+    for above in ["", "- p\n\t- p1\n"] {
+        for (before, after) in cases {
+            for words in ["", "ab"] {
+                let space = if words.is_empty() { "" } else { " " };
+                let before = format!("{above}-{space}{words}{before}");
+                let mut g = Graph::of(&before);
+                let was = g.pages.clone();
+                let upper = g
+                    .pages
+                    .get(PAGE)
+                    .unwrap()
+                    .blocks()
+                    .find(|b| b.text().starts_with(words) && !b.text().starts_with('p'));
+                let what = Join { page: PAGE, upper: Some(upper.unwrap().id), lower: g.id("q") };
+                let wish = g.wish(What::Join(what));
+                let Outcome::Edited(done) = g.outcome(&wish) else { panic!("{before}") };
+                let back = Back::of(&was, &done.edit);
+                g.make(done);
+                assert_eq!(g.text(), format!("{above}- {words}q{after}"), "{before}");
+                let undone = rules::apply(&g.pages, &back.reverse(&g.pages));
+                let row = |pages: &rules::Pages| {
+                    pages.get(PAGE).unwrap().blocks().map(|b| (b.id, b.depth, b.text().to_owned())).collect::<Vec<_>>()
+                };
+                assert_eq!(row(&undone), row(&was), "{before}");
+            }
+        }
+    }
+}
+
 #[test]
 fn fences_are_not_eaten() {
     let mut g = Graph::of("- ```\n  x\n  ```\n- cd\n");
@@ -248,6 +291,8 @@ fn several_become_the_lines_of_the_first() {
     );
     makes("- a\n- \n- c\n", |g| lines(g, &["a", "", "c"]), "- a\n  c\n");
     makes("- \n\t- x\n- b\n- c\n", |g| lines(g, &["", "b", "c"]), "- b\n  c\n\t- x\n");
+    // as with Backspace, whichever of the two blocks stays
+    makes("- \n- q\n\t- a\n\t- b\n- z\n", |g| lines(g, &["", "q"]), "- q\n\t- a\n\t- b\n- z\n");
     makes(
         "- a\n- ## b\n- ```\n  x\n  ```\n- c\n",
         |g| lines(g, &["a", "## b", "```", "c"]),

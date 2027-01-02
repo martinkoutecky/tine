@@ -65,6 +65,7 @@ export class Feet {
 
   /** The column shows other pages now, or one is called otherwise. */
   given(): void {
+    if (this.frame.isBox) return; // what one captures is no page that one reads
     const { given } = this.column.told;
     const inJournal = this.frame.isJournal(this.column);
     const left = this.frame.leftIn(this.column);

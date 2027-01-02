@@ -362,6 +362,7 @@ impl Tine {
             self.idle.insert(revision);
         }
         out.news.iter().for_each(|(_, news)| self.brings_back(news, &there));
+        out.news.iter().for_each(|(_, news)| self.comes_from_a_file(news));
         out.news.iter().for_each(|(_, news)| self.has_taken_away(news));
         out.news.iter().for_each(|(_, news)| self.wakes(news, &there));
         if out.news.iter().any(|(_, news)| self.is_done_here(news)) {
@@ -412,6 +413,18 @@ impl Tine {
             let went = all.filter(|w| !after.contains(w)).collect();
             let old = std::mem::replace(&mut self.cut, went);
             old.iter().filter(|w| !after.contains(w)).for_each(|w| self.words.is_gone(&self.env, w));
+        }
+    }
+
+    /// Another program saves the copy it had read, with the beginning of a word that has its end here by now: both stay.
+    fn comes_from_a_file(&self, news: &News) {
+        let News::Accepted(Accepted { answers: Answers::Nobody, edit, .. }) = news else { return };
+        for change in &edit.0 {
+            match change {
+                Change::Put { blocks, .. } => blocks.iter().for_each(|block| self.words.are_put(&block.text)),
+                Change::Type { text, .. } => self.words.are_put(text),
+                _ => {}
+            }
         }
     }
 

@@ -116,6 +116,7 @@ impl Words {
 
     /// The clipboard has them now.
     pub(crate) fn are_cut(&self, text: String, clip: Clip, by: Sender) {
+        self.have_stood(&words_and_rests(&text).1); // in his window, if the page never had it between two messages
         self.0.borrow_mut().clipboard = Some((text, clip, by));
     }
     pub(crate) fn pasted(&self) -> Option<(String, Clip, Sender)> {

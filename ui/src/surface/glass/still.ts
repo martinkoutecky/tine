@@ -248,10 +248,10 @@ export function shine(line: Element): void {
   line.animate([{ backgroundColor: "var(--highlight)" }, { backgroundColor: "transparent" }], { duration: 1500, easing: "ease-in" });
 }
 
-/** WebKitGTK draws the caret where it was by the size before, until it is put where it is. */
-export function drawsCaretAnew(view: EditorView): void {
-  const at = view.hasFocus ? getSelection() : null;
-  if (!at?.isCollapsed || !at.anchorNode) return;
+/** WebKitGTK goes on with the caret where it was if only the size, or the space round the text of its line, or what it stood in has changed. */
+export function drawsCaretAnew({ contentDOM }: EditorView): void {
+  const at = contentDOM.ownerDocument.getSelection();
+  if (!at?.isCollapsed || !at.anchorNode || !contentDOM.contains(at.anchorNode)) return;
   const { anchorNode, anchorOffset } = at;
   at.removeAllRanges();
   at.collapse(anchorNode, anchorOffset);
