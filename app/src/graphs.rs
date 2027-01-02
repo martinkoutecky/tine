@@ -136,6 +136,7 @@ pub(crate) fn begins(app: &AppHandle, first: First) -> tauri::Result<()> {
             let choice = crate::looks::worn(app, choice, &graphs(app).dress());
             let made = choice.title("Tine Next").inner_size(860.0, 620.0).build()?;
             crate::sizes(made.as_ref());
+            crate::place::fits(&made)?;
             inspectable(made.as_ref())
         }
     }
@@ -276,7 +277,7 @@ pub(crate) fn show_folder(folder: String) -> Result<(), String> {
 /// Where a new graph is offered to be.
 #[tauri::command]
 pub(crate) fn place_for_graph(window: Webview) -> String {
-    graphs(&window).place_for_new(window.label())
+    graphs(&window).place_for_new(window.label(), window.path().document_dir().ok())
 }
 
 /// The system's own box for folders. `None`: nothing was chosen. The page says the words, as it knows the language.

@@ -311,7 +311,8 @@ class Screen(x11.Screen):
         _system()
         command = [WEBKIT, "in", "kwin_wayland", "--x11-display", self.display_name, "--width", str(width), "--height", str(height),
                    "--no-lockscreen", "--socket", self.name, *flags]
-        with open(self.folder / "kwin.log", "wb") as log:
+        self.wm_log = self.folder / "kwin.log"
+        with open(self.wm_log, "wb") as log:
             self.wm = subprocess.Popen(list(map(str, command)), env=self.env_of_kwin, stdin=subprocess.DEVNULL, stdout=log, stderr=log)
         end = time.monotonic() + 30
         while True:

@@ -708,12 +708,12 @@ impl Graphs {
         Ok(named)
     }
 
-    /// Where the folder of a new graph is offered: beside the one that is open, else with his documents.
-    pub fn place_for_new(&self, window: &str) -> String {
+    /// Where the folder of a new graph is offered: beside the one that is open, else with his `documents`, whose place the system says.
+    pub fn place_for_new(&self, window: &str, documents: Option<PathBuf>) -> String {
         let held = self.all().into_iter().find(|held| held.windows.has(window));
         let beside = held.and_then(|held| held.folder.parent().map(Path::to_path_buf));
-        let at_home = || home().map(|home| Some(home.join("Documents")).filter(|docs| docs.is_dir()).unwrap_or(home));
-        beside.or_else(at_home).map(|folder| folder.display().to_string()).unwrap_or_default()
+        let documents = documents.filter(|folder| folder.is_dir());
+        beside.or(documents).or_else(home).map(|folder| folder.display().to_string()).unwrap_or_default()
     }
 
     /// Makes a graph with nothing in it, and answers with its folder.

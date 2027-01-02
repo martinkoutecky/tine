@@ -12,6 +12,7 @@ mod looks;
 mod menu;
 #[cfg(target_os = "linux")]
 mod pasted;
+mod place;
 mod player;
 mod plugins;
 mod print;
@@ -610,6 +611,7 @@ fn made(builder: WebviewWindowBuilder<'_, tauri::Wry, AppHandle>) -> tauri::Resu
         mac::pages_hear_keys_first();
         window.run_on_main_thread(mac::title_bars_look_as_usual)?;
     }
+    place::fits(&window)?;
     let webview = window.as_ref();
     sizes(webview);
     compose_in_the_page(webview)?;

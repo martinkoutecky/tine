@@ -580,6 +580,7 @@ class App:
 
         attempt("picture", lambda: self.picture(folder / "screen.png"))
         attempt("log", lambda: shutil.copy(self.log_path, folder / "app.log"))
+        attempt("window manager", lambda: shutil.copy(self.screen.wm_log, folder / "wm.log"))  # why a window got the keys or not
         (folder / "actions.txt").write_text("\n".join(self.actions))
         if self.whereabouts:
             (folder / "whereabouts.txt").write_text(self.whereabouts)

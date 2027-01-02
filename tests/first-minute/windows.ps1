@@ -12,6 +12,15 @@ public static class Win {
   [DllImport("user32")] public static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int wide, int high, uint how);
   [DllImport("user32")] public static extern bool SetForegroundWindow(IntPtr window);
   [DllImport("user32")] public static extern IntPtr GetForegroundWindow();
+  [StructLayout(LayoutKind.Sequential)] public struct Edges { public int left, top, right, bottom; }
+  [DllImport("user32")] static extern bool GetWindowRect(IntPtr window, out Edges edges);
+  [DllImport("user32")] static extern bool SystemParametersInfo(uint what, uint none, out Edges free, uint how);
+  static string Said(Edges e) { return e.left + "," + e.top + " to " + e.right + "," + e.bottom; }
+  // whether it lies within the screen without the taskbar: nothing, or both places
+  public static string Beyond(IntPtr window) {
+    Edges its, free; GetWindowRect(window, out its); SystemParametersInfo(0x30, 0, out free, 0);
+    return its.left >= free.left && its.top >= free.top && its.right <= free.right && its.bottom <= free.bottom ? "" : Said(its) + ", free is " + Said(free);
+  }
   [DllImport("user32")] static extern bool SetCursorPos(int x, int y);
   [DllImport("user32")] static extern void mouse_event(uint what, uint x, uint y, uint data, UIntPtr extra);
   public static string Title(IntPtr window) { var text = new System.Text.StringBuilder(200); GetWindowText(window, text, 200); return text.ToString(); }
@@ -103,6 +112,8 @@ function Start-Tine($arguments, $name, $clicks = $true) {
   Start-Sleep 15 # a click before the page is drawn goes nowhere, and the first start of all is slow
   if (-not $opened) { Picture $name; Bad "$name`: not one window after a minute: $(Titles)"; return }
   $window = [Win]::Of($script:tine.Id)[0]
+  $beyond = [Win]::Beyond($window)
+  if ($beyond) { Picture "$name-too-large"; Bad "$name`: the window lies beyond what is free: $beyond" } else { Right "$name`: the whole window is seen" }
   $null = [Win]::SetWindowPos($window, [IntPtr]::Zero, 10, 10, 1000, 640, 0x40)
   $null = [Win]::SetForegroundWindow($window)
   Start-Sleep 1; if ($clicks) { [Win]::Click(450, 440); Start-Sleep 1 }

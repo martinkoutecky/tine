@@ -218,8 +218,9 @@ class Screen:
         rc = os.path.join(folder, "openbox.xml")
         with open(rc, "w") as f:
             f.write(RC)
-        self.wm = subprocess.Popen(["openbox", "--sm-disable", "--config-file", rc], env=dict(env, DISPLAY=self.name), stdin=subprocess.DEVNULL,
-                                   stdout=open(os.path.join(folder, "openbox.log"), "wb"), stderr=subprocess.STDOUT)
+        self.wm_log = os.path.join(folder, "openbox.log")
+        self.wm = subprocess.Popen(["openbox", "--sm-disable", "--debug-focus", "--config-file", rc], env=dict(env, DISPLAY=self.name), stdin=subprocess.DEVNULL,
+                                   stdout=open(self.wm_log, "wb"), stderr=subprocess.STDOUT)
         self.x = Display(self.name)
         end = time.monotonic() + 30
         while not self.x.prop(self.x.root, "_NET_SUPPORTING_WM_CHECK")[1]:
