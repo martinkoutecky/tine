@@ -233,3 +233,27 @@ def test_who_scrolls_right_after_the_start_stays_there(apps, colours):
     while time.monotonic() < end:
         places.append(w.js(top))
     assert set(places) == {0}, f"{w.js(WORN)}: {places}"
+
+
+def test_a_look_is_worn_before_it_is_written(apps, tmp_path):
+    """the drive may be as slow as it likes: nobody waits for it to see what he has chosen"""
+    written = tmp_path / "written"
+    graph, home = apps.graph({JOURNAL: "- one\n"}), apps.home()
+    app = boot(apps, graph, home, TINE_TEST_LAST_GRAPH_HELD=written)
+    w = app.main
+    app.wait(lambda: rows(w) == ["one"], "today")
+    other = second_window(app)
+    w.click(".split .tabs")
+    w.press("Escape", "t", "i")
+    app.wait(lambda: w.js("document.activeElement.closest('.theme-cards') !== null"), "the themes, by their command")
+    set_by(w, "Themes", Colours="Soft")
+    set_by(w, "Appearance", Light_or_dark="Dark")
+    for window in (w, other):
+        expect(app, lambda: window.js(WORN), ["Dark", "Soft", None], "both, in every window")
+    w.press("Escape")
+    app.wait(lambda: w.js("document.querySelector('.settings') === null"), "the settings are closed")
+    third = second_window(app)
+    assert third.js(WORN) == ["Dark", "Soft", None], "and in one that is opened now"
+    assert "Soft" not in "".join(p.read_text() for p in home.folder.rglob("settings.jsonl")), "nothing is written yet"
+    written.touch()
+    app.wait(lambda: all(one in "".join(p.read_text() for p in home.folder.rglob("settings.jsonl")) for one in ("Soft", "Dark")), "it is written")

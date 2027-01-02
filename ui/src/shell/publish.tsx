@@ -116,7 +116,7 @@ function PublishDialog(props: { readonly frame: Frame; readonly query: AskedQuer
           )}
         </Show>
         <Show when={!props.query}>
-          <label>
+          <div class="labelled">
             <span>{say("publish.above")}</span>
             <span class="folder">
               <TextField label={say("publish.above")} class="wide" name="above" autocomplete="off" spellcheck={false} readOnly={busy()} value={above()} onInput={(e) => setAbove(e.currentTarget.value)} />
@@ -124,7 +124,7 @@ function PublishDialog(props: { readonly frame: Frame; readonly query: AskedQuer
                 {say("graphs.browse")}
               </Action>
             </span>
-          </label>
+          </div>
         </Show>
         <label>
           <span>{say("publish.name")}</span>

@@ -25,8 +25,8 @@ help.fixed.followKey = Click
 
 help.note.save = Tine saves automatically as you write — there is no Save command. Backups and older versions are kept on this device.
 help.note.save.for = save saving autosave file note notes
-help.note.textSize = Fonts are chosen in Settings under Themes, and the size of everything under Appearance.
-help.note.textSize.for = font fonts typeface text size zoom larger smaller
+help.note.textSize = Theme, style and fonts are chosen in Settings under Themes; light or dark, the accent colour, the width of the text and the size of everything under Appearance.
+help.note.textSize.for = font fonts typeface text size zoom larger smaller theme themes dark light night colour color accent style width wide
 help.note.plugins = Plugins are not built in this version yet.
 help.note.plugins.for = plugin plugins extension extensions
 help.note.styles = You can write your own styles in Settings, under Themes: for one graph or for this device. Those of a graph stand in logseq/custom.css, as in Logseq. They hold at once; Shift+F1 switches them off and on.
@@ -52,9 +52,9 @@ help.welcome.done = Start writing
 help.about.version = Tine Next {version}
 help.about.copy = Copy version
 help.about.copied = Copied
-help.about.licence = Licence: GNU AGPL-3.0. Offline math formulas use KaTeX (MIT; fonts OFL; notices in licences/).
+help.about.licence = Copyright (C) 2026 Martin Koutecký. Licence: GNU AGPL-3.0-only, without any warranty. Parts of the look come from Logseq, © its authors, AGPL-3.0; Tine is not affiliated with Logseq. Offline math formulas use KaTeX (MIT; fonts OFL; notices in licences/).
 help.about.privacy = Privacy: Tine sends no report, statistics, or note text anywhere on its own. Error messages you copy may name a page, file, or part of a broken query — look before you share them.
-help.about.links = This build is not published, so it has no website yet. Put the version above into a report.
+help.about.links = Something is wrong? Write to https://github.com/martinkoutecky/tine/discussions/1167 and name the version above and your system.
 
 guide.openFailed = Could not open the Guide: {why}
 guide.resetAsk = Start the Guide afresh?

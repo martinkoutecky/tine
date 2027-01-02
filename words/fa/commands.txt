@@ -661,6 +661,12 @@ command.pdf/zoom-reset = PDF: بازنشانی بزرگ‌نمایی
 command.ui/select-theme-color = انتخاب پوسته
 # en: Choose an accent colour
 command.ui/accent-colors-picker = انتخاب رنگ تأکید
+# en: Choose fonts
+command.ui/choose-font = انتخاب قلم‌ها
+# en: Choose a style for titles and headings
+command.ui/choose-style = انتخاب سبک عنوان‌ها
+# en: Choose the width of the text
+command.ui/choose-width = انتخاب پهنای متن
 # en: Wide mode
 command.ui/toggle-wide-mode = حالت پهن
 # en: Publish as a website…

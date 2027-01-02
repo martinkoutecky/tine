@@ -291,7 +291,9 @@ html:not(.outline-right) .cm-content .row[dir="rtl"], .outline-right .cm-content
 .tick.done::after { content: ""; position: absolute; left: 4px; top: 1px; width: 3.5px; height: 7px; border: solid var(--back); border-width: 0 2px 2px 0; transform: rotate(45deg); }
 /* a finger needs more than it sees */
 @media (pointer: coarse) { .tick::before { content: ""; position: absolute; inset: -6px -3px -6px -10px; } }
-.over, .finished { opacity: var(--finished); }
+/* its words can still be read in each theme; its signs say no more than the line through it */
+.finished { opacity: var(--finished); }
+.over { opacity: var(--finished-sign); }
 .finished { text-decoration: line-through; }
 .date-chip { display: inline-flex; align-items: center; gap: 3px; margin-inline-start: 6px; padding: 0 7px; border-radius: var(--round-date); background: var(--raised); color: var(--quiet); font-size: calc(var(--date-size) * 1em); line-height: calc(var(--text-line) / var(--date-size)); white-space: nowrap; cursor: pointer; }
 .date-chip:hover { background: var(--side); }

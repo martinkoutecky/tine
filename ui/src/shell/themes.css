@@ -43,7 +43,8 @@
   --soft: 10%;
   --todo: light-dark(oklch(var(--sign-light) 0.17 25), oklch(var(--sign-dark) 0.105 25)); --doing: light-dark(oklch(var(--sign-light) 0.13 67), oklch(var(--sign-dark) 0.105 67));
   --now: light-dark(oklch(var(--sign-light) 0.17 260), oklch(var(--sign-dark) 0.09 260)); --later: light-dark(oklch(var(--sign-light) 0.15 303), oklch(var(--sign-dark) 0.09 303));
-  --waiting: light-dark(oklch(var(--sign-light) 0.12 325), oklch(var(--sign-dark) 0.075 325)); --done: light-dark(oklch(var(--sign-light) 0.1 157), oklch(var(--sign-dark) 0.075 157)); --canceled: var(--quiet); --finished: 0.95; --count: var(--quiet); --less-seen: 0.9;
+  --waiting: light-dark(oklch(var(--sign-light) 0.12 325), oklch(var(--sign-dark) 0.075 325)); --done: light-dark(oklch(var(--sign-light) 0.1 157), oklch(var(--sign-dark) 0.075 157)); --canceled: var(--quiet); --finished: 0.75; --count: var(--quiet); --less-seen: 0.9;
+  --code-name: light-dark(oklch(var(--sign-light) 0.12 240), oklch(var(--sign-dark) 0.09 240));
   --note: var(--now); --tip: var(--done); --important: var(--later); --warning: var(--doing);
   --pdf-bg: var(--raised); --pdf-chrome: var(--side); --pdf-border: var(--line); --pdf-ink: var(--text); --pdf-muted: var(--quiet); --pdf-accent: var(--accent);
 }

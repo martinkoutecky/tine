@@ -47,7 +47,6 @@ stands "Cmd+Z takes it back" undone '- One -- "two" three3'
 keys 'key code 124 using command down'; keys 'key code 36'
 printf 'Pasted \xc3\xbc' | LC_ALL=en_US.UTF-8 pbcopy
 keys 'keystroke "v" using command down'
-keys 'keystroke "v" using command down'
 stands "Cmd+V pastes" pasted '- Pasted ü'
 # by the menu instead, which says whether it is the key or the paste that doesn't come
 if ! grep -qxF -- '- Pasted ü' "$today"; then
@@ -69,6 +68,17 @@ keys 'key code 36'; keys 'key code 14 using option down'; keys 'keystroke "e"'; 
 stands "Option+E, E makes one letter" accent '- é1'
 tell 'click menu item "Undo" of menu 1 of menu bar item "Edit" of menu bar 1' > /dev/null
 sleep 2; picture menu-undo; echo "the file after Undo in the menu:"; cat "$today"
+
+# the same in a field, where the page leaves it all to the system
+keys 'keystroke "k" using command down'; sleep 1; keys 'keystroke "Sought1"'
+keys 'keystroke "a" using command down'; keys 'keystroke "c" using command down'; picture field
+on_clipboard "Cmd+A and Cmd+C in a field" 'Sought1'
+printf nothing | pbcopy; keys 'keystroke "x" using command down'; sleep 0.5
+on_clipboard "Cmd+X in a field" 'Sought1'
+keys 'keystroke "v" using command down'; keys 'keystroke "v" using command down'; picture field-pasted
+keys 'keystroke "a" using command down'; keys 'keystroke "c" using command down'
+on_clipboard "Cmd+V in a field" 'Sought1Sought1'
+keys 'key code 53'; keys 'key code 53'; osascript -l JavaScript "$here/click-mac.js" 540 620; sleep 1
 
 is_away() { tell 'get value of attribute "AXMinimized" of window 1'; }
 keys 'keystroke "m" using command down'; sleep 2
@@ -110,7 +120,7 @@ pid=$!
 for _ in $(seq 60); do [ "$(tell 'count windows')" = 1 ] && break; sleep 1; done
 tell 'set frontmost to true' > /dev/null; picture choice
 presses "Open an existing graph" "the button that opens a graph"
-presses "Choose folder…" "the button for the system's box"
+presses "Choose folder" "the button for the system's box"
 goes_to "$second" system-box
 presses "Open graph" "the button that says yes"
 sleep 5; tell 'set position of window 1 to {40, 60}' > /dev/null; tell 'set size of window 1 to {960, 640}' > /dev/null; sleep 1
@@ -120,6 +130,7 @@ picture evening
 presses "Other1" "Cmd and a press on a link" cmd; picture link-in-a-tab
 presses "Paper1" "a press on a PDF"; sleep 4; picture pdf
 keys 'keystroke "w" using command down'; sleep 1; picture after-pdf
+presses "Journals" "the way back to the journal"
 
 osascript -l JavaScript "$here/click-mac.js" 540 620; sleep 1
 keys 'keystroke "p" using {command down, shift down}'; keys 'keystroke "Insert a picture"'; sleep 1; picture palette; keys 'key code 36'

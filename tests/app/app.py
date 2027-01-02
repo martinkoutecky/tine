@@ -649,7 +649,7 @@ class Home:
         self.env = {k: os.environ[k] for k in keep if k in os.environ}
         self.env.update({k: str(v) for k, v in sub.items()}, HOME=str(self.folder), LANG="C.UTF-8", LC_ALL="C.UTF-8", TMPDIR=str(sub["XDG_RUNTIME_DIR"]),
                         APPTEST_SESSION=str(session.folder), GIT_CEILING_DIRECTORIES=str(session.folder),  # the tests lie in a repository
-                        NO_AT_BRIDGE="1", GTK_USE_PORTAL="0",
+                        NO_AT_BRIDGE="1", LP_NUM_THREADS="1", GTK_USE_PORTAL="0",
                         DBUS_SESSION_BUS_ADDRESS=f"unix:path={self.folder}/run/bus")
         # A bus that starts nothing by itself: with the system's services, a portal would be launched on the first call,
         # wait 25 s for a desktop that is not there, and stay behind.
@@ -665,6 +665,10 @@ class Home:
         self.bus.kill()
         self.bus.wait()
         self.bus.stdout.close()
+
+
+MOST = 4  # apps of one run that are open at the same time, in whatever tests and fixtures
+_open = []
 
 
 class Session:
@@ -697,6 +701,9 @@ class Session:
         """conf: {'cmd': [program, ..., '{graph}'], 'ready': JavaScript expression, 'env': {}, 'before': [what
         is started first, and then becomes the program], 'screen': what its screen is made with}. Each app has its own
         screen; give `home` to share one (two processes of one user). ready=False: do not wait for a window."""
+        _open[:] = [a for a in _open if a.proc.poll() is None]
+        if len(_open) >= MOST:
+            raise RuntimeError(f"{len(_open)} apps of this run are open, and it may have {MOST}: each takes some 110 threads of those that all runs share. Close one that is no longer needed: app.close() or app.kill()")
         home = home or self.home()
         number = len(self.apps)
         (folder := self.folder / f"screen{number}").mkdir()
@@ -704,6 +711,7 @@ class Session:
         self.screens.append(screen)
         app = App(self, conf, graph or self.graph(), home, screen, number)
         self.apps.append(app)
+        _open.append(app)
         return app.ready() if ready else app
 
     def evidence(self, name):

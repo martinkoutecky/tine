@@ -6,5 +6,7 @@ scratch/
 # made by bin/make
 ui/src/surface/near/near.js
 ui/src/surface/near/near_bg.wasm
+# Tauri writes it where one builds for a Mac
+app/gen/
 __pycache__/
 .secrets/

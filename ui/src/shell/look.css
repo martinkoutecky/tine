@@ -58,7 +58,7 @@
   --block-color-blue: light-dark(#dce9f9, var(--ls-highlight-color-blue)); --block-color-purple: light-dark(#ebe1f8, var(--ls-highlight-color-purple)); --block-color-gray: light-dark(#e9eaec, var(--ls-highlight-color-gray));
   --code-ground: light-dark(#f1f1f1, #2a2b30); --fence-ground: light-dark(#f1f1f1, #2a2b30);
   /* code: today's Tine's colours, those of tasks and links; in the light look some have less than 4.5 to 1 */
-  --code-word: var(--later); --code-text: var(--done); --code-number: var(--doing); --code-name: var(--link); --code-type: var(--now); --code-note: var(--faint);
+  --code-word: var(--later); --code-text: var(--done); --code-number: var(--doing); --code-name: light-dark(#1f6fd0, #6cb0ff); --code-type: var(--now); --code-note: var(--faint);
   /* what has the colour of another thing, until a theme or a style sheet says otherwise (ui/public-names.ts); `initial`: none of its own */
   --title-ink: var(--text); --link-over: var(--link); --code-ink: initial; --selection: initial; --block-chosen: var(--chosen); --said-ground: var(--raised); --bullet-size: 6px; --embed-shade: transparent;
   /* a picture seen large, dark in both; its chequers show where it is clear */
@@ -93,7 +93,7 @@
   /* of the frame, from below: a key or a number; a remark; a way above, "New group"; a field, a head of a list; most of it; the head of a side; the head of a dialog */
   --tiny: 0.6875rem; --fine: 0.75rem; --aside: 0.78125rem; --less: 0.8125rem; --small: 0.875rem; --head-size: 0.9375rem; --large: 1.125rem;
   --title-size: 1.75em; --day-size: var(--title-size); --day-icon: 22px; --title-line: 1.5; --title-weight: 600; --heading-1: 1.7; --heading-2: 1.4; --heading-3: 1.2; --heading-4: 1.1; --heading-5: 1; --heading-6: 0.9; --heading-line: 1.3;
-  --state-size: 0.74; --date-size: 0.82; --state-weight: 700; --finished: 0.5; --count: var(--faint); --less-seen: 0.7;
+  --state-size: 0.74; --date-size: 0.82; --state-weight: 700; --finished: 0.5; --finished-sign: 0.5; --count: var(--faint); --less-seen: 0.7;
   /* places. The next four count letters: a press on a row is reckoned with them too (glass/guides.ts). The text of an outermost block, each
      deeper one, and so far before a text its bullet and the line under that; so far in stands what is in the box of an answer */
   --first-letters: 2.5; --step-letters: 1.875; --bullet-letters: 0.875; --inside-letters: 0.8125;

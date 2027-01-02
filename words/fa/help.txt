@@ -52,10 +52,10 @@ help.fixed.followKey = کلیک
 help.note.save = Tine هنگام نوشتن خودکار ذخیره می‌کند؛ فرمانی برای «ذخیره» وجود ندارد. پشتیبان‌ها و نسخه‌های قبلی روی همین دستگاه نگه داشته می‌شوند.
 # en: save saving autosave file note notes
 help.note.save.for = ذخیره ذخیرهٔ خودکار فایل یادداشت
-# en: Fonts are chosen in Settings under Themes, and the size of everything under Appearance.
-help.note.textSize = قلم‌ها در تنظیمات، زیر «پوسته‌ها» انتخاب می‌شوند و اندازهٔ همهٔ رابط زیر «ظاهر».
-# en: font fonts typeface text size zoom larger smaller
-help.note.textSize.for = قلم فونت اندازه بزرگ‌نمایی
+# en: Theme, style and fonts are chosen in Settings under Themes; light or dark, the accent colour, the width of the text and the size of everything under Appearance.
+help.note.textSize = پوسته، سبک و قلم‌ها در تنظیمات، زیر «پوسته‌ها» انتخاب می‌شوند؛ روشن یا تیره، رنگ تأکید، پهنای متن و اندازهٔ همهٔ رابط زیر «ظاهر».
+# en: font fonts typeface text size zoom larger smaller theme themes dark light night colour color accent style width wide
+help.note.textSize.for = قلم فونت اندازه بزرگ‌نمایی پوسته تیره روشن شب رنگ تأکید سبک پهنا
 # en: Plugins are not built in this version yet.
 help.note.plugins = افزونه‌ها هنوز در این نسخه نیستند.
 # en: plugin plugins extension extensions
@@ -100,12 +100,12 @@ help.about.version = Tine Next {version}
 help.about.copy = کپی نسخه
 # en: Copied
 help.about.copied = کپی شد
-# en: Licence: GNU AGPL-3.0. Offline math formulas use KaTeX (MIT; fonts OFL; notices in licences/).
-help.about.licence = پروانه: ⁦GNU AGPL-3.0⁩. فرمول‌های ریاضی بدون اینترنت از KaTeX استفاده می‌کنند (⁦MIT⁩؛ قلم‌ها ⁦OFL⁩؛ اعلان‌ها در ⁦licences/⁩).
+# en: Copyright (C) 2026 Martin Koutecký. Licence: GNU AGPL-3.0-only, without any warranty. Parts of the look come from Logseq, © its authors, AGPL-3.0; Tine is not affiliated with Logseq. Offline math formulas use KaTeX (MIT; fonts OFL; notices in licences/).
+help.about.licence = ⁦Copyright (C) 2026 Martin Koutecký⁩. پروانه: ⁦GNU AGPL-3.0-only⁩، بدون هیچ ضمانتی. بخش‌هایی از ظاهر برنامه از Logseq است، © پدیدآورندگان آن، ⁦AGPL-3.0⁩؛ Tine وابسته به Logseq نیست. فرمول‌های ریاضی بدون اینترنت از KaTeX استفاده می‌کنند (⁦MIT⁩؛ قلم‌ها ⁦OFL⁩؛ اعلان‌ها در ⁦licences/⁩).
 # en: Privacy: Tine sends no report, statistics, or note text anywhere on its own. Error messages you copy may name a page, file, or part of a broken query — look before you share them.
 help.about.privacy = حریم خصوصی: Tine خودبه‌خود هیچ گزارش، آمار یا متن یادداشتی به جایی نمی‌فرستد. پیام‌های خطایی که کپی می‌کنید ممکن است نام صفحه یا فایل یا بخشی از یک پرس‌وجوی خراب را داشته باشند؛ پیش از هم‌رسانی آن‌ها را ببینید.
-# en: This build is not published, so it has no website yet. Put the version above into a report.
-help.about.links = این نسخه منتشر نشده و هنوز وبگاهی ندارد. نسخهٔ بالا را در گزارش مشکل بیاورید.
+# en: Something is wrong? Write to https://github.com/martinkoutecky/tine/discussions/1167 and name the version above and your system.
+help.about.links = مشکلی دیدید؟ در ⁦https://github.com/martinkoutecky/tine/discussions/1167⁩ بنویسید و نسخهٔ بالا و سیستم خود را نام ببرید.
 # en: Could not open the Guide: {why}
 guide.openFailed = باز کردن کتابچهٔ راهنما ممکن نشد: {why}
 # en: Start the Guide afresh?

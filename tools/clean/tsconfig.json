@@ -1,0 +1,9 @@
+{
+  "compilerOptions": {
+    "target": "ESNext", "module": "NodeNext", "lib": ["ESNext"], "types": ["node"],
+    "strict": true, "noUncheckedIndexedAccess": true, "noUnusedLocals": true,
+    "erasableSyntaxOnly": true, "verbatimModuleSyntax": true, "allowImportingTsExtensions": true,
+    "skipLibCheck": true, "noEmit": true
+  },
+  "include": ["*.ts", "../../tests/first-minute/*.ts"]
+}

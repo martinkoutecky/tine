@@ -52,10 +52,10 @@ help.fixed.followKey = 单击
 help.note.save = Tine 在你书写时自动保存，没有“保存”命令。备份和历史版本保存在本设备上。
 # en: save saving autosave file note notes
 help.note.save.for = 保存 存储 自动保存 文件 笔记
-# en: Fonts are chosen in Settings under Themes, and the size of everything under Appearance.
-help.note.textSize = 字体在“设置”的“主题”中选择，整个界面的大小在“外观”中设置。
-# en: font fonts typeface text size zoom larger smaller
-help.note.textSize.for = 字体 字形 大小 缩放 放大 缩小
+# en: Theme, style and fonts are chosen in Settings under Themes; light or dark, the accent colour, the width of the text and the size of everything under Appearance.
+help.note.textSize = 主题、样式和字体在“设置”的“主题”中选择；浅色或深色、强调色、正文宽度和整个界面的大小在“外观”中设置。
+# en: font fonts typeface text size zoom larger smaller theme themes dark light night colour color accent style width wide
+help.note.textSize.for = 字体 字形 大小 缩放 放大 缩小 主题 深色 浅色 夜间 颜色 强调色 样式 宽度
 # en: Plugins are not built in this version yet.
 help.note.plugins = 此版本尚不支持插件。
 # en: plugin plugins extension extensions
@@ -100,12 +100,12 @@ help.about.version = Tine Next {version}
 help.about.copy = 复制版本号
 # en: Copied
 help.about.copied = 已复制
-# en: Licence: GNU AGPL-3.0. Offline math formulas use KaTeX (MIT; fonts OFL; notices in licences/).
-help.about.licence = 许可证：GNU AGPL-3.0。离线数学公式使用 KaTeX（MIT；字体 OFL；声明见 licences/）。
+# en: Copyright (C) 2026 Martin Koutecký. Licence: GNU AGPL-3.0-only, without any warranty. Parts of the look come from Logseq, © its authors, AGPL-3.0; Tine is not affiliated with Logseq. Offline math formulas use KaTeX (MIT; fonts OFL; notices in licences/).
+help.about.licence = Copyright (C) 2026 Martin Koutecký。许可证：GNU AGPL-3.0-only，不提供任何担保。部分外观来自 Logseq，© 其作者，AGPL-3.0；Tine 与 Logseq 没有从属关系。离线数学公式使用 KaTeX（MIT；字体 OFL；声明见 licences/）。
 # en: Privacy: Tine sends no report, statistics, or note text anywhere on its own. Error messages you copy may name a page, file, or part of a broken query — look before you share them.
 help.about.privacy = 隐私：Tine 不会自行向任何地方发送报告、统计数据或笔记内容。你复制的错误信息可能含有页面名、文件名或出错查询的一部分，分享前请先查看。
-# en: This build is not published, so it has no website yet. Put the version above into a report.
-help.about.links = 此版本尚未发布，暂无网站。反馈问题时请附上上面的版本号。
+# en: Something is wrong? Write to https://github.com/martinkoutecky/tine/discussions/1167 and name the version above and your system.
+help.about.links = 发现问题？请到 https://github.com/martinkoutecky/tine/discussions/1167 留言，并注明上面的版本号和你的系统。
 # en: Could not open the Guide: {why}
 guide.openFailed = 无法打开指南：{why}
 # en: Start the Guide afresh?

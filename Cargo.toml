@@ -7,6 +7,7 @@ exclude = ["target", "scratch", "lsdoc", "perf", "tests/app", "tools/walls"]
 [workspace.package]
 version = "0.1.0"
 edition = "2024"
+license = "AGPL-3.0-only"
 publish = false
 
 # Every version stands here and nowhere else; the reasons are in design/versions.md.

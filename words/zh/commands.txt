@@ -661,6 +661,12 @@ command.pdf/zoom-reset = PDF：重置缩放
 command.ui/select-theme-color = 选择主题
 # en: Choose an accent colour
 command.ui/accent-colors-picker = 选择强调色
+# en: Choose fonts
+command.ui/choose-font = 选择字体
+# en: Choose a style for titles and headings
+command.ui/choose-style = 选择标题样式
+# en: Choose the width of the text
+command.ui/choose-width = 选择正文宽度
 # en: Wide mode
 command.ui/toggle-wide-mode = 宽屏模式
 # en: Publish as a website…

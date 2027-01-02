@@ -1,6 +1,7 @@
 {
   "name": "tine",
   "private": true,
+  "license": "AGPL-3.0-only",
   "type": "module",
   "dependencies": {
     "@codemirror/commands": "6.11.2",

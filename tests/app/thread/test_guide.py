@@ -107,14 +107,15 @@ def test_help_search_ten_beginner_queries_keys_and_f1_over_dialogs(apps, look):
     search_help(app, "bigger text")
     app.wait(lambda: (first_command(app) or "").startswith("Make everything larger"), f"'bigger text' leads with Make everything larger, got {first_command(app)!r}")
 
-    # The searches for unavailable or automatic features give a clear sentence
+    # What goes by itself, or stands in Settings, is explained in a sentence
     for query, phrase in [
         ("save", "saves automatically"),
-        ("fonts", "Fonts are chosen in Settings"),
+        ("fonts", "fonts are chosen in Settings"), ("dark", "light or dark, the accent colour"),
     ]:
         search_help(app, query)
         app.wait(lambda p=phrase: p in app.main.js("document.querySelector('.help .body').innerText"), f"{query!r} explains {phrase!r}")
-        assert query == "save" or not all_commands(app), f"{query!r} should not show misleading commands: {all_commands(app)}"
+    search_help(app, "fonts")
+    app.wait(lambda: (first_command(app) or "").startswith("Choose fonts"), "and a command leads there")
 
     # Empty, absent, and huge values
     search_help(app, "")
