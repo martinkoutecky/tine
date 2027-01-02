@@ -334,7 +334,8 @@ def test_midnight_while_he_is_elsewhere_and_he_goes_back(apps):
     expect(app, lambda: own_rows(w), ["times"], "the page")
     w.js(MIDNIGHT % 1)
     w.press("alt+Left")
-    # the days above are first drawn by an estimate of their height
-    app.wait(lambda: abs((top_of(w, "first") or 0) - stood) < 2, "the journals, where he was")
+    app.wait(lambda: top_of(w, "first") is not None, "the journals")
+    w.settle()
+    assert abs(top_of(w, "first") - stood) < 2, "where he was"
     w.js(SCROLLER + ".scrollTop = 0")
     days_are_there(app, w, [title(1), title(0)], "the new day stands above")

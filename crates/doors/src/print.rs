@@ -266,8 +266,8 @@ impl Windows {
 
     /// Records the user-chosen destination PDF path and allocates a private temp path in `socket_folder`.
     pub fn set_print_destination(&self, ticket: u32, dest: PathBuf) -> Result<PathBuf, PrintRefusal> {
-        let folder = outside::socket_folder(crate::places::OURS, &self.drawers)
-            .map_err(|e| PrintRefusal::Failed(e.to_string()))?;
+        let folder =
+            outside::socket_folder("tine-next", &self.drawers).map_err(|e| PrintRefusal::Failed(e.to_string()))?;
         let tmp = folder.join(format!("print-{}-{}.pdf", std::process::id(), outside::new_id()));
         let mut prints = self.prints();
         let Some(job) = prints.jobs.get_mut(&ticket) else {

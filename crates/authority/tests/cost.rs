@@ -73,7 +73,6 @@ fn questions(page: PageId) -> Vec<Question> {
         Question::BesideMentions { page: "Garden".into(), words: String::new(), filters: None, typed: String::new() },
         Question::Words { typed: "words of".into(), on: None },
         Question::Words { typed: "task".into(), on: Some(page) },
-        Question::ToLink { typed: "task".into(), but: rules::BlockId(rules::Stamp::new(9, 0)) },
         Question::RefersTo { id: id.clone() },
         Question::BlocksOf { ids: vec![id.clone()] },
         Question::TemplateNamed { name: "form".into() },
@@ -104,8 +103,7 @@ fn questions(page: PageId) -> Vec<Question> {
     for one in &all {
         // a new kind belongs into the list above
         match one {
-            Question::LinksTo { .. } | Question::BesideLinksTo { .. } => {}
-            Question::Words { .. } | Question::ToLink { .. } => {}
+            Question::LinksTo { .. } | Question::BesideLinksTo { .. } | Question::Words { .. } => {}
             Question::Mentions { .. } | Question::BesideMentions { .. } => {}
             Question::RefersTo { .. }
             | Question::BlocksOf { .. }

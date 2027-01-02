@@ -1,6 +1,6 @@
 // The one place in the window that speaks with the core. The types of the messages are made from the core's. design/18-doors.md
 import { Channel, invoke } from "@tauri-apps/api/core";
-import type { Answer, FromWindow, LinkTo, Offered, OnClipboard, OpenHow, Opening, PdfFile, PrintOutcome, PrintPayload, PrintRequest, PrintStart, Question, ToWindow } from "./generated/types";
+import type { Answer, FromWindow, LinkTo, News, Offered, OnClipboard, OpenHow, Opening, PdfFile, PrintOutcome, PrintPayload, PrintRequest, PrintStart, Question, Reason, Told, ToWindow } from "./generated/types";
 
 import { each } from "./alone";
 import { whenCopied } from "./copies";
@@ -55,6 +55,13 @@ export type DeviceDifferences = Payload<DeviceResult, "Differences">;
 export type Inspected = Payload<ToWindow, "Inspected">;
 export type Inspection = Payload<FromWindow, "Inspect">;
 export type Activity = Payload<FromWindow, "Measure">["activity"];
+
+/** What is sent is a name alone, or an object with its name and what it is about. */
+export type NamesOf<T> = T extends string ? T : keyof T;
+export type Says<T, K> = T extends K ? undefined : T extends { readonly [name in K & string]: infer V } ? V : never;
+export const nameIn = <T extends ToWindow | News | Told | Reason>(it: T): NamesOf<T> => (typeof it === "string" ? it : Object.keys(it)[0]) as NamesOf<T>;
+/** Who hears what, a row for each: what is missing doesn't compile. */
+export type Hears<T, K extends NamesOf<T>> = { readonly [N in K]: (it: Says<T, N>) => void };
 
 /** What comes unasked; answers go to whoever has asked. */
 export type Heard = Exclude<
@@ -303,7 +310,7 @@ export async function connect(): Promise<Core> {
     let rows = first;
     // Only the first answer belongs to this request. A later one can be hours away.
     const started = performance.now();
-    const kind = typeof question === "string" ? null : "Words" in question || "ToLink" in question || "Names" in question ? "Search" : "Query" in question ? "Query" : "LinksTo" in question ? "References" : null;
+    const kind = typeof question === "string" ? null : "Words" in question || "Names" in question ? "Search" : "Query" in question ? "Query" : "LinksTo" in question ? "References" : null;
     asked.set(number, (answer) => {
       asked.set(number, take);
       if (!answer) measure("AnswerFailed");

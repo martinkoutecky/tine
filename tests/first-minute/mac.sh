@@ -80,20 +80,6 @@ keys 'keystroke "a" using command down'; keys 'keystroke "c" using command down'
 on_clipboard "Cmd+V in a field" 'Sought1Sought1'
 keys 'key code 53'; keys 'key code 53'; osascript -l JavaScript "$here/click-mac.js" 540 620; sleep 1
 
-osascript -l JavaScript "$here/click-mac.js" 540 620; sleep 1
-printf 'Plain2 words' | pbcopy
-keys 'keystroke "v" using {command down, shift down}'
-stands "Cmd+Shift+V pastes: here the program asks for it, as from a menu" pasted-plain '- Plain2 words'
-keys 'key code 36'; keys 'keystroke "Cut3 me"'
-stands "a block to cut" to-cut '- Cut3 me'
-keys 'key code 53'; keys 'keystroke "x" using command down'
-for _ in $(seq 30); do grep -q 'Cut3 me' "$today" || break; sleep 0.5; done
-picture cut
-if grep -q 'Cut3 me' "$today"; then bad "Cmd+X has taken nothing away"; else right "Cmd+X takes the block away"; fi
-if pbpaste | grep -q 'Cut3 me'; then right "and the clipboard has it"; else bad "the clipboard has: $(pbpaste)"; fi
-keys 'keystroke "z" using command down'
-stands "Cmd+Z brings it back" cut-undone '- Cut3 me'
-
 is_away() { tell 'get value of attribute "AXMinimized" of window 1'; }
 keys 'keystroke "m" using command down'; sleep 2
 if [ "$(is_away)" = true ]; then right "Cmd+M puts the window away"; else bad "Cmd+M doesn't put the window away: $(is_away)"; fi
@@ -166,32 +152,6 @@ osascript -l JavaScript "$here/click-mac.js" 540 660; sleep 1; before="$(ls "$se
 keys 'keystroke "v" using command down'; for _ in $(seq 20); do [ "$(ls "$second/assets" | wc -l)" -gt "$before" ] && break; sleep 0.5; done; picture picture-pasted
 if [ "$(ls "$second/assets" | wc -l)" -gt "$before" ]; then right "a picture on the clipboard is pasted"; else bad "a picture on the clipboard isn't pasted"; fi
 
-# paper: as a file, by the system's box for saving; and by its box for printing, which has to stay until he has answered
-keys 'keystroke "p" using command down'; sleep 1; presses "Save as PDF" "the button for a PDF"
-goes_to "$work/home2" pdf-box
-for _ in $(seq 30); do paper="$(ls "$work/home2/"*.pdf 2>/dev/null)"; [ -n "$paper" ] && break; sleep 1; done; picture pdf-saved
-if [ -n "$paper" ] && [ "$(head -c 5 "$paper")" = "%PDF-" ]; then right "a page is saved as a PDF"; else bad "no PDF is written: $paper"; fi
-sheets() { tell 'count sheets of window 1'; }
-keys 'keystroke "p" using command down'; sleep 1; presses "Print" "the button for a printer"; sleep 5; picture print-box
-if [ "$(sheets)" = 1 ]; then right "the system's box for printing stands on the window"; else bad "no box for printing: $(sheets)"; fi
-keys 'key code 53'; sleep 2; picture print-box-left
-if [ "$(sheets)" = 0 ] && ! press "Save as PDF" > /dev/null; then right "Escape closes it, and nothing is left of it"; else bad "Escape doesn't close it: $(sheets)"; fi
-osascript -l JavaScript "$here/click-mac.js" 540 660; sleep 1; keys 'key code 36'; keys 'keystroke "Printed1"'
-for _ in $(seq 20); do grep -q Printed1 "$today" && break; sleep 0.5; done
-if grep -q Printed1 "$today"; then right "and he writes on"; else bad "after it nothing is written"; fi
-
-# the PDF has the keyboard, is closed by it, and the page gets it back without a click
-presses "Paper1" "a PDF once more"; sleep 4; presses "Attention is" "a press into the PDF"; picture pdf-has-keyboard
-keys 'keystroke "w" using command down'; sleep 2; keys 'keystroke "After1"'
-for _ in $(seq 20); do grep -q After1 "$today" && break; sleep 0.5; done; picture after-the-pdf
-if grep -q After1 "$today"; then right "after a PDF the keyboard is the page's again"; else bad "after a PDF nothing is written without a click"; fi
-
-# the processes of the pages die, as the system does it to them when memory is short
-pkill -9 -f com.apple.WebKit.WebContent; sleep 6; picture page-died
-osascript -l JavaScript "$here/click-mac.js" 540 660; sleep 1; keys 'key code 36'; keys 'keystroke "Alive1"'
-for _ in $(seq 20); do grep -q Alive1 "$today" && break; sleep 0.5; done; picture page-again
-if grep -q Alive1 "$today"; then right "a page whose process has died comes back"; else bad "a page whose process has died doesn't come back"; fi
-
 is_full() { tell 'get value of attribute "AXFullScreen" of window 1'; }
 keys 'keystroke "f" using {command down, control down}'; sleep 3; picture full-screen
 if [ "$(is_full)" = true ]; then right "Ctrl+Cmd+F fills the screen"; else bad "it doesn't fill the screen: $(is_full)"; fi
@@ -207,14 +167,6 @@ osascript -l JavaScript "$here/click-mac.js" 540 620; sleep 1; keys 'keystroke "
 for _ in $(seq 20); do grep -q 'Awake1' "$today" && break; sleep 0.5; done; picture awake
 if grep -q 'Awake1' "$today"; then right "after the screen has slept one can write on"; else bad "after the screen has slept nothing is written"; fi
 keys 'keystroke "q" using command down'; has_ended "Cmd+Q on the first evening" quit-evening
-
-# a user whose system speaks Chinese
-mkdir -p "$work/home3"; defaults write "$(basename "$program")" AppleLanguages -array zh-Hans-CN
-HOME="$work/home3" "$program" >> "$work/said.txt" 2>&1 &
-pid=$!
-if press "打开已有图谱" > /dev/null; then right "the program speaks the system's language"; else bad "the program doesn't speak Chinese"; fi
-picture chinese; defaults delete "$(basename "$program")" AppleLanguages
-tell 'set frontmost to true' > /dev/null; keys 'keystroke "q" using command down'; has_ended "Cmd+Q in Chinese" quit-chinese
 
 echo "what the program said:"; cat "$work/said.txt"
 exit "$wrong"

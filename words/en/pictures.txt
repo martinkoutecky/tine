@@ -12,7 +12,7 @@ picture.edit = Edit
 picture.close = Close
 picture.pull = Pull to make it larger or smaller
 picture.removeAsk = Remove {name}?
-picture.removeText = It goes out of the text here. Its file goes to the trash, unless another note uses it or it lies in a folder outside these notes.
+picture.removeText = It goes out of the text here, and its file goes to the trash unless another note uses it.
 picture.removeYes = Remove the picture and its file
 
 # After it was removed, if its file is not in the trash; or after an Undo, if it is not back.

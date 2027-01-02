@@ -911,7 +911,7 @@ tray_minimized: boolean, starts_in_tray: boolean, };
 /**
  * One of them. In the file each stands in a line of its own: `{"Look":"Dark"}`.
  */
-export type DeviceSetting = { "Look": Look } | { "Colours": Theme } | { "Themes": Array<MadeTheme> } | { "Accent": number | null } | { "OwnAccent": string } | { "Style": Style | null } | { "TextFont": string | null } | { "TitleFont": string | null } | { "CodeFont": string | null } | { "Width": number } | { "WideWidth": number | null } | { "Wide": boolean } | { "OneGuide": boolean } | { "Thread": Thread } | { "ThreadWidth": number } | { "ThreadColour": ThreadColour } | { "EmbedsShaded": boolean } | { "EmbedSources": boolean } | { "CountsFolded": boolean } | { "WebLinks": WebLinks } | { "MissingLinks": MissingLinks } | { "Authors": AuthorMarks } | { "Language": Spoken } | { "OutlineFromRight": boolean | null } | { "Habits": boolean } | { "VideoPaste": boolean } | { "Pinyin": boolean } | { "Backups": number } | { "ClosesPairs": boolean } | { "OwnWordsFirst": boolean } | { "BlankBehindLink": boolean } | { "ReferenceZooms": boolean } | { "Arrows": Arrows } | { "WrapsCode": boolean } | { "PinsParents": boolean } | { "DocumentMode": boolean } | { "UndoesHere": boolean } | { "CarriesFrom": number } | { "CarriesOutline": boolean } | { "CarriesHeading": boolean } | { "OffersToCarry": boolean } | { "FileNames": string } | { "DrawioProgram": string } | { "ExcalidrawProgram": string } | { "ShortNames": boolean } | { "CaptureEnterFiles": boolean } | { "CaptureReady": boolean } | { "CaptureKey": string } | { "PdfTone": PdfTone } | { "HelpButton": boolean } | { "Tray": boolean } | { "TrayMinimized": boolean } | { "StartsInTray": boolean } | { "Workspaces": boolean } | { "Size": number };
+export type DeviceSetting = { "Look": Look } | { "Colours": Theme } | { "Themes": Array<MadeTheme> } | { "Accent": number | null } | { "OwnAccent": string } | { "Style": Style | null } | { "TextFont": string | null } | { "TitleFont": string | null } | { "CodeFont": string | null } | { "Width": number } | { "WideWidth": number | null } | { "Wide": boolean } | { "OneGuide": boolean } | { "Thread": Thread } | { "ThreadWidth": number } | { "ThreadColour": ThreadColour } | { "EmbedsShaded": boolean } | { "EmbedSources": boolean } | { "WebLinks": WebLinks } | { "MissingLinks": MissingLinks } | { "Authors": AuthorMarks } | { "Language": Spoken } | { "OutlineFromRight": boolean | null } | { "Habits": boolean } | { "VideoPaste": boolean } | { "Pinyin": boolean } | { "Backups": number } | { "ClosesPairs": boolean } | { "OwnWordsFirst": boolean } | { "BlankBehindLink": boolean } | { "ReferenceZooms": boolean } | { "Arrows": Arrows } | { "WrapsCode": boolean } | { "PinsParents": boolean } | { "DocumentMode": boolean } | { "UndoesHere": boolean } | { "CarriesFrom": number } | { "CarriesOutline": boolean } | { "CarriesHeading": boolean } | { "OffersToCarry": boolean } | { "FileNames": string } | { "DrawioProgram": string } | { "ExcalidrawProgram": string } | { "ShortNames": boolean } | { "CaptureEnterFiles": boolean } | { "CaptureReady": boolean } | { "CaptureKey": string } | { "PdfTone": PdfTone } | { "HelpButton": boolean } | { "Tray": boolean } | { "TrayMinimized": boolean } | { "StartsInTray": boolean } | { "Workspaces": boolean } | { "Size": number };
 
 export type Direction = "LeftToRight" | "RightToLeft";
 
@@ -975,11 +975,7 @@ embeds_shaded: boolean,
 /**
  * An embedded block says from which page it is.
  */
-embed_sources: boolean, 
-/**
- * Behind a folded block stands how many blocks are under it (chapter 02).
- */
-counts_folded: boolean, web_links: WebLinks, 
+embed_sources: boolean, web_links: WebLinks, 
 /**
  * Links to pages not made yet.
  */
@@ -1556,10 +1552,6 @@ has_serifs: boolean,
  * Days larger, today in the middle, without the calendar sign.
  */
 has_large_days: boolean, 
-/**
- * Under today, how many of its tasks are open and how many in progress.
- */
-has_task_line: boolean, 
 /**
  * Names of fonts, the best first.
  */
@@ -2378,7 +2370,7 @@ asks_here: boolean,
  */
 asks_nothing: boolean, };
 
-export type Question = { "Names": { typed: string, } } | { "Named": { names: Array<PageName>, } } | { "Endings": { names: Array<PageName>, } } | { "BlocksOf": { ids: Array<GivenId>, } } | { "TemplateNamed": { name: string, } } | { "Quotes": { ids: Array<GivenId>, } } | { "Outline": OutlineOf } | { "Pages": { under: PageName | null, } } | { "Around": { page: PageName, } } | { "Days": { today: Day, ahead: boolean, } } | { "Words": { typed: string, on: PageId | null, } } | { "ToLink": { typed: string, but: BlockId, } } | { "LinksTo": { page: PageName, words: string, filters: Filters | null, } } | { "BesideLinksTo": { page: PageName, words: string, filters: Filters | null, typed: string, } } | { "Mentions": { page: PageName, words: string, filters: Filters | null, } } | { "BesideMentions": { page: PageName, words: string, filters: Filters | null, typed: string, } } | { "RefersTo": { id: GivenId, } } | { "Properties": { typed: string, } } | { "Values": { of: string, typed: string, } } | "Kinds" | { "Query": AskedQuery } | { "Building": [AskedQuery, Building] } | { "QueryAsText": AskedQuery } | { "InColumn": [AskedQuery, PropertyName] } | { "Take": Take } | { "Print": PrintPage };
+export type Question = { "Names": { typed: string, } } | { "Named": { names: Array<PageName>, } } | { "Endings": { names: Array<PageName>, } } | { "BlocksOf": { ids: Array<GivenId>, } } | { "TemplateNamed": { name: string, } } | { "Quotes": { ids: Array<GivenId>, } } | { "Outline": OutlineOf } | { "Pages": { under: PageName | null, } } | { "Around": { page: PageName, } } | { "Days": { today: Day, ahead: boolean, } } | { "Words": { typed: string, on: PageId | null, } } | { "LinksTo": { page: PageName, words: string, filters: Filters | null, } } | { "BesideLinksTo": { page: PageName, words: string, filters: Filters | null, typed: string, } } | { "Mentions": { page: PageName, words: string, filters: Filters | null, } } | { "BesideMentions": { page: PageName, words: string, filters: Filters | null, typed: string, } } | { "RefersTo": { id: GivenId, } } | { "Properties": { typed: string, } } | { "Values": { of: string, typed: string, } } | "Kinds" | { "Query": AskedQuery } | { "Building": [AskedQuery, Building] } | { "QueryAsText": AskedQuery } | { "InColumn": [AskedQuery, PropertyName] } | { "Take": Take } | { "Print": PrintPage };
 
 /**
  * The properties whose lines no row shows, also while one writes there: what programs keep for themselves, and these besides (P9).
@@ -2615,11 +2607,7 @@ section: number, block: BlockId, depth: number, text: string, look: BlockLook,
 /**
  * It has blocks under it, and they are not shown.
  */
-folded: boolean, has_children: boolean, 
-/**
- * So many blocks are folded away under it, all levels together; what it embeds counts, too. 0: it is open.
- */
-hidden: number, state: RowState, 
+folded: boolean, has_children: boolean, state: RowState, 
 /**
  * In an embed's first row: whose bullet it has. What is done to the whole block is done to that one (W14).
  */
@@ -3055,7 +3043,7 @@ export type Size = "Own" | { "Part": number } | { "Wide": number } | { "High": n
  */
 export type Slot = { from: number, to: number, what: SlotKind, };
 
-export type SlotKind = { "Picture": { file: string, name: string, size: Size, drawing: DrawingKind | null, } } | { "Media": { file: string, video: boolean, size: Size, grip: boolean, } } | { "Player": { site: string, source: string, } } | { "Moment": number } | { "Formula": { tex: string, display: boolean, opens: number, closes: number, } } | { "Calculated": { line: number, beside: Beside, } } | { "Code": { asks_language: boolean, } } | { "Tree": PageName } | { "Upcoming": null } | { "Worked": Array<Worked> } | { "Reference": GivenId } | { "Referred": GivenId } | { "Hidden": number };
+export type SlotKind = { "Picture": { file: string, name: string, size: Size, drawing: DrawingKind | null, } } | { "Media": { file: string, video: boolean, size: Size, grip: boolean, } } | { "Player": { site: string, source: string, } } | { "Moment": number } | { "Formula": { tex: string, display: boolean, opens: number, closes: number, } } | { "Calculated": { line: number, beside: Beside, } } | { "Code": { asks_language: boolean, } } | { "Tree": PageName } | { "Upcoming": null } | { "Worked": Array<Worked> } | { "Reference": GivenId } | { "Referred": GivenId };
 
 /**
  * What stands directly under these blocks gets an order, each with everything under it. Which one, the window says by the
@@ -3175,7 +3163,7 @@ export type StylesOf = "Graph" | "Device";
 /**
  * Why the file is not in force as it stands now.
  */
-export type StylesTrouble = { "Unread": string } | "NotUtf8" | "CutOff";
+export type StylesTrouble = { "Unread": string } | "CutOff";
 
 /**
  * What is typed: in the place of `from` the file is to hold `to`. `null`: there is no file.
@@ -3522,7 +3510,7 @@ export type WhyNotInCell = "Changed" | "Gone" | "OnlyShown" | "TwoValues" | "Rea
 
 export type WhyNotRun = "NotKnown" | "DoesNotFit" | "NotWhole" | "TooDeep" | "NotBuilt";
 
-export type WhyThere = { "NamedIn": string } | "Outside" | { "Failed": string } | "PlaceIsGone" | { "BackAs": string } | { "NotBack": string };
+export type WhyThere = { "NamedIn": string } | "Outside" | { "Failed": string } | { "BackAs": string } | { "NotBack": string };
 
 /**
  * What somebody did, never what came of it, with its targets as he saw them (C2, W2).

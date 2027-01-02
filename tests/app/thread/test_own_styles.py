@@ -5,7 +5,7 @@ import pytest
 from PIL import Image
 from tinekit import *
 from test_capture import open_capture
-from test_frame import begin, stands
+from test_frame import begin
 from test_pdf import click_pdf, make_pdf, open_graph, wait_pdf
 
 pytestmark = pytest.mark.needs("window")
@@ -53,9 +53,6 @@ def test_what_is_half_there_changes_nothing_and_is_said(apps):
     write(app.graph, CSS, "span, a { color: green }\n")
     expect(app, lambda: colour(app.main, LINE + " .mark.Tag"), GREEN, "the rest has come")
     expect(app, lambda: any("end in the middle" in n for n in notices(app.main)), False, "and nothing is wrong any more")
-    pathlib.Path(app.graph, CSS).write_bytes("span, a { color: blue } /* größer */\n".encode("latin-1"))
-    app.wait(lambda: any("not saved as UTF-8" in n for n in notices(app.main)), "other letters are said, too")
-    assert colour(app.main, LINE + " .mark.Tag") == GREEN
     os.chmod(pathlib.Path(app.graph, CSS), 0)
     write(app.graph, "logseq/new.css", "b { color: blue }\n")
     os.chmod(pathlib.Path(app.graph, "logseq/new.css"), 0)
@@ -170,17 +167,15 @@ def test_the_key_in_the_box_for_captures_and_in_a_pdf(apps):
 def test_what_he_looks_at_stays_while_they_change(apps):
     app = begin(apps, "".join(f"- row {i}\n" for i in range(200)), **{CSS: "b { color: red }\n"})
     w = app.main
+    w.js("document.querySelector('.cm-scroller').scrollTop = 1500")
     first = lambda: w.js("""(() => { const top = document.querySelector('.cm-scroller').getBoundingClientRect().top;
         return [...document.querySelectorAll('.cm-line')].find((l) => l.getBoundingClientRect().top >= top)?.textContent })()""")
-    w.wheel(1, ".split .column")  # only a hand ends the way to the cursor, which is at the end
-    stands(app, w)
-    w.js("document.querySelector('.cm-scroller').scrollTop = 1500")
-    stands(app, w)
+    app.wait(lambda: first() and first() != "row 0", "further down")
+    time.sleep(0.5)
     row = int(first().split()[1])
-    assert 0 < row < 150, "further down, and the cursor is not to be seen"
     write(app.graph, CSS, ".cm-line { font-size: 30px; line-height: 2 }\n")
     expect(app, lambda: colour(w, ".cm-line", "fontSize"), "30px", "larger letters")
-    stands(app, w)
+    time.sleep(0.5)
     assert abs(int(first().split()[1]) - row) <= 1, f"{first()}, not row {row}"
 
 
@@ -222,10 +217,3 @@ def test_who_has_none_is_not_asked_and_has_no_sheet(apps):
     assert not app.main.js("document.adoptedStyleSheets.some((s) => [...s.cssRules].some((r) => !(r instanceof CSSLayerBlockRule)))")
     app.main.press("shift+F1")
     app.wait(lambda: any("no styles of your own" in n for n in notices(app.main)), "it says so")
-
-
-@pytest.mark.parametrize("says", ["body { font-family: Georgia, serif }", ".ls-block { font: 15px Georgia }", ":root { --ls-font-family: Georgia }", ":root { --tine-content-font: Georgia !important }"])
-def test_emoji_stay_whatever_font_a_sheet_names(apps, says):
-    app = begin(apps, TEXT, **{CSS: says + "\n"})
-    fonts = lambda: app.main.js(f"getComputedStyle(document.querySelector({json.dumps("body" if says.startswith("body") else ".cm-content .row.ls-block")})).fontFamily")
-    expect(app, lambda: (fonts().startswith("Twemoji"), "Georgia" in fonts()), (True, True), "both")

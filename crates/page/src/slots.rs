@@ -24,11 +24,7 @@ impl Slot {
     /// Whether it is still there, if its part still has letters or not: a result stands behind a line and has none.
     pub fn is_in(&self, has_letters: bool) -> bool {
         match self.what {
-            SlotKind::Calculated { .. }
-            | SlotKind::Code { .. }
-            | SlotKind::Worked(_)
-            | SlotKind::Referred(_)
-            | SlotKind::Hidden(_) => true,
+            SlotKind::Calculated { .. } | SlotKind::Code { .. } | SlotKind::Worked(_) | SlotKind::Referred(_) => true,
             SlotKind::Picture { .. }
             | SlotKind::Media { .. }
             | SlotKind::Player { .. }
@@ -92,8 +88,6 @@ pub enum SlotKind {
     Reference(GivenId),
     /// Behind the first line of a row, as `Worked`: how many places refer to its block, by the block's own `id::`.
     Referred(GivenId),
-    /// Behind the first line of a folded row, as `Worked`: how many blocks lie under it.
-    Hidden(u32),
 }
 
 /// How large the text wants it: `{:width "50%"}` right behind the link, or Logseq's `{:height 300, :width 400}`. With a

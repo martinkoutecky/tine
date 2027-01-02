@@ -24,7 +24,7 @@ pub use given::{given_id, id_as_written};
 pub use near::Near;
 pub use search::{
     arranges_today, formula_literal, formula_name, formula_source, looks_with, search_for, search_text,
-    sections_of_today, tasks_of_page,
+    sections_of_today,
 };
 pub use shown::{
     Arrow, Author, Begun, Brought, Caret, Child, Children, CodeHere, Copied, Done, Embed, Ends, Grid, Holding, Match,

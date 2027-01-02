@@ -250,11 +250,6 @@ pub enum Message {
         number: u64,
         file: Option<String>,
     },
-    /// A page that this window shows names the file, and there is none: it may be in the trash.
-    Missed {
-        sender: Sender,
-        file: String,
-    },
     /// The user has agreed that `assets` leads to this folder outside the graph (M2).
     Approves(PathBuf),
     /// Answered by `News::Kept`, now and whenever it changes.
@@ -757,7 +752,6 @@ impl<W: Writer> Authority<W> {
                     }
                 }
             }
-            Message::Missed { sender, file } => self.is_missed(sender, &file),
             Message::Approves(folder) => {
                 self.approved = Some(folder);
                 self.out.touched.push(Touched::Any); // what lies there was as good as missing
@@ -861,7 +855,6 @@ impl<W: Writer> Authority<W> {
             FilesReplaced(ticket, replaced) => self.hear_replaced(ticket, replaced),
             Void(ticket, numbers) => self.hear_void(ticket, &numbers),
             KeptTexts(ticket, texts) => self.hear_kept(ticket, texts),
-            Trash(ticket, listed) if self.hear_looked_for(ticket, &listed) => {}
             Trash(ticket, listed) => self.hear_trash(ticket, listed),
             PutBack(ticket, back) if self.hear_wanted_back(ticket, &back) => {}
             PutBack(ticket, back) => self.hear_from_trash(ticket, back),
@@ -1039,9 +1032,6 @@ impl<W: Writer> Authority<W> {
             && self.saving_styles.is_empty()
             && self.to_keep().next().is_none();
         let is_late = self.now() >= until;
-        if is_saved && !is_late && self.are_on_their_way() {
-            return;
-        }
         // the user has been asked and ends all the same (`at_the_end`), or nobody can be asked
         let has_no_log = is_late && (self.line.is_stuck || !is_logged && self.cannot_log());
         if is_logged && (is_saved || is_late) || has_no_log {

@@ -46,11 +46,6 @@ fn enter() {
         ("- a\n  collapsed:: true\n\t- b\n- c\n", "a|", "- a\n  collapsed:: true\n\t- b\n- |\n- c\n"),
         ("- one two\n  status:: open\n  more\n", "one| two", "- one\n  status:: open\n- | two\n  more\n"),
         ("- a\n", "|a", "-\n- |a\n"),
-        // what closed itself stays with its words
-        ("- see ((no such)) x\n", "see ((no such|)) x", "- see ((no such))\n- | x\n"),
-        ("- [[Tea]]\n", "[[Tea|]]", "- [[Tea]]\n- |\n"),
-        ("- #[[Tea]]\n", "#[[Tea|]]", "- #[[Tea]]\n- |\n"),
-        ("- [[Green tea]]\n", "[[Green| tea]]", "- [[Green\n- | tea]]\n"),
         ("- a\n\t- b\n\t-\n", "|", "- a\n\t- b\n- |\n"),
         ("- a\n\t-\n\t- b\n", "|", "- a\n\t-\n\t- |\n\t- b\n"),
         ("- ```js\n  x\n  ```\n", "```js|", "- ```js\n  |\n  x\n  ```\n"),

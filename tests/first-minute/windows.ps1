@@ -139,17 +139,6 @@ if ((Get-Clipboard -Raw) -cmatch 'Cut3 me') { Right 'and the clipboard has it' }
 Keys '^z'
 Stands 'Ctrl+Z brings it back' 'cut-undone' '- Cut3 me'
 
-$paper = Join-Path $work 'page.pdf'
-Keys '^p'; Start-Sleep 1; Keys '{ENTER}'; Start-Sleep 4; Picture 'pdf-box'
-Set-Clipboard ($paper -replace '\.pdf$'); Keys '^v'; Keys '{ENTER}' # the system adds the ending; typed, a letter was lost once
-if (Within 30 { (Test-Path $paper) -and (Get-Item $paper).Length -gt 1000 }) { Right 'a page is saved as a PDF' } else { Bad 'no PDF is written' }
-Start-Sleep 1; Picture 'pdf-saved'
-Keys '^p'; Start-Sleep 1; Keys '+{TAB}'; Keys '{ENTER}'; Start-Sleep 8; Picture 'print-window'
-if ((Test-Path $paper) -and [Win]::Of($script:tine.Id).Count -eq 2) { Right 'the window for printing stays until he answers' } else { Bad "no window for printing. Windows: $(Titles)" }
-Keys '{ESC}'
-Windows 1 'Escape closes it' 'print-left'
-$null = [Win]::SetForegroundWindow([Win]::Of($script:tine.Id)[0]); [Win]::Click(450, 440); Start-Sleep 1
-
 [Win]::Held(0x11, 0x4E) # Ctrl+N
 Windows 2 'Ctrl+N opens a second window' 'second-window'
 Closes 1 'Alt+F4 closes one of them' 'one-window' { Keys '%{F4}' } $true
@@ -168,9 +157,6 @@ Ended 'Alt+F4 on the last window' 'closed'
 if ((Text) -cmatch 'Last1 words') { Right 'what was typed just before is in the file' } else { Bad 'what was typed just before is lost' }
 
 Start-Tine "open `"$graph`" --page `"First minute`"" 'again'
-Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" | Where-Object CommandLine -match '--type=renderer' | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
-Start-Sleep 8; Picture 'page-died'; [Win]::Click(450, 440); Start-Sleep 1; Keys '{ENTER}'; Keys 'Alive1'
-Stands 'a page whose process has died comes back' 'page-again' '- Alive1'
 [Windows.Forms.SendKeys]::SendWait('Last2 words^q')
 Ended 'Ctrl+Q' 'quit'
 if ((Text) -cmatch 'Last1 words' -and (Text) -cmatch 'Last2 words') { Right 'the words of both times are in the file' } else { Bad 'words are lost' }

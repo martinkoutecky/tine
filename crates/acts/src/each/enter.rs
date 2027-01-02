@@ -2,7 +2,7 @@ use super::{Act, Type};
 use crate::draft::{Done, Draft, Stop, without};
 use crate::found::Found;
 use crate::{Cursor, Reason};
-use page::{By, OnEnter, Opening, Opens, Patch, PropertyName, next_item, on_enter, opening, set_property};
+use page::{OnEnter, Patch, PropertyName, next_item, on_enter, set_property};
 use rules::{BlockId, Change, Fresh, PageId, Place, Run, Spot, Stamp, Stand};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -27,10 +27,6 @@ impl Act for EnterInText {
     }
     no_own_text!();
     fn act(&self, draft: &mut Draft) -> Done {
-        let spot = behind_closing_signs(draft, self.spot);
-        if spot != self.spot {
-            return EnterInText { spot }.act(draft);
-        }
         let as_usual = Enter { spot: self.spot };
         let breaks = Type { spot: self.spot, text: "\n".to_owned(), instead_of: None };
         if draft.stand(self.spot) == Stand::Never {
@@ -52,27 +48,12 @@ impl Act for EnterInText {
     }
 }
 
-/// Between the words of a link and the signs that closed themselves behind them: these stay with the words, and what is typed
-/// next does not come before them.
-fn behind_closing_signs(draft: &mut Draft, spot: Spot) -> Spot {
-    let Stand::At { page, position, at } = draft.stand(spot) else { return spot };
-    let Ok(found) = draft.at(page, position) else { return spot };
-    let block = found.block();
-    let begun = opening(block, found.kind(), at, By::Letters, &draft.settings.properties);
-    let is_at_end = |o: &Opening| matches!(o.what, Opens::Page | Opens::Tag | Opens::Block) && o.words.end == at;
-    begun.filter(is_at_end).map_or(spot, |o| Spot { behind: block.behind(o.whole.end), ..spot })
-}
-
 impl Act for Enter {
     fn pages(&self) -> Vec<PageId> {
         vec![self.spot.page]
     }
     no_own_text!();
     fn act(&self, draft: &mut Draft) -> Done {
-        let spot = behind_closing_signs(draft, self.spot);
-        if spot != self.spot {
-            return Enter { spot }.act(draft);
-        }
         let (new, line_break) = (draft.stamps.block(), draft.stamps.one());
         let (page, position, at) = match draft.stand(self.spot) {
             Stand::NotHeld(_) => return Err(Stop::NotHere),

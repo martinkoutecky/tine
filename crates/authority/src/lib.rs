@@ -45,7 +45,7 @@ pub use acts::{
     OldTextSeen, Outdent, PageNews, Paste, PasteAt, Press, PutBack, PutTitleBack, Reason, Refused, RemovePicture,
     RenamePage, Restore, RestoreCut, Retitle, Rewrite, Seen, Sender, Set, SetDate, SetProperty, SetState, Shelf, Shift,
     SplitLines, Step, Switch, TakeBack, Tick, Told, Type, UndoWhich, Unsaved, Unsign, Waits, WaitsFor, WentFrom, What,
-    Who, WhyKept, WhyNotInCell, WhyThere, Wish, WouldDelete, WouldRestore, Write, Written,
+    Who, WhyKept, WhyNotInCell, Wish, WouldDelete, WouldRestore, Write, Written,
 };
 pub use page::Snapshot;
 pub use rules::{Block, BlockId, Change, Edit, Letters, Page, PageId, Pages, Place, Run, Spot, Stamp};

@@ -1349,19 +1349,12 @@ fn shown(disk: &Disk) -> Vec<String> {
     files.map(|(path, c)| format!("{path} {:?}", String::from_utf8_lossy(&c[..c.len().min(200)]))).collect()
 }
 
-/// Never built into its caller: on Windows the whole process ended there without a word, or did not, by how the code around
-/// this call was laid out (`deleted_unsaved`, four times of four).
-#[inline(never)]
-fn unwind(coroutine: &mut Coroutine<(), Wait, ()>) {
-    coroutine.force_unwind();
-}
-
 /// Ends the task: a coroutine that is not at its end is unwound, so that the program's destructors run.
 impl Drop for Task {
     fn drop(&mut self) {
         if let Some(mut coroutine) = self.coroutine.take() {
             if !coroutine.done() {
-                unwind(&mut coroutine);
+                coroutine.force_unwind();
             }
             STACKS.with_borrow_mut(|s| s.push(coroutine.into_stack()));
         }

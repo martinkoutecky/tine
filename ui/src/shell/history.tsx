@@ -33,8 +33,8 @@ export function hearHistory(all: Do, told: GitStatus): void {
   setStatus(told);
   const why = told.every != null && told.problem && !passes(told.problem) ? told.problem : null;
   const text = why ? reasonOf(why) : undefined;
-  if (!text || isOpen) all.notices.away("git"); // the dialog says it itself
-  else if (text !== said || !was) all.notices.put("git", text, { button: { says: say("command.git/history"), does: () => void all.choose("git/history") } });
+  if (!text || isOpen) all.notices.put("git", null); // the dialog says it itself
+  else if (text !== said || !was) all.notices.put("git", text);
   said = isOpen ? undefined : text;
 }
 

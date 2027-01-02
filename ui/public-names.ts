@@ -34,7 +34,6 @@ export const PUBLIC: Readonly<Record<string, Heard>> = {
   "code-ground": { ls: "page-inline-code-bg-color" },
   "code-ink": { ls: "page-inline-code-color", none: "currentcolor" },
   "said-ground": { ls: "block-properties-background-color" },
-  "title-font": {},
   "page-font": { tine: ["tine-content-font", "tine-editable-font"], ls: "font-family" },
   "code-font": { tine: ["tine-mono-font"] },
   "text-size": { tine: ["tine-font-size"] },
@@ -49,9 +48,6 @@ export const PUBLIC: Readonly<Record<string, Heard>> = {
   guide: { tine: ["guide-color", "ls-guideline-color"] },
   ...Object.fromEntries([1, 2, 3, 4, 5, 6].map((n) => [`guide-${n}`, { tine: [`guide-level-${n}`, `guide-hued-${n}`, "guide-color", "ls-guideline-color"] }])),
 };
-/** Whatever fonts are named, by us, a theme or a style sheet: the pictures of emoji stand before them. */
-export const EMOJI = '"Twemoji"';
-const isOfLetters = (name: string): boolean => name.endsWith("-font");
 const WIDE = "text-wide", WIDE_ONE = "tine-content-width-wide";
 
 /** What holds for the whole page, or in the small picture of a theme. */
@@ -60,7 +56,7 @@ const isOfAll = (selector: string): boolean => /^(:where\()?(:root|\[data-colour
 const isTines = (selector: string): boolean => /:root\s*(,|\)|$)/.test(selector);
 /** One made by others: the colours that it gives, each in its two looks, over those that Tine has (app/src/wears.js sets them). */
 function given(tines: ReadonlyMap<string, string>): string {
-  const names = Object.entries(PUBLIC).flatMap(([name, { ls, none }]) => (ls && !isOfLetters(name) ? [[name, ls, none ?? tines.get(name)!] as const] : []));
+  const names = Object.entries(PUBLIC).flatMap(([name, { ls, none }]) => (ls ? [[name, ls, none ?? tines.get(name)!] as const] : []));
   const guides = ["guide", "guide-1", "guide-2", "guide-3", "guide-4", "guide-5", "guide-6"].map((name) => [name, "guideline-color", tines.get(name)!] as const);
   return `[data-colours="Made"]{${[...names, ...guides].map(([name, ls, own]) => (/^(light-dark|var|color-mix|#|currentcolor|Highlight)/.test(own) ? `--_${name}:light-dark(var(--given-light-${ls},${own}),var(--given-dark-${ls},${own}));` : "")).join("")}}`;
 }
@@ -71,8 +67,8 @@ function bindings(): string {
   const all = Object.entries(PUBLIC);
   const said = (line: (name: string, heard: Heard) => string): string => all.map(([name, heard]) => line(name, heard)).join("");
   const hues = [1, 2, 3, 4, 5, 6].map((n) => `--guide-hued-${n}:light-dark(hsl(var(--guide-hue-${n}) 47% 51% / 0.54),hsl(var(--guide-hue-${n}) 75% 71% / 0.55));`).join("");
-  return `:where(:root){${said((name, { ls }) => (ls ? `--ls-${ls}:var(--_${name});` : ""))}--tine-editable-emoji-font:${EMOJI};}
-:where(:root,body){${hues}${said((name, heard) => `--${name}:${isOfLetters(name) ? `${EMOJI}, ` : ""}${chain(name, hears(heard))};`)}}
+  return `:where(:root){${said((name, { ls }) => (ls ? `--ls-${ls}:var(--_${name});` : ""))}--tine-editable-emoji-font:"Twemoji";}
+:where(:root,body){${hues}${said((name, heard) => `--${name}:${chain(name, hears(heard))};`)}}
 :where(:root[data-wide="true"],:root[data-wide="true"] body){--${WIDE}:var(--${WIDE_ONE},var(--_${WIDE}));}
 :where([data-colours]:not(:root)){${said((name) => `--${name}:var(--_${name});`)}}`;
 }

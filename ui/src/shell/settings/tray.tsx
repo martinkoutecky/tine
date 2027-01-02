@@ -13,8 +13,7 @@ export const seesMinimized = (): boolean => {
 
 export function takeTray(now: Tray, notices: Notices): void {
   isNow(now);
-  if (now === "Not") notices.put("tray", say("tray.none"), { passes: "withAPress" });
-  else notices.away("tray");
+  notices.put("tray", now);
 }
 
 export function TraySays(): JSX.Element {

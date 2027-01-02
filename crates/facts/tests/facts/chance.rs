@@ -92,7 +92,6 @@ fn others() -> Vec<Asked> {
         own("水"),
         Question::Pages { under: Some("Čaj".into()) },
         Question::Words { typed: "used".into(), on: None },
-        Question::ToLink { typed: "used".into(), but: rules::BlockId(rules::Stamp::new(9, 0)) },
     ];
     all.extend(NAMES.iter().take(3).map(|page| own(page)));
     all.extend(NAMES.iter().map(|page| Question::Mentions {
@@ -336,7 +335,6 @@ fn plainly(graph: &Snapshot, question: &Question) -> Seen {
         Question::Query(AskedQuery { text, .. }) => return plain_query(graph, text),
         // what it says has its tests in `names`; here, that it is the same with lists made anew
         Question::Around { .. }
-        | Question::ToLink { .. }
         | Question::Mentions { .. }
         | Question::BesideMentions { .. }
         | Question::QueryAsText(_)

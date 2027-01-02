@@ -35,6 +35,13 @@ function givesKeys(before: Element | null): void {
   if (document.activeElement !== before || isNowhere(before)) below() || goesBack();
 }
 
+/** What this changes may take away what has the keys. */
+export function keepsKeys(change: () => void): void {
+  const wasSomewhere = !isNowhere(document.activeElement);
+  change();
+  if (wasSomewhere && isNowhere(document.activeElement)) givesKeys(null);
+}
+
 /** `closes` takes these away, and may lead elsewhere. `before`: what has waited under them. */
 export function closing(gone: readonly (Element | undefined)[], before: Element | null, closes: () => void): void {
   const had = document.activeElement;

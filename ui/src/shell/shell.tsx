@@ -83,7 +83,7 @@ export function Shell(props: { readonly frame: Frame; readonly do: Do; readonly 
       <Retry><Right frame={frame} do={props.do} /></Retry>
       <Room>
         <KeptList of={props.kept} acts={props.keptActs} do={props.do} />
-        <NoticeList of={props.notices} kept={props.kept} acts={props.keptActs} />
+        <NoticeList of={props.notices} do={props.do} acts={props.keptActs} />
       </Room>
       <Bar of={props.selection} do={props.do} />
       <CompletingMenu of={props.completing} />

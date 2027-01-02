@@ -3,7 +3,7 @@
 use crate::authority::{Authority, Writer};
 use acts::{InTrash, News, Sender};
 use page::{Kind, Settings};
-use std::cmp::{Ordering, Reverse};
+use std::cmp::Reverse;
 use store::{FilePath, Ticket, Was, Why};
 
 #[derive(Default)]
@@ -21,8 +21,9 @@ fn taken<T>(all: &mut Vec<T>, is_it: impl Fn(&T) -> bool) -> Option<T> {
 impl<W: Writer> Authority<W> {
     pub(crate) fn hear_trash(&mut self, ticket: Ticket, listed: Result<Vec<store::InTrash>, Why>) {
         let Some((_, sender)) = taken(&mut self.trash.lists, |(t, _)| *t == ticket) else { return };
+        // what this device has deleted last is what one mostly looks for; of the rest only the time of its text is known
         let listed = listed.map(|mut files| {
-            files.sort_by(last_first);
+            files.sort_by(|a, b| (Reverse(a.ours), a.age, &a.name).cmp(&(Reverse(b.ours), b.age, &b.name)));
             files
         });
         let told = |file: store::InTrash| {
@@ -63,11 +64,6 @@ impl<W: Writer> Authority<W> {
         let back = back.map(|path| path.as_str().to_owned()).map_err(|why| why.detail);
         self.out.news.push((sender, News::FromTrash { name, back, page, is_beside }));
     }
-}
-
-/// What this device has deleted last is what one mostly looks for; of the rest only the time of its text is known.
-pub(crate) fn last_first(a: &store::InTrash, b: &store::InTrash) -> Ordering {
-    (Reverse(a.ours), a.age, &a.name).cmp(&(Reverse(b.ours), b.age, &b.name))
 }
 
 fn path_of(was: Was, settings: &Settings) -> Option<FilePath> {

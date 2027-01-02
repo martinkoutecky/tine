@@ -57,8 +57,6 @@ export type Line = Control & {
   readonly under: Under | undefined;
   /** Else it is not there: what it is about isn't either. */
   readonly when?: Is<boolean>;
-  /** While something else decides: this sentence, in the place of what it does. */
-  readonly overruled?: Is<Plain | null>;
   /** The page that says it instead, if there is one: then this line does nothing, and leads there. */
   readonly saidBy?: (frame: Frame, place: AbortSignal) => Promise<PageName | undefined>;
 };
@@ -153,7 +151,6 @@ export const settings: readonly Line[] = [
   listed("looks", "wideWidth", wideWidths, (now) => now.device.dress.wide_width, (width) => ({ device: { WideWidth: width } }), (width) => say("setting.width.pixels", { n: width ?? 0 })),
   choice("looks", "outlineSide", sides, (now) => now.device.outline_from_right, (right) => ({ device: { OutlineFromRight: right } })),
   onOff("looks", "pinsParents", (now) => now.device.pins_parents, (on) => ({ device: { PinsParents: on } })),
-  onOff("looks", "countsFolded", (now) => now.device.dress.counts_folded, (on) => ({ device: { CountsFolded: on } })),
   onOff("looks", "shortNames", (now) => now.device.short_names, (on) => ({ device: { ShortNames: on } })),
   choice("looks", "pdfTone", pdfTones, (now) => now.device.pdf_tone, (tone) => ({ device: { PdfTone: tone } })),
   onOff("looks", "workspaces", (now) => now.device.workspaces, (on) => ({ device: { Workspaces: on } })),
@@ -169,7 +166,7 @@ export const settings: readonly Line[] = [
   choice("themes", "thread", threads, (now) => now.device.dress.thread, (is) => ({ device: { Thread: is } }), SMALL),
   choice("themes", "threadWidth", [1, 2, 3, 4].map(pixels), (now) => now.device.dress.thread_width, (is) => ({ device: { ThreadWidth: is } }), SMALL),
   choice("themes", "threadColour", threadColours, (now) => now.device.dress.thread_colour, (is) => ({ device: { ThreadColour: is } }), SMALL),
-  { ...onOff("themes", "guideColours", (now) => !now.device.dress.one_guide, (on) => ({ device: { OneGuide: !on } }), SMALL), overruled: ({ device: { dress: { made } } }) => (made && ["light", "dark"].some((mode) => made[mode as "light" | "dark"]["--ls-guideline-color"]) ? "setting.guideColours.given" : null) },
+  onOff("themes", "guideColours", (now) => !now.device.dress.one_guide, (on) => ({ device: { OneGuide: !on } }), SMALL),
   onOff("themes", "embedsShaded", (now) => now.device.dress.embeds_shaded, (on) => ({ device: { EmbedsShaded: on } }), SMALL),
   onOff("themes", "embedSources", (now) => now.device.dress.embed_sources, (on) => ({ device: { EmbedSources: on } }), SMALL),
   choice("themes", "webLinks", webLinks, (now) => now.device.dress.web_links, (is) => ({ device: { WebLinks: is } }), SMALL),

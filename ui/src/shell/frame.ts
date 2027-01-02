@@ -683,6 +683,9 @@ export class Frame {
   }
 
   /** To a block of this page. */
+  async goToBlockOf(page: PageId, block: BlockId): Promise<void> {
+    this.goToBlock(await this.window.nameOf(page, this.window.signal), block, "here");
+  }
   goToBlock(page: PageName, block: BlockId, how: How): void {
     this.go({ Page: page }, how, { block, place: null });
   }

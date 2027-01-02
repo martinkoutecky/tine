@@ -12,4 +12,3 @@
 .take pre[aria-busy="true"] { opacity: 0.4; transition: opacity 0.2s 0.1s; } /* it is not what is chosen by now */
 .take button[aria-disabled="true"] { opacity: 0.5; cursor: default; }
 .take-status { margin: 0.6em 0 0; font-size: var(--small); color: var(--quiet); }
-.print-dialog .problem { overflow-wrap: anywhere; } /* it may name a long way to a file */

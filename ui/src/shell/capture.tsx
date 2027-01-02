@@ -111,7 +111,7 @@ export function CaptureBox(props: { readonly of: Capture; readonly frame: Frame;
         <span class="note">{props.graph}</span>
       </header>
       <main ref={(element) => props.frame.hears(split, element)}>{props.frame.element(split)}</main>
-      <NoticeList of={props.notices} kept={props.kept} acts={props.keptActs} />
+      <NoticeList of={props.notices} do={props.do} acts={props.keptActs} />
       <footer>
         <span class="note" role="status">
           {box.files[0]() ? say("capture.files") : (box.last[0]() && say("told.Captured", { page: said(box.last[0]()!) })) || ""}

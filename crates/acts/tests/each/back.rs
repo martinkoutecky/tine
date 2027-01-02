@@ -12,8 +12,7 @@ pub(crate) fn there_and_back(pages: &Pages, directory: &Directory, settings: &Se
         each.into_iter().map(|blocks| Cursor::Selects { page: p.id, blocks })
     });
     let spots = spots(pages);
-    for was in spots.into_iter().chain(selected).filter(|c| c.in_sight(pages, wish.given.within, &settings.quiet) == *c)
-    {
+    for was in spots.into_iter().chain(selected).filter(|c| c.in_sight(pages, wish.given.within) == *c) {
         let mut wish = wish.clone();
         wish.given.cursor = was.clone();
         let Outcome::Edited(came) = done(pages, directory, settings, &wish) else {
@@ -21,21 +20,21 @@ pub(crate) fn there_and_back(pages: &Pages, directory: &Directory, settings: &Se
         };
         let after = apply(pages, &came.edit);
         let left = if came.cursor == Cursor::Stays { was.clone() } else { came.cursor };
-        assert_eq!(left.in_sight(&after, wish.given.within, &settings.quiet), left, "it is out of sight: {wish:?}");
+        assert_eq!(left.in_sight(&after, wish.given.within), left, "it is out of sight: {wish:?}");
         let is_in_text = |cursor: &Cursor| matches!(cursor, Cursor::At(_));
         assert!(is_in_text(&left) || !is_in_text(&was), "who was writing goes on writing: {wish:?}");
 
         let (undo, undone) = back(pages, &came.edit, &after);
         assert_eq!(said(&undone), said(pages), "after Undo of {wish:?}");
         assert_eq!(
-            seen(&undone, &was.in_sight(&undone, wish.given.within, &settings.quiet)),
+            seen(&undone, &was.in_sight(&undone, wish.given.within)),
             seen(pages, &was),
             "cursor after Undo of {wish:?}"
         );
         let (_, redone) = back(&after, &undo, &undone);
         assert_eq!(said(&redone), said(&after), "after Redo of {wish:?}");
         assert_eq!(
-            seen(&redone, &left.in_sight(&redone, wish.given.within, &settings.quiet)),
+            seen(&redone, &left.in_sight(&redone, wish.given.within)),
             seen(&after, &left),
             "cursor after Redo of {wish:?}"
         );

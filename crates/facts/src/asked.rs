@@ -101,8 +101,6 @@ pub(crate) struct At {
 enum Sought {
     /// On all pages or on one.
     Words(Words, Option<PageId>),
-    /// To which a link can lead, but for this one.
-    ToLink(Words, BlockId),
     LinksTo(Box<Linking>),
     Query(Box<Result<Asking, NotRun>>),
 }
@@ -112,7 +110,6 @@ impl Sought {
     fn may_be_on(&self, page: PageId, graph: &Snapshot, lists: &Lists) -> bool {
         match self {
             Sought::Words(_, on) => on.is_none_or(|on| on == page),
-            Sought::ToLink(..) => true,
             Sought::LinksTo(linking) => linking.may_be_on(page, graph, lists),
             Sought::Query(_) => self.on(graph, lists).has(page),
         }
@@ -120,7 +117,7 @@ impl Sought {
     /// The pages worth looking at in this revision, to which the lists must belong.
     fn on(&self, graph: &Snapshot, lists: &Lists) -> On {
         match self {
-            Sought::Words(_, None) | Sought::ToLink(..) => On::All,
+            Sought::Words(_, None) => On::All,
             Sought::Words(_, Some(page)) => On::These(HashSet::from([*page])),
             Sought::LinksTo(linking) => linking.pages(graph, lists).map_or(On::All, On::These),
             Sought::Query(asking) => match &**asking {
@@ -133,10 +130,6 @@ impl Sought {
     fn on_page(&self, lens: &mut Lens, skipped: &std::cell::Cell<usize>) -> Vec<At> {
         let positions = match self {
             Sought::Words(words, _) => words.on_page(lens),
-            Sought::ToLink(words, but) => {
-                let row = lens.page.row();
-                words.on_page(lens).into_iter().filter(|at| *at > 0 && row[*at].id != *but).collect()
-            }
             Sought::LinksTo(linking) => linking.on_page(lens),
             Sought::Query(asking) => return (**asking).as_ref().map_or(vec![], |a| a.on_page(lens, skipped)),
         };
@@ -172,7 +165,7 @@ impl Sought {
     }
     fn marks(&self) -> Marks<'_> {
         match self {
-            Sought::Words(words, _) | Sought::ToLink(words, _) => Marks::Words(words),
+            Sought::Words(words, _) => Marks::Words(words),
             Sought::LinksTo(linking) => linking.names().map_or(Marks::Nothing, Marks::Named),
             Sought::Query(_) => Marks::Nothing,
         }
@@ -330,7 +323,7 @@ impl Asked {
             Question::BlocksOf { .. } | Question::Quotes { .. } | Question::RefersTo { .. } | Question::Outline(_) => {
                 vec![leads]
             }
-            Question::Words { .. } | Question::ToLink { .. } => vec![leads],
+            Question::Words { .. } => vec![leads],
             Question::LinksTo { .. } | Question::Mentions { .. } => {
                 let has_filters = |found: &Last| matches!(&*found.sought, Sought::LinksTo(l) if l.has_filters());
                 if self.found.as_ref().is_none_or(has_filters) { vec![leads, links] } else { vec![leads] }
@@ -412,7 +405,6 @@ impl Reads {
             | Question::TemplateNamed { .. }
             | Question::Kinds => Reads::Properties,
             Question::Words { on: None, .. }
-            | Question::ToLink { .. }
             | Question::Query(_)
             | Question::QueryAsText(_)
             | Question::InColumn(..)
@@ -661,7 +653,6 @@ impl Asked {
                 TakeFrom::Page { .. } | TakeFrom::Blocks(_) => return None,
             },
             Question::Words { typed, on } => Sought::Words(Words::new(typed, graph.settings.accents_count), *on),
-            Question::ToLink { typed, but } => Sought::ToLink(Words::new(typed, graph.settings.accents_count), *but),
             question if is_plain_links_to(question, graph) => return None,
             question => Sought::LinksTo(Box::new(Linking::new(question, graph)?)),
         };

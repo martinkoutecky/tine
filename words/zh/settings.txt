@@ -259,10 +259,6 @@ setting.helpButton.about = 窗口下角的“?”小按钮。隐藏后仍可用 
 setting.pinsParents = 保持上级块可见
 # en: While you scroll, the blocks that the topmost row stands under stay at the top of the page.
 setting.pinsParents.about = 滚动时，最上面一行所属的各级父块会留在页面顶部。
-# en: Show how much is folded
-setting.countsFolded = 显示折叠了多少块
-# en: Behind a folded block a small number says how many blocks are under it, all levels together.
-setting.countsFolded.about = 折叠的块后面有一个小数字，表示其下各级共有多少个块。
 # en: Break long lines of code
 setting.wrapsCode = 长代码行自动换行
 # en: Otherwise they go on to the right, and code scrolls sideways.
@@ -496,16 +492,12 @@ setting.titleFont.also = 字体 标题
 setting.codeFont.also = 字体 等宽
 # en: indent guides rainbow color
 setting.guideColours.also = 缩进 参考线 颜色
-# en: The theme you have chosen gives these lines a colour, and that one shows.
-setting.guideColours.given = 你选择的主题为这些线指定了颜色，显示的是该颜色。
 # en: thread threading indent guides path active
 setting.thread.also = 缩进 参考线 路径 当前
 # en: missing empty pages color
 setting.missingLinks.also = 缺少 空白 页面
 # en: Remove the theme {name}
 theme.goes = 移除主题 {name}
-# en: This theme asks for fonts that are not on this device, so others are used: {names}
-theme.fonts = 此主题需要的字体不在此设备上，已改用其他字体：{names}
 # en: Load a theme from a file
 theme.load = 从文件载入主题
 # en: This theme is made for a newer Tine, so it is not loaded: {why}

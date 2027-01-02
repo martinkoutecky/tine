@@ -5,7 +5,7 @@ import { say } from "../speech";
 import type { BlockId, PageName, What } from "../channel";
 import { type Aim, type Column, nameKey, pageName, said } from "../surface";
 import type { Frame } from "./frame";
-import { reasonOf } from "./notices";
+import { reasonOf } from "./matters";
 import { once } from "./leading";
 import { Buttons, checkedAction, openDialog, submission, TextField } from "./parts";
 import { pickTemplate } from "./search";

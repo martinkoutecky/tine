@@ -1,6 +1,6 @@
 /* WebKit forgets at each new style sheet what `attr(…)` reads, and would leave the old word or number on the screen (`registerContentAttribute`,
    2.50). What stands in a `:host()` it keeps: here each attribute that is read in the styles of the surface, in common.css those of the shell */
-:host([aria-label]), :host([data-author]), :host([data-from]), :host([data-line]), :host([data-number]), :host([data-words]) { --read: 1; }
+:host([aria-label]), :host([data-author]), :host([data-line]), :host([data-number]), :host([data-words]) { --read: 1; }
 .cm-editor { height: 100%; outline: none !important; }
 /* Which side the outline begins on: `--begin`, and `--on` is the other one. Each row has `dir`, the way its own words are read, and that may be the other way: `--words-begin`, `--words-on` */
 .cm-editor { --outline: ltr; --begin: left; --on: right; --folded-from: 225deg; --folded-at: 100%; }
@@ -194,17 +194,12 @@ html:not(.outline-right) .cm-content .row[dir="rtl"], .outline-right .cm-content
 @keyframes more { 0% { --more-before: 0px; --more-behind: 28px; } 4% { --more-before: 28px; } 96% { --more-behind: 28px; } 100% { --more-before: 28px; --more-behind: 0px; } }
 .sideways { overflow-x: auto; --to-end: right; mask-image: linear-gradient(to var(--to-end), transparent, var(--text) var(--more-before), var(--text) calc(100% - var(--more-behind)), transparent); animation: more linear; animation-timeline: scroll(self inline); }
 .sideways:dir(rtl) { --to-end: left; }
-/* A box in the place of lines of a row, or under it; what stands behind the first line stands beside it */
-.cm-content .row:is(.table, .typeset, .drawn) { display: flex; align-items: flex-start; }
-.cm-content .row:is(.table, .typeset, .drawn) > :first-child { flex: 1; min-width: 0; }
-.row > .behind { flex: none; max-width: 40%; }
-.row.table > .behind { padding-top: 10px; } /* beside the words of its head */
 /* its cells are as wide as their words, and wrap when there is no more room; what can't wrap scrolls */
 .cm-content .row.table { --in-over: var(--table-room); --in-under: var(--table-room); }
 .row.table table { width: 100%; border-collapse: collapse; font-size: var(--small); line-height: 26px; }
 /* the first is the head */
 .row.table tr:nth-child(odd):has(td) { background: var(--side); }
-.row.table :is(td, th) { padding: 6px 8px; text-align: start; vertical-align: top; white-space: pre-wrap; word-break: normal; overflow-wrap: break-word; min-width: 1.5em; height: calc(var(--table-row) - 12px); }
+.row.table :is(td, th) { padding: 6px 8px; text-align: start; vertical-align: top; white-space: pre-wrap; overflow-wrap: break-word; min-width: 1.5em; height: calc(var(--table-row) - 12px); }
 .row.table th { height: calc(var(--table-head) - 22px); padding-block: 10px; border-bottom: 2px solid var(--line); font-weight: 400; }
 .row.table .Left { text-align: left; }
 .row.table .Center { text-align: center; }
@@ -328,9 +323,8 @@ html:not(.outline-right) .cm-content .row[dir="rtl"], .outline-right .cm-content
 :where(.slot:not(.reference) > *) { display: inline-block; }
 /* a reference is words among others, and wraps like them */
 .slot.reference { display: inline; overflow: visible; vertical-align: baseline; cursor: pointer; }
-/* one above a section, or in a row */
-.above, .cm-content .row.drawn { overflow: hidden; cursor: default; -webkit-user-select: none; user-select: none; }
-.row.drawn > .above { overflow: visible; }
+/* one above a section */
+.above { overflow: hidden; cursor: default; -webkit-user-select: none; user-select: none; }
 
 /* what is offered takes what the words leave (a basis of 0: had it to shrink, the words would by a hair, and wrap), never a second line */
 .title { color: var(--title-ink); --sign: 22px; --after-words: 14px; --between: 8px; display: flex; align-items: center; box-sizing: border-box; padding: 20px 0 6px; font-family: var(--title-font); font-size: var(--title-size); line-height: var(--title-line); font-weight: var(--title-weight); }
@@ -344,14 +338,6 @@ html:not(.outline-right) .cm-content .row[dir="rtl"], .outline-right .cm-content
 .title > .words { overflow-wrap: break-word; max-width: max(100% - var(--after-words) - 2 * var(--sign) - var(--between) - var(--before, 0px), min(100% - var(--before, 0px), 5em)); }
 .title.day { --after-day: calc(var(--day-icon) * 6 / 11); --before: calc(var(--day-icon) + var(--after-day)); }
 .title.day > .words { flex-shrink: 0; }
-/* a theme made by others may have today in the middle: what stands beside the words takes no room there, and both sides the same */
-:root[data-made_days] .title.today::before { flex: 1 1 0; background: none; }
-:root[data-made_days] .title.today:not(:has(> .offer))::after { content: ""; flex: 1 1 0; }
-:root[data-made_days] .title.today:has(> .offer)::before { padding-inline: 8px; }
-:root[data-made_days] .title.today:has(> .offer ~ .offer)::before { flex-grow: 2; padding-inline: 16px; }
-:root[data-made_days] .title.today > .of-title { position: relative; inset-inline-start: var(--after-words); margin-inline: 0 calc(-1 * var(--sign)); }
-:root[data-made_days] .title.today > .of-title + .of-title { inset-inline-start: calc(var(--after-words) + var(--sign) + var(--between)); }
-:root[data-made_days] .title.today > .offer { max-width: none; text-align: end; }
 .title.day > .of-title { flex-shrink: 1; min-width: 0; }
 .title > .words::before { content: attr(data-words); }
 /* small and apart from the words, so that nobody hits it who means a text */

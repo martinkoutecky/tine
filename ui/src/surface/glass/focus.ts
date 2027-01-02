@@ -209,7 +209,6 @@ export interface Section {
   readonly isNamed?: boolean;
   /** The page with that title is a day. */
   readonly isDay: boolean;
-  readonly isToday: boolean;
   /** It is a part of this answer: all its parts, one after the other, stand in one box. */
   readonly answer: string | null;
   /** That box has no line round it. */

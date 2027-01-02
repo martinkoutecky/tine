@@ -49,7 +49,7 @@ $pictures = if ($env:PICTURES) { $env:PICTURES } else { Join-Path $work 'picture
 $graph = Join-Path $work "Pozn$([char]0xE1)mky"
 $null = New-Item -ItemType Directory -Force $pictures, (Join-Path $graph 'pages'), (Join-Path $graph 'journals')
 [IO.File]::WriteAllText((Join-Path $graph 'pages/Pine.md'), "- a pine`n")
-$script:wrong = 0; $script:typed = @(); $script:shots = 0; $more = [char]0x2026
+$script:wrong = 0; $script:shots = 0; $more = [char]0x2026
 $UI = [Windows.Automation.AutomationElement]
 
 function Right($what) { "right: $what" }
@@ -158,11 +158,9 @@ function Types($words, $name) {
   [Windows.Forms.SendKeys]::SendWait($words)
   $is = Within 15 { Stands $words }
   Picture $name
-  if ($is) { $script:typed += $words; Right "$name`: what was typed is in the file" } else { Bad "$name`: what was typed is not in the file" }
+  if ($is) { Right "$name`: what was typed is in the file" } else { Bad "$name`: what was typed is not in the file" }
 }
 function Stands($words) { [bool](Get-ChildItem (Join-Path $graph 'journals') -Filter *.md | Where-Object { [IO.File]::ReadAllText($_.FullName).Contains($words) }) }
-# whether all that had reached the file is in it
-function Still-There { -not @($script:typed | Where-Object { -not (Stands $_) }).Count }
 # everything of his own where a program could leave something
 function Places {
   foreach ($folder in $env:APPDATA, $env:LOCALAPPDATA, "$env:LOCALAPPDATA\Programs", "$env:APPDATA\Microsoft\Windows\Start Menu\Programs", $env:USERPROFILE, [Environment]::GetFolderPath('Desktop')) {
@@ -183,21 +181,9 @@ $before = @(Places)
 $entry = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Tine Next.lnk'
 $uninstall = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Tine Next'
 
-# First somebody who is no administrator: whoever uses GitHub's computers is one with all rights, for whom the installer starts programs
-# in another way. He has a home of his own, which goes with the computer.
-if ($env:GITHUB_ACTIONS) {
-  $word = "Aa1-$([Guid]::NewGuid().ToString('N').Substring(0, 9))" # above 14 `net` asks back
-  $null = net user ordinary $word /add
-  $who = New-Object Management.Automation.PSCredential 'ordinary', (ConvertTo-SecureString $word -AsPlainText -Force)
-  $his = Join-Path $env:PUBLIC 'setup.exe'; Copy-Item $setup $his
-  Start-Process $his -Credential $who -LoadUserProfile -WorkingDirectory $env:PUBLIC
-  Through '*Tine Next*Setup*' 'ordinary'
-  Opened 'for one who is no administrator: installed, and the installer starts Tine Next at its end' 'ordinary-start'
-  Says-All
-  Closes 'his Tine'
-}
-
-Start-Process $setup
+# whoever uses GitHub's computers is an administrator with all rights, for whom the installer starts programs in another way: so as others are
+runas /trustlevel:0x20000 "`"$setup`""
+if (-not (Within 30 { Dialogs '*Tine Next*Setup*' })) { Bad 'the installer does not start without the rights of an administrator'; Start-Process $setup }
 Through '*Tine Next*Setup*' 'install'
 Opened 'the installer starts Tine Next at its end' 'first-start'
 if (Test-Path $entry) { Right 'it stands in the start menu' } else { Bad 'nothing in the start menu' }
@@ -219,8 +205,7 @@ Says-All
 Start-Process $setup
 Through '*Tine Next*Setup*' 'install-again'
 Opened 'installed once more over it, it starts' 'after-the-second'
-if ($script:typed -contains 'Third3 line') { $script:typed += 'Last3' }
-if (Still-There) { Right 'all lines are still there, also what was typed just before' } else { Bad 'a line is gone' }
+if ((Stands 'First1 line') -and (Stands 'Second2 line') -and (Stands 'Third3 line Last3')) { Right 'all lines are still there, also what was typed just before' } else { Bad 'a line is gone' }
 Closes 'the third time'
 New-Places 'installed'
 
@@ -229,7 +214,7 @@ if (Test-Path $how) { Start-Process $how; Through '*Tine Next*Uninstall*' 'unins
 $null = Within 20 { -not (Test-Path (Split-Path $how)) }
 if (Test-Path (Split-Path $how)) { Bad "its folder is still there:"; Says-All; Get-ChildItem -Recurse (Split-Path $how) | ForEach-Object FullName } else { Right 'its folder is gone' }
 if ((Test-Path $entry) -or (Test-Path $uninstall)) { Bad 'its entry is still there' } else { Right 'its entries are gone' }
-if (Still-There) { Right 'the notes are still there' } else { Bad 'notes are gone' }
+if ((Stands 'First1 line') -and (Stands 'Third3 line')) { Right 'the notes are still there' } else { Bad 'notes are gone' }
 New-Places 'uninstalled'
 Picture 'uninstalled'
 

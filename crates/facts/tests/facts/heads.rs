@@ -132,7 +132,6 @@ fn questions() -> Vec<Question> {
             | Question::Around { .. }
             | Question::Days { .. }
             | Question::Words { .. }
-            | Question::ToLink { .. }
             | Question::LinksTo { .. }
             | Question::BesideLinksTo { .. }
             | Question::Mentions { .. }

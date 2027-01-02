@@ -4,6 +4,7 @@ import { StateEffect } from "@codemirror/state";
 import { type EditorView, WidgetType } from "@codemirror/view";
 import type { BlockId, Holding, Quoted, Slot, SlotKind } from "../../channel";
 import { isAtRest } from "./at-rest";
+import { type LineLook, looksAs, wear } from "./dress";
 import { ours, writtenRow } from "./focus";
 import { heldStill } from "./still";
 import { Heights, isBare } from "./heights";
@@ -70,8 +71,10 @@ class Box extends WidgetType {
   /** The text in whose place it stands; null: it stands above a section. */
   readonly source: string | null;
   private readonly height: number;
+  /** Of the row that it stands under, or in the place of; null: it stands above a section. */
+  private readonly line: LineLook | null;
 
-  constructor(boxes: Boxes, name: string, kind: string | null, draw: Drawn, shows: string, source: string | null, height: number) {
+  constructor(boxes: Boxes, name: string, kind: string | null, draw: Drawn, shows: string, source: string | null, height: number, line: LineLook | null) {
     super();
     this.boxes = boxes;
     this.name = name;
@@ -80,10 +83,11 @@ class Box extends WidgetType {
     this.shows = shows;
     this.source = source;
     this.height = height;
+    this.line = line;
   }
 
   override eq(other: Box): boolean {
-    return other.name === this.name && other.shows === this.shows && other.source === this.source && other.height === this.height;
+    return other.name === this.name && other.shows === this.shows && other.source === this.source && other.height === this.height && looksAs(other.line, this.line);
   }
 
   /** The same element as long as the box stands somewhere. CodeMirror asks anew for a box behind the word that is being
@@ -102,6 +106,7 @@ class Box extends WidgetType {
   }
 
   private fit(box: HTMLElement): void {
+    if (this.line) wear(box, this.line, "above");
     box.style.height = isBare(box) ? "" : `${this.height}px`;
     if (this.source !== null) box.dataset["source"] = this.source; // `readRightly` puts it back into the line
   }
@@ -139,7 +144,6 @@ const KINDS: { readonly [Name in NameOfSlot]: (what: SlotOf<Name>) => Identity }
   Calculated: ({ line }) => line,
   Code: () => null, // one in a row
   Formula: (all) => all,
-  Hidden: () => null, // one in a row
   Media: ({ file }) => file,
   Moment: (seconds) => seconds,
   Picture: ({ file }) => file,
@@ -203,12 +207,12 @@ export class Boxes {
     const { what } = named;
     const kind = nameOf(what);
     const name = JSON.stringify({ ...named, what: kindOf(what) });
-    return new Box(this, name, kind, draw, JSON.stringify(what), source, this.high.get(name) ?? this.small.get(kind) ?? UNKNOWN);
+    return new Box(this, name, kind, draw, JSON.stringify(what), source, this.high.get(name) ?? this.small.get(kind) ?? UNKNOWN, null);
   }
   /** As long as it stands, one of the same name is the same, whoever would draw it. */
-  above(name: string, draw: DrawBox): WidgetType {
+  above(name: string, draw: DrawBox, line: LineLook | null = null): WidgetType {
     const key = `above ${name}`;
-    return new Box(this, key, null, draw, "", null, this.high.get(key) ?? draw.guess ?? UNKNOWN);
+    return new Box(this, key, null, draw, "", null, this.high.get(key) ?? draw.guess ?? UNKNOWN, line);
   }
 
   standing(name: string): HTMLElement | null {

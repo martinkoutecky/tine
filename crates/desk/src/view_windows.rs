@@ -1,9 +1,7 @@
 //! What WebView2 does by itself for a key, and refuses to a page that asks.
 use crate::Edit;
-use webview2_com::Microsoft::Web::WebView2::Win32::{
-    COREWEBVIEW2_PROCESS_FAILED_KIND, COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED, ICoreWebView2Controller,
-};
-use webview2_com::{CallDevToolsProtocolMethodCompletedHandler as Done, ProcessFailedEventHandler as Failed};
+use webview2_com::CallDevToolsProtocolMethodCompletedHandler as Done;
+use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2Controller;
 use windows::core::{HSTRING, Result, w};
 
 /// As if its key was pressed: a key without a name comes to the page, and with it the command. `done` is called when the page has
@@ -22,20 +20,4 @@ pub fn edits(of: &ICoreWebView2Controller, what: Edit, done: impl FnOnce() + 'st
     }));
     // SAFETY: the controller lives, and its thread is this one: it is no `Send`.
     unsafe { of.CoreWebView2()?.CallDevToolsProtocolMethod(w!("Input.dispatchKeyEvent"), &key, &answered) }
-}
-
-/// Each time the process of its page has died; the view itself lives and can load one again.
-pub fn when_dead(of: &ICoreWebView2Controller, mut says: impl FnMut() + 'static) -> Result<()> {
-    let failed = Failed::create(Box::new(move |_, about| {
-        let mut what = COREWEBVIEW2_PROCESS_FAILED_KIND::default();
-        // SAFETY: both live as long as this call.
-        about.map(|about| unsafe { about.ProcessFailedKind(&raw mut what) }).transpose()?;
-        if what == COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED {
-            says();
-        }
-        Ok(())
-    }));
-    let mut number = 0; // to take it back by, which nobody does
-    // SAFETY: as above.
-    unsafe { of.CoreWebView2()?.add_ProcessFailed(&failed, &raw mut number) }
 }

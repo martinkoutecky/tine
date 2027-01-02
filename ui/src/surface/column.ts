@@ -1205,7 +1205,7 @@ export class Column implements Hands, Ground {
   }
 
   get pins(): number {
-    return this.window.around.pins();
+    return this.habits().pinsParents ? this.window.around.pins() : 0;
   }
   called({ section, block }: Holding): string {
     const query = this.told.queries.find((q) => q.is_all && q.section === section && q.block === block)?.query;

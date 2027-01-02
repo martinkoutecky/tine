@@ -164,8 +164,6 @@ pub enum WhyThere {
     Outside,
     /// It stays, for this reason.
     Failed(String),
-    /// The place it was put into had gone when it came, and so had the window that brought it: nothing links to it.
-    PlaceIsGone,
     /// An Undo wanted it back, and there is another one in its place: it has this name now.
     BackAs(String),
     /// An Undo wanted it back, and it is in the trash still, for this reason.

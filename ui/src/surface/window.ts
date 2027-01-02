@@ -1,6 +1,6 @@
 // One for each window: holds `near`, sends the wishes, gives each column what is to be drawn in it (W1, T2).
-import type { Woken, Workspaces, Outside, Attach, BlockId, Seen, BackupId, BackupList, Begun, Bringing, CaptureKey, Caret, Compared, Core, DateKind, Device, Done, Embed, Expects, FirstCopy, FromWindow, GitStatus, GivenId, Heard, Holding, InTrash, Incoming, KeptText, Lacks, Moment, NeverCame, News, NoTheme, OldText, OldTextSeen, OwnStyles, StylesHeld, StylesOf, StylesWent, PageId, PageName, PluginFailed, PluginShown, ReadOnly, Reason, RestoreCut, Row, SectionPage, Settings, Shelf, Show, Shown, Stamped, Step, Told, Tray, Unsaved, Waiting, Waypoint, What, WouldDelete, WouldRestore, Zoomed, WhyThere } from "../channel";
-import { alone, each } from "../channel";
+import type { Attach, BlockId, Seen, Begun, Bringing, Caret, Core, DateKind, Done, Embed, Expects, FromWindow, GivenId, Heard, Holding, Incoming, Lacks, Moment, News, PageId, PageName, ReadOnly, Reason, Row, SectionPage, Shown, Stamped, Step, Told, Waiting, Waypoint, What, WouldDelete, Zoomed } from "../channel";
+import { alone, each, type Hears, nameIn, type NamesOf } from "../channel";
 import type { Aim } from "./act";
 import { Clipboard } from "./clipboard";
 import { Fallen, type FieldLeft, type Left, found, guard, hearFalls, leave, standsAt, wordsLeft } from "./fallen";
@@ -45,87 +45,32 @@ export type Deleting = WouldDelete & { readonly page: PageId };
 /** Who waits for something: a column, or one who asks for a page (`standing`). */
 export type Waiter = Column | (() => void);
 
+/** What the surface hears itself; and what `near` has heard by then, or is for no window. */
+type OfWindow = "Gone" | "CameBack" | "AllRead" | "CloseWithoutFiles" | "Closing" | "YourLast" | "LastChanges" | "Dropped" | "News";
+type ToNear = "Near" | "NearPage";
+type OfNews = "Next" | "WouldDelete";
+type NewsToNear = "Named" | "BlockIs" | "Page" | "Accepted" | "Refused" | "Waits" | "Pressed" | "InFiles" | "YourLast" | "Stands" | "WordsWent";
+/** What comes from the core and is not for the notes on the screen. What is new there doesn't compile until it stands among these, or above. */
+export interface HearsAround {
+  readonly hears: Hears<Heard, Exclude<NamesOf<Heard>, OfWindow | ToNear>>;
+  readonly news: Hears<News, Exclude<NamesOf<News>, OfNews | NewsToNear>>;
+}
+
 /** What a window's surface says to what is round it. */
-export interface Around {
+export interface Around extends HearsAround {
   /** `step`: what was told is of this step of Undo. */
   told(told: readonly Told[], refused: readonly Reason[], step: Step | null): void;
-  /** What was told of these steps can't be taken back by them any more. */
-  stepsGone(steps: readonly Step[]): void;
   /** Their titles are not another page's any more. */
   settled(pages: readonly PageId[]): void;
   /** An act of this window changed these pages, and it doesn't show them. */
   elsewhere(pages: readonly PageId[], changed?: readonly (readonly [PageId, BlockId | null])[]): void;
-  /** All pages whose files lack something for a while already. */
-  unsaved(pages: readonly Unsaved[]): void;
-  /** All texts that found no place on a page, once the core was asked for them, and then whenever they change (D8, C12). */
-  kept(texts: readonly KeptText[]): void;
-  /** The list one has asked for. */
-  backups(all: BackupList): void;
-  /** Those of other graphs. */
-  shelves(all: { Ok: Shelf[] } | { Err: string }): void;
-  /** What restoring this one would do. */
-  /** A restore that ended in the middle; null: that is over. */
-  restoreCut(cut: RestoreCut | null): void;
-  /** The copy before the first write; null: there is nothing to say of it any more. */
-  firstCopy(stands: FirstCopy | null): void;
-  wouldRestore(it: { backup: BackupId; would: { Ok: WouldRestore } | { Err: string } }): void;
-  /** The texts a page had, and one of them, as they were asked for. */
-  oldTexts(all: { page: PageId; texts: OldTextSeen[]; failed: string | null }): void;
-  oldText(one: { page: PageId; from: OldText; beside: { Ok: Compared[] } | { Err: string } }): void;
-  /** The older versions were emptied, or why not. */
-  emptied(how: { page: PageId | null; failed: string | null }): void;
-  /** The pages whose sign says that words of the user's went, whenever that changes. */
-  went(pages: readonly PageName[]): void;
-  /** The answers to `Trash` and `FromTrash`. */
-  trash(listed: { Ok: InTrash[] } | { Err: string }): void;
-  fromTrash(file: { name: string; back: { Ok: string } | { Err: string }; page: PageName | null; is_beside: boolean }): void;
-  /** The pages visited last in this graph, whenever that changes. */
-  recent(pages: readonly PageName[]): void;
-  /** The arrangements with names, and which this window has. */
-  workspaces(all: Workspaces): void;
-  woken(one: Woken): void;
-  notWoken(): void;
-  /** Another start of the program wants this seen here. */
-  /** `block`: there on it. */
-  go(to: Show, block: BlockId | null): void;
-  /** Of a `tine://` link that wasn't followed: why it can't be, or, with the link, what it would lead to. */
-  ofLink(says: string, link: string | null): void;
-  history(status: GitStatus): void;
-  /** Of another graph, that has no window any more, these pages are not in their files yet. */
-  stillUnsaved(of: { readonly graph: string; readonly pages: readonly string[] }): void;
-  /** Of the plugin with this name: why nothing came of what he chose, or why it was ended. */
-  pluginFailed(name: string, why: PluginFailed): void;
-  /** All that plugins add, whenever it has changed. */
-  plugins(all: readonly PluginShown[]): void;
   /** The window says its last words. */
   leaves(): void;
   /** How the user wants to write, now; when that changes, `Window.anew` is to be called. */
   habits(): Habits;
   asVideo?(text: string): string | null;
-  /** The styles he has written for this graph, whenever they are otherwise, or are switched off or on. */
-  styles(own: OwnStyles): void;
-  /** What he opens to write of them; and what came of something typed. */
-  stylesHeld(held: StylesHeld): void;
-  stylesWent(of: StylesOf, went: StylesWent): void;
-  /** The settings of this device, whenever one of them was set. */
-  device(all: Device): void;
-  /** One could not be set, for this reason. */
-  deviceNotSet(why: string): void;
-  /** The address of a link may start another program or open a file: he is to see it and be asked. */
-  askFirst(address: string): void;
-  /** Another program has this page's file before what was typed last is in it. */
-  openedAsBefore(page: PageName): void;
-  /** Nothing on this computer has opened the address of a link. */
-  noTheme(why: NoTheme): void;
-  notOpened(address: string): void;
-  /** A drawing could not be opened in its editor (none set, or it failed to start). */
-  drawingNotOpened(file: string, kind: import("../channel").DrawingKind, program: string | null): void;
-  /** The graph's attachments lie in this folder outside of it: he is to be asked whether that is right. null: no more. */
-  attachments(outside: Outside | null): void;
   /** What of this window's acts the core holds back, whenever that changes (T17). */
   waiting(acts: readonly Waiting[]): void;
-  /** The graph's settings, whenever they change. */
-  settings(settings: Settings): void;
   /** This was written for a place that has not come: offered back for copying (W6). */
   homeless(text: string): void;
   /** The input method keeps the keys that a click waits for; or no longer. */
@@ -135,27 +80,16 @@ export interface Around {
   /** What was undone has put the cursor into this column: he goes on there. */
   goesOn(column: Column): void;
   /** The core or this window has broken down and saves nothing any more. `text`: everything it shows. */
-  /** This window is the box for captures, and is on the screen again. */
-  boxShown(): void;
-  /** What it is about: the name of the page to which it goes, and where it goes without one. */
-  slip(slip: { readonly to: string; readonly goes_to: PageName }): void;
-  /** Whether the key for it holds in the whole system. */
-  captureKey(now: CaptureKey): void;
-  tray(now: Tray): void;
-  /** It is to go into the tray, unless something in it waits for him. */
-  hide(): void;
+  gone(text: string): void;
   /** The window is to be closed, and is still taking in what was typed, or waits only for these files. */
   takesIn(files: readonly string[]): void;
   /** The window is to be closed: what is written beside the columns goes to the core now. Else some of it has no answer yet, or he
    *  has to read that it was refused; `isTakenIn` hears of the end. */
   closes(): "goes" | "waits" | "unread";
-  gone(text: string): void;
   /** `by`: how it was pressed, with which button and which keys held. */
   follow(link: Link, by: MouseEvent): void;
   /** This file could not be put beside the notes, for this reason; there is no link to it. */
   notAdded(name: string, why: string): void;
-  /** These were on their way when Tine was ended the last time. */
-  neverCame(files: readonly NeverCame[]): void;
   /** The page of this window had died, or `near` in it, and is loaded again. `isWhole`: nothing is missing. */
   cameBack(isWhole: boolean): void;
   /** `near` has fallen once more before he has done anything, and he is asked what to do. This is not saved. */
@@ -188,8 +122,6 @@ export interface Around {
   menuOfPicture(column: Column, aim: Aim, at: Point): void;
   /** The picture of this aim was clicked. */
   large(column: Column, aim: Aim): void;
-  /** A picture that was removed with its file has left that where it was; or an Undo didn't get it back as it was. */
-  fileStays(file: string, why: WhyThere): void;
   /** … or with the text where the cursor stands, or its selected letters. */
   menuInText(column: Column, at: Point): void;
   /** So many parents of the topmost row stay at the upper edge. */
@@ -202,14 +134,10 @@ export interface Around {
   offers(page: SectionPage): readonly Offer[];
   /** Draws the title of this page as a line to write in; `end`: it is a title again. */
   title(column: Column, section: number, page: PageName, end: () => void): DrawBox;
-  /** This page has no file yet, so there is none to be shown. */
-  noFile(page: PageName): void;
   /** A column shows pages of these names now, or they are called so by now; or it shows this one block. */
   titled(column: Column, names: readonly PageName[], zoomed: Zoomed | null): void;
   /** The one block that the column was to show is not found on its page. */
   lost(column: Column): void;
-  /** These pages, shown or not, were called so and have the second name now. */
-  renamed(number: number, pages: readonly (readonly [PageName, PageName])[]): void;
   /** `column.told.given` has changed: its pages, their names, or days that came later. */
   given(column: Column): void;
   /** `column.told.queries` has changed: rows on the screen or near it that hold a query. */
@@ -303,6 +231,8 @@ export class Window {
   constructor(core: Core, around: Around) {
     this.core = core;
     this.around = around;
+    this.hearsAll = { ...around.hears, ...this.ofWindow };
+    this.hearsNews = { ...around.news, ...this.ofNews };
     this.near = new Near(core.opening.hello);
     const ends = guard(this.near, (at) => void this.falls(at));
     this.clipboard = new Clipboard(core);
@@ -717,55 +647,42 @@ export class Window {
   }
 
   private take(message: Heard): void {
-    if (message === "Gone") this.gone();
-    else if (message === "BoxShown") this.around.boxShown();
-    else if (message === "Hide") this.around.hide();
-    else if (message === "CameBack") this.around.cameBack(this.isWhole);
-    else if (message === "NotWoken") this.around.notWoken();
-    else if (message === "AllRead") document.documentElement.dataset.ready = "complete"; // for the timing (`perf/`)
-    else if ("CloseWithoutFiles" in message) {
-      const sign = message.CloseWithoutFiles;
+    if (typeof message === "string") return this.hearsAll[message]?.(undefined);
+    const name = nameIn(message);
+    this.hearsAll[name]?.(message[name as keyof typeof message]);
+  }
+  private readonly ofWindow: Hears<Heard, OfWindow> = {
+    Gone: () => this.gone(),
+    CameBack: () => this.around.cameBack(this.isWhole),
+    AllRead: () => void (document.documentElement.dataset.ready = "complete"), // for the timing (`perf/`)
+    CloseWithoutFiles: (sign) => {
       const others = this.asks.filter((a) => a.request !== "close");
       this.asks = [...others, { request: "close", sign }]; // he may have typed since he closed it first
       this.stopFiles(() => true);
       this.isTakenIn();
-    }
-    else if ("Closing" in message) this.close(message.Closing);
-    else if ("CaptureKey" in message) this.around.captureKey(message.CaptureKey);
-    else if ("Tray" in message) this.around.tray(message.Tray);
-    else if ("YourLast" in message) this.isAsked(message.YourLast.request, message.YourLast.sign);
-    else if ("LastChanges" in message) {
-      for (const [page, time] of message.LastChanges) time === null ? this.changes.delete(page) : this.changes.set(page, time);
+    },
+    Closing: (sign) => this.close(sign),
+    YourLast: ({ request, sign }) => this.isAsked(request, sign),
+    LastChanges: (all) => {
+      for (const [page, time] of all) time === null ? this.changes.delete(page) : this.changes.set(page, time);
       each(this.changesTold, (told) => told(this.changes));
-    }
-    else if ("Device" in message) this.around.device(message.Device);
-    else if ("OwnStyles" in message) this.around.styles(message.OwnStyles);
-    else if ("DeviceNotSet" in message) this.around.deviceNotSet(message.DeviceNotSet);
-    else if ("AskFirst" in message) this.around.askFirst(message.AskFirst);
-    else if ("NoFile" in message) this.around.noFile(message.NoFile);
-    else if ("OpenedAsBefore" in message) this.around.openedAsBefore(message.OpenedAsBefore);
-    else if ("StylesHeld" in message) this.around.stylesHeld(message.StylesHeld);
-    else if ("StylesWent" in message) this.around.stylesWent(...message.StylesWent);
-    else if ("NoTheme" in message) this.around.noTheme(message.NoTheme);
-    else if ("NotOpened" in message) this.around.notOpened(message.NotOpened);
-    else if ("DrawingNotOpened" in message) this.around.drawingNotOpened(message.DrawingNotOpened.file, message.DrawingNotOpened.kind, message.DrawingNotOpened.program);
-    else if ("Attachments" in message) this.around.attachments(message.Attachments);
-    else if ("Dropped" in message) this.dropped(message.Dropped.files, { clientX: message.Dropped.x, clientY: message.Dropped.y });
-    else if ("NotAdded" in message) this.around.notAdded(...message.NotAdded);
-    else if ("WaitsFor" in message) this.around.takesIn(message.WaitsFor);
-    else if ("NeverCame" in message) this.around.neverCame(message.NeverCame);
-    else if ("Go" in message) this.around.go(...message.Go);
-    else if ("OfLink" in message) this.around.ofLink(message.OfLink.says, message.OfLink.link);
-    else if ("StillUnsaved" in message) this.around.stillUnsaved(message.StillUnsaved);
-    else if ("PluginFailed" in message) this.around.pluginFailed(...message.PluginFailed);
-    else if ("Plugins" in message) this.around.plugins(message.Plugins);
-    else if ("Git" in message) this.around.history(message.Git);
-    else if ("Recent" in message) this.around.recent(message.Recent);
-    else if ("Workspaces" in message) this.around.workspaces(message.Workspaces);
-    else if ("Woken" in message) this.around.woken(message.Woken);
-    else if ("WordsWent" in message) this.around.went(message.WordsWent);
-    else if ("News" in message) this.heard(message.News);
-  }
+    },
+    Dropped: ({ files, x, y }) => void this.dropped(files, { clientX: x, clientY: y }),
+    News: (news) => {
+      const name = nameIn(news);
+      this.hearsNews[name]?.(news[name as keyof typeof news]);
+    },
+  };
+  private readonly ofNews: Hears<News, OfNews | "Settings"> = {
+    Next: ({ number }) => this.again(number),
+    Settings: (settings) => {
+      this.around.news.Settings(settings); // first: it is drawn by them
+      this.shareAll([this.hear(JSON.stringify({ Settings: settings }))]);
+    },
+    WouldDelete: (would) => this.wouldBeDeleted(would),
+  };
+  private readonly hearsAll: Partial<Hears<Heard, NamesOf<Heard>>>;
+  private readonly hearsNews: Partial<Hears<News, NamesOf<News>>>;
 
   /** Comes when the core has answered what was wished last. */
   answered(): Promise<void> {
@@ -812,30 +729,6 @@ export class Window {
     const waiting = this.near.waiting();
     this.holdsBack = waiting.length > 0;
     this.around.waiting(waiting);
-  }
-
-  private heard(news: News): void {
-    if ("Next" in news) this.again(news.Next.number);
-    else if ("Unsaved" in news) this.around.unsaved(news.Unsaved);
-    else if ("StepsGone" in news) this.around.stepsGone(news.StepsGone);
-    else if ("Renamed" in news) this.around.renamed(news.Renamed.number, news.Renamed.pages);
-    else if ("Settings" in news) {
-      this.around.settings(news.Settings);
-      this.shareAll([this.hear(JSON.stringify(news))]);
-    } else if ("Kept" in news) this.around.kept(news.Kept);
-    else if ("Backups" in news) this.around.backups(news.Backups);
-    else if ("Slip" in news) this.around.slip(news.Slip);
-    else if ("Shelves" in news) this.around.shelves(news.Shelves);
-    else if ("RestoreCut" in news) this.around.restoreCut(news.RestoreCut);
-    else if ("FirstCopy" in news) this.around.firstCopy(news.FirstCopy);
-    else if ("WouldDelete" in news) this.wouldBeDeleted(news.WouldDelete);
-    else if ("WouldRestore" in news) this.around.wouldRestore(news.WouldRestore);
-    else if ("OldTexts" in news) this.around.oldTexts(news.OldTexts);
-    else if ("OldText" in news) this.around.oldText(news.OldText);
-    else if ("Emptied" in news) this.around.emptied(news.Emptied);
-    else if ("Trash" in news) this.around.trash(news.Trash);
-    else if ("FileStays" in news) this.around.fileStays(news.FileStays.file, news.FileStays.why);
-    else if ("FromTrash" in news) this.around.fromTrash(news.FromTrash);
   }
 
   private wouldBeDeleted({ page, would }: { readonly page: PageId; readonly would: WouldDelete | null }): void {

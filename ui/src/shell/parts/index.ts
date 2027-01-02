@@ -6,6 +6,7 @@ export { ask, asked, Buttons, checkedAction, openDialog, type Question } from ".
 export { Icon, IconButton, type Picture } from "./icon";
 export { cameUp, clear, closeMenus, type Layer, layers, open, opens, pressedInto, Room } from "./layers";
 export { Above, type FieldOf, givesBack, goesOn, handsOver, TextField, losesPlace, type Owner } from "./field";
+export { goesBack, keepsKeys } from "./back";
 export { lifetime, submission } from "./press";
 export { lineOf, List, type Part } from "./list";
 export { type Choice, choiceOf, type Entry } from "./entry";

@@ -14,13 +14,9 @@ import { type Found, openOn } from "./opening";
 import { type Box, type Choice, choiceOf, keepsSteps, layers, opens, pointOf, undoes } from "./parts";
 import type { KeptTexts } from "./kept";
 import { presses } from "./parts/press";
+import type { Passes } from "./matters";
 import type { Notices } from "./notices";
 import { Trash } from "./trash";
-
-/** A notice that goes by itself: `soon`, with the next key or press or after a moment, as he can do nothing about it; or
- *  `withAPress` of the mouse, as he may be typing and hasn't looked up yet; or `whenOld`, with a press too, but not with those of
- *  the first moments: by one of these he goes where he types next. */
-export type Passes = "soon" | "withAPress" | "whenOld" | "atNext";
 
 /** One writes there, in a column or in a field. */
 export const isText = (at: EventTarget | null): boolean => at instanceof HTMLElement && (at.isContentEditable || at.closest("input, textarea, select") !== null);
@@ -90,7 +86,7 @@ export class Do {
 
   constructor(frame: Frame, hand: Hand, core: Core, kept: KeptTexts, notices: Notices) {
     this.notices = notices;
-    const tell = (what: string, passes: Passes): void => notices.put("command", what, { passes });
+    const tell = (what: string, passes: Passes): void => notices.put("answer", what, passes);
     this.frame = frame;
     this.keys = createRoot(() => createMemo<Keys>((before) => new Keys(commands(), frame.settings.shortcuts, before)));
     this.kept = kept;
@@ -104,10 +100,7 @@ export class Do {
     window.addEventListener("beforeinput", writesOnlyAtTheKeys, true);
     // what is bound to nothing does nothing: WebKitGTK would write it, and for Delete a sign that nobody sees
     window.addEventListener("keydown", (e) => !isMac && e.metaKey && e.keyCode !== 229 && !isLetter(e) && e.preventDefault());
-    this.trash = new Trash(core, (what, page) => {
-      const open = (to: PageName) => ({ says: say("command.page/open"), does: () => (notices.away("command"), frame.go({ Page: to })) });
-      notices.put("command", what, { passes: "withAPress", ...(page !== null && { button: open(page) }) });
-    });
+    this.trash = new Trash(core, (what, page) => notices.put("fromTrash", what, page));
     frame.menuOf = (show, e) => {
       e.preventDefault();
       this.menu("page", nameOfShow(show), { show }, pointOf(e));
