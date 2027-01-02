@@ -197,7 +197,7 @@ def test_a_file_is_brought(apps):
     assert (assets / "empty ž.txt").read_bytes() == b""
     # a page that dies in the middle leaves nothing, and stands in nobody's way
     assert brought("half.bin", f"return [await piece(3, {big}, name)]") == [None]
-    app.main.js("location.reload()")
-    app.wait(lambda: rows(app.main), "the page is there again")
+    app.main.js("(window.isOld = true, location.reload())")
+    app.wait(lambda: app.main.js("!window.isOld") and rows(app.main), "the page is there again")
     assert brought("next.bin", "return piece(1, [7], { ...name, ...last })") == "assets/next.bin"
     assert sorted(p.name for p in assets.iterdir()) == ["a b.bin", "a b_2.bin", "empty ž.txt", "next.bin"]

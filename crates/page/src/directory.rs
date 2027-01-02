@@ -119,7 +119,7 @@ fn said_otherwise(before: &Page, page: &Page) -> (BlocksSay, BlocksSay, usize) {
     let last = old[first..].iter().rev().zip(new[first..].iter().rev()).take_while(|(a, b)| same(a, b)).count();
     let said = |row: &[Arc<Block>], page: &Page| -> BlocksSay {
         let kind = page.kind();
-        let says = row[first..row.len() - last].iter().filter(|b| !b.text().is_empty() && b.is_here());
+        let says = row[first..row.len() - last].iter().filter(|b| !b.says_nothing() && b.is_here());
         let all = says.map(|b| (b.id, said_by(b, kind)));
         all.filter(|(_, said)| *said != Said::default()).collect()
     };

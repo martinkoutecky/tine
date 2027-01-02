@@ -485,8 +485,7 @@ mod beside {
                 env.sleep(Duration::from_micros(3000 + 50 * env.choose(40) as u64));
                 env.edit(A_PATH, |_| String::new());
                 env.edit(A_PATH, |_| "- one\n".into());
-                env.sleep(Duration::from_secs(60));
-                env.removed("- two"); // Tine may have logged it only after that
+                env.removed_for_good("- two");
             });
         };
         let limits = Limits { laggards: true, ..NOTHING };
@@ -535,8 +534,8 @@ mod beside {
                 env.edit(A_PATH, |_| String::new());
                 env.sleep(Duration::from_micros(50 * env.choose(12) as u64));
                 env.edit(A_PATH, |_| "- one\n".into());
+                env.removed_for_good("- two");
                 env.sleep(Duration::from_secs(8));
-                env.removed("- two"); // Tine may have logged it only after that
                 assert_eq!(env.text(A_PATH).as_deref(), Some("- one\n- mine\n"), "after eight seconds");
             });
         };

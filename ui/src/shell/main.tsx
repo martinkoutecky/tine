@@ -395,12 +395,13 @@ wearsOwn(core.opening.styles, window, notices);
 resizesByWheel(frame);
 onEscape("completing", (column) => column !== undefined && completing.escape(column));
 onEscape("beside", (column) => frame.closeOver(column));
-// not at the start: `wears.js` has dressed the page before it was read, and who scrolls at once is held nowhere
-createRoot(() => createEffect(on(() => ({ ...device.dress }), (dress) => {
-  const back = window.keepsInSight();
+// At the start `wears.js` has dressed the page before it was read, so who scrolls at once is held nowhere. But a page that is loaded anew in
+// its window was dressed as at the window's beginning.
+createRoot(() => createEffect(on(() => ({ ...device.dress }), (dress, before) => {
+  const back = before && window.keepsInSight();
   wears(dress);
-  back();
-}, { defer: true })));
+  back?.();
+})));
 void (async () => {
   const { text_font, title_font, code_font } = device.dress;
   const chosen = [text_font, title_font, code_font].filter((font) => font !== null);

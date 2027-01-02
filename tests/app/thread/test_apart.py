@@ -2,7 +2,7 @@
 every file that any process of it asks for, whether it is there or not. Outside the graph these may only be folders with
 OURS in their name, and what the system's libraries want for themselves: listed below by name. Before a new name is added
 there, find out who asks for it."""
-import collections, fnmatch, os, re, shutil, subprocess, time
+import collections, fnmatch, functools, os, re, shutil, subprocess, tempfile, time
 
 import pytest
 import reaper
@@ -12,9 +12,7 @@ from tinekit import TINE_BIN
 from app import _name as app_name
 
 OURS = "net.tine.next"
-STRACE = shutil.which("strace")  # perf/composition/input-methods.sh brings it
-pytestmark = [pytest.mark.needs("window", "command line", "serve"),
-              pytest.mark.skipif(not STRACE, reason="no strace: start this by tests/app/thread/run")]
+pytestmark = pytest.mark.needs("window", "command line", "serve")
 
 # What the libraries ask for, by who asks. A folder's name stands for all that is in it; * as in fnmatch, over / as well.
 # None of it is Tine's: every program with a window made of GTK and WebKit asks for the same.
@@ -53,9 +51,17 @@ CHANGES = ("mk", "rmdir", "unlink", "rename", "link", "symlink", "chmod", "fchmo
 TO_WRITE = re.compile(r"O_WRONLY|O_RDWR|O_CREAT|O_TRUNC|O_TMPFILE")
 
 
+@functools.cache
+def strace():
+    """a copy, as in tests/app/webkit another system stands at /usr. Where there is none this is red: nobody else watches the promise"""
+    found = shutil.which("strace")  # perf/composition/input-methods.sh brings it
+    assert found, "no strace: start this by tests/app/thread/run"
+    return shutil.copy(found, tempfile.mkdtemp(prefix="strace-"))
+
+
 def traced(trace, *command):
     """-D: the program is still the process that was started, and strace a child of its"""
-    return [STRACE, "-D", "-f", "-q", "-y", "--seccomp-bpf", "-e", "trace=%file,connect,bind", "-o", str(trace), *command]
+    return [strace(), "-D", "-f", "-q", "-y", "--seccomp-bpf", "-e", "trace=%file,connect,bind", "-o", str(trace), *command]
 
 
 def unquoted(text):

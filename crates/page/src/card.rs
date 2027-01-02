@@ -51,9 +51,9 @@ pub(crate) struct Said {
 }
 
 pub(crate) fn said_by(block: &Block, kind: Kind) -> Said {
-    let text = block.text();
+    let text = &*block.whole_text();
     let mut said = Said::default();
-    if has_sign(&block.whole_text(), "id:") {
+    if has_sign(text, "id:") {
         said.id = meaning(block, kind).id();
     }
     said.template = template_name(block, kind).map(|name| name_key(&name));
@@ -125,7 +125,7 @@ pub fn head_to_be(page: &Page) -> Option<(BlockId, Range<usize>)> {
         return None; // who doesn't hold the first block leaves it to the core; the empty row above it is out of his sight as well
     }
     let mut blocks = page.blocks();
-    let first = blocks.next().filter(|_| page.head().text().trim().is_empty())?;
+    let first = blocks.next().filter(|_| page.head().whole_text().trim().is_empty())?;
     let words = head_in_first(&first.whole_text(), page.kind())?;
     if blocks.next().is_some_and(|below| below.depth > first.depth) {
         return None;

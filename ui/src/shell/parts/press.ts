@@ -40,7 +40,9 @@ export function presses<A, S = undefined>(): Press<A, S> {
     }
     if (!(result instanceof Promise)) return result !== false;
     pending.set(action, running.add(subject));
-    return Promise.race(place ? [result, gone(place)] : [result])
+    // the press itself may have taken its place away, as what closes a tab does: then its own answer, which comes in the same task, is the one
+    const left = place && gone(place).then((no) => new Promise<false>((come) => setTimeout(() => come(no))));
+    return Promise.race(left ? [result, left] : [result])
       .then((done) => done !== false, failed)
       .finally(() => running.delete(subject));
   };

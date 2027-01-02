@@ -236,6 +236,7 @@ def test_rename_delete_and_hide(apps):
     w.press("Escape")
     w.press("ctrl+comma")
     app.wait(lambda: w.js("!!document.querySelector('#setting-workspaces')"), "the settings")
+    w.js("document.querySelector('#setting-workspaces').scrollIntoView({ block: 'center' })")  # as one turns the wheel: where the letters are larger it stands below the edge
     w.click(".setting:has(#setting-workspaces) button.switch")
     w.press("Escape")
     expect(app, lambda: line(w), None, "nothing is seen of them")

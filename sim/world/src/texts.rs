@@ -59,6 +59,12 @@ impl Env {
         self.with(|w| w.texts.iter_mut().filter(|t| t.text == text).for_each(|t| t.over = true));
     }
 
+    /// Somebody else has removed it on purpose; the program, however slow the system, may log what it had read before.
+    pub fn removed_for_good(&self, text: &str) {
+        self.removed(text);
+        self.with(|w| w.gone.push(text.into()));
+    }
+
     /// Somebody read `old` and will write `new`: the lines that are only in `new` are written, the texts that stand
     /// only in `old` are removed on purpose. What the file holds besides, unread, is in neither.
     pub fn meant(&self, old: &str, new: &str) -> Meant {
@@ -78,7 +84,7 @@ impl World {
             text: text.into(),
             by,
             at: self.elapsed,
-            over: false,
+            over: self.gone.iter().any(|gone| gone == text),
             erased_by: None,
             was_safe: false,
         });

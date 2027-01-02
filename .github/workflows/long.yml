@@ -26,7 +26,7 @@ jobs:
           - { part: "sim/whole by chance", run: "TIMES=40 cargo test -p sim-whole -- --skip any_time --skip three_windows" }
           - { part: "sim/whole, at any time", run: "TIMES=40 cargo test -p sim-whole -- any_time" }
           - { part: "sim/whole, three windows", run: "TIMES=40 cargo test -p sim-whole -- three_windows" }
-          - { part: "authority", run: "TIMES=40 RUNS=2000 cargo test --no-fail-fast -p authority" }
+          - { part: "authority", run: "SEED=$FROM TIMES=40 RUNS=2000 cargo test --no-fail-fast -p authority" }
           - { part: "store", run: "TIMES=20 RUNS=2000 cargo test --no-fail-fast -p store" }
           - { part: "foreign", run: "TIMES=40 cargo test --no-fail-fast -p foreign" }
           - { part: "model", run: "RUNS=800 cargo test --no-fail-fast -p sim-model --test follow && cargo test -p sim-model --test cases -- --ignored written_into" }
@@ -36,4 +36,5 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - run: rustup show
+      - run: echo "FROM=$((GITHUB_RUN_NUMBER * 200000))" >> "$GITHUB_ENV"  # other chances with each run, the same ones when a run is repeated
       - run: ${{ matrix.run }}

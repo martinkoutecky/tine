@@ -66,6 +66,8 @@ pub(crate) struct World {
     pub disk: Disk,
     pub programs: Vec<Program>,
     pub texts: Vec<Text>,
+    /// Whoever writes one of these again writes only what was: `removed_for_good`.
+    pub gone: Vec<String>,
     /// Something happened after which a loss of power may have other results than before.
     pub news: bool,
     pub elapsed: Duration,
@@ -1036,6 +1038,7 @@ impl Sim {
             disk: Disk::new(SystemTime::UNIX_EPOCH + START),
             programs: Vec::new(),
             texts: Vec::new(),
+            gone: Vec::new(),
             news: false,
             elapsed: Duration::ZERO,
             choices,

@@ -1,6 +1,9 @@
 //! What nobody sees says the same as if it stood in the text, and comes back into the file where it was (P9).
-use page::{Kind, Settings, links_in, meaning, on_page, opened, read};
-use rules::{Block, BlockId, Change, Edit, Page, PageId, Pages, Spot, Stamp, Stamps, apply};
+use page::{
+    Answer, Directory, GivenId, Kind, LinksLost, Settings, card_of, head_to_be, links_in, meaning, on_page, opened,
+    read,
+};
+use rules::{Block, BlockId, Change, Edit, Letters, Page, PageId, Pages, Spot, Stamp, Stamps, apply};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -98,4 +101,36 @@ fn what_is_written_beside_them_takes_nothing_from_them() {
             }
         }
     }
+}
+
+fn page_of(source: &str) -> Page {
+    let found = read(source.as_bytes(), Kind::Markdown, &mut Stamps::of(1));
+    Page::of(PAGE, "a".into(), "pages/a.md", on_page(&found.row, Kind::Markdown))
+}
+
+/// Of a block that has no words any more its id still says which it is.
+#[test]
+fn references_lead_to_a_block_whose_words_are_gone() {
+    let id = GivenId::of("5f713e91-8a3c-4b04-a33a-c39482428e2d");
+    let page =
+        page_of("- a\n  id:: 5f713e91-8a3c-4b04-a33a-c39482428e2d\n- see ((5f713e91-8a3c-4b04-a33a-c39482428e2d))\n");
+    let mut pages = Pages::default();
+    pages.put(Arc::new(page.clone()));
+    let first = page.blocks().next().unwrap();
+    let letters = Letters { page: PAGE, block: first.id, runs: first.letters(0..first.text().len()) };
+    let pages = apply(&pages, &Edit(vec![Change::Erase { letters }]));
+    let after = pages.get(PAGE).unwrap();
+    assert_eq!(after.block(first.id).unwrap().text(), "");
+    let mut directory = Directory::new(&Settings::default());
+    directory.read(&page, card_of(&page));
+    assert_eq!(directory.links_lost([(&page, &**after)]), Answer::Is(LinksLost::default()));
+    directory.change(&page, after);
+    assert_eq!(directory.who_has(&id, &pages), Answer::Is(Some((PAGE, first.id))));
+}
+
+/// A head of which one sees nothing is still one: a first block of properties stays a block, as when the file is read.
+#[test]
+fn a_hidden_head_is_a_head() {
+    assert_eq!(head_to_be(&page_of("created-at:: 17\n\n- mood:: x\n")), None);
+    assert_eq!(head_to_be(&page_of("-\n- mood:: x\n")), None);
 }
