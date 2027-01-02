@@ -166,12 +166,17 @@ def small(name):
     return graph
 
 
+def only_today(graph):
+    """A press low in the window would else land in an older day"""
+    for day in (graph / "journals").glob("*.md"):
+        if day.name != Path(TODAY).name:
+            day.unlink()
+
+
 def first_time():
     """A folder nobody has opened: the copy is what it was before"""
     graph = small("first")
-    for day in (graph / "journals").glob("*.md"):  # a press low in the window would else land in an older day
-        if day.name != Path(TODAY).name:
-            day.unlink()
+    only_today(graph)
     before = tree(graph)
     tine = Tine("first", graph)
     if not tine.window():
@@ -227,7 +232,9 @@ def large(name):
     chance = random.Random(2)
     for n in range(50):
         (graph / f"assets/{n}.png").write_bytes(chance.randbytes(300_000))
+    only_today(graph)
     (graph / TODAY).write_bytes(b"- first\n")
+    began = time.time()
     tine = Tine(name, graph)
     at, is_over = {}, threading.Event()
     notes = sum(1 for _ in (graph / "pages").iterdir())
@@ -261,7 +268,7 @@ def large(name):
             time.sleep(0.25)
         within(180, lambda: "the file has changed" in at and "the copy is whole" in at)
         picture(name)
-    time.sleep(1)
+    time.sleep(10)
     is_over.set()
     looking.join()
     text = (graph / TODAY).read_text(encoding="utf-8")
@@ -269,6 +276,8 @@ def large(name):
     for what, when in sorted(at.items(), key=lambda one: one[1]):
         say(f"   {when:6.2f} s  {what}")
     check(came and "the copy is whole" in at, "it came into the file, and the copy is whole", repr(text))
+    others = [str(p.relative_to(graph)) for part in ("journals", "pages") for p in (graph / part).glob("*.md") if p.name != Path(TODAY).name and p.stat().st_mtime > began]
+    check(not others, "no other note has changed", str([(way, (graph / way).read_text(encoding="utf-8")[:200]) for way in others[:5]]))
     if came and "the file has changed" in at:
         say(f"NUMBER {name}: {at['the file has changed'] - typed[came[0]]:.2f} s from the first letter heard ('{came[0]}', at {typed[came[0]]:.2f} s) "
             f"to the file; the copy took {at.get('the copy is whole', 0) - at.get('the copy begins', 0):.2f} s")

@@ -198,7 +198,7 @@ impl Outside for RunRevert {
         let (accepted, in_files) = desk.do_wish(What::TakeBack(TakeBack { pages }), Expects::Nothing, |asked| {
             begun(Begun { asked, kept: None })
         })?;
-        let (_, mut on_pages) = in_files.ok_or_else(not_in_file)?;
+        let (_, mut on_pages) = in_files.ok_or_else(|| not_in_file(&desk.graph))?;
         let owed = desk.graph.standing().owed;
         on_pages.retain(|(_, page)| !owed.iter().any(|o| o.page == page.id));
         let git = desk.record(&ledger, format!("Take back run {run}"), &on_pages, Some(run));

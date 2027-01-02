@@ -35,8 +35,9 @@ impl Heads {
         let mut now = HashMap::new();
         let take = |found: Vec<(PageId, Vec<Said>)>| {
             now.extend(found.into_iter().filter(|(_, said)| !said.is_empty()));
+            meanwhile();
         };
-        (pages.is_empty() || walk(&pages, stop, meanwhile, on_page, take)).then_some(Read { touched, now })
+        (pages.is_empty() || walk(&pages, stop, on_page, take)).then_some(Read { touched, now })
     }
 
     pub(crate) fn follow(&mut self, graph: &Snapshot, Read { touched, mut now }: Read) {

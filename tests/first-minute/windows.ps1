@@ -152,7 +152,7 @@ $null = [Win]::SetForegroundWindow([Win]::Of($script:tine.Id)[0]); [Win]::Click(
 
 [Win]::Held(0x11, 0x4E) # Ctrl+N
 Windows 2 'Ctrl+N opens a second window' 'second-window'
-Closes 1 'Alt+F4 closes one of them' 'one-window' { Keys '%{F4}' }
+Closes 1 'Alt+F4 closes one of them' 'one-window' { Keys '%{F4}' } $true
 $second = Start-Process $program "open `"$graph`"" -PassThru
 Windows 2 'started once more, it opens a window in the Tine that runs' 'started-twice'
 if ($second.WaitForExit(5000)) { Right 'the second start has ended' } else { Bad 'the second start still runs'; $second.Kill() }

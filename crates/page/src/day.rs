@@ -162,12 +162,11 @@ impl Day {
                     rest = rest.get(2..)?;
                 }
                 "MMM" | "MMMM" => {
-                    let said = |name: &str| if piece == "MMM" { 3 } else { name.len() };
                     let is_said = |name: &str| {
-                        rest.get(..said(name)).is_some_and(|text| text.eq_ignore_ascii_case(&name[..said(name)]))
+                        rest.starts_with(&name.to_lowercase()[..if piece == "MMM" { 3 } else { name.len() }])
                     };
                     let found = MONTHS.iter().position(|name| is_said(name))?;
-                    rest = &rest[said(MONTHS[found])..];
+                    rest = &rest[if piece == "MMM" { 3 } else { MONTHS[found].len() }..];
                     month = Some(found as u16 + 1);
                 }
                 "E" | "EE" | "EEE" => rest = rest.get(3..)?,
@@ -217,34 +216,34 @@ pub fn date_in(value: &str, day_title: &str) -> Option<(Moment, bool)> {
 
 /// Can every day be told by this pattern, and in a name that a file can have?
 pub(crate) fn is_usable(pattern: &str) -> bool {
-    let has = |any: &[&str]| pieces(pattern).any(|p| any.contains(&p));
-    let known = |p: &str| {
+    let has = |any: &[&str]| pieces(pattern).iter().any(|p| any.contains(p));
+    let known = |p: &&str| {
         let first = p.chars().next().unwrap_or(' ');
         !matches!(first, 'y' | 'M' | 'd' | 'E' | 'a'..='z' | 'A'..='Z')
-            || ["yyyy", "y", "MMMM", "MMM", "MM", "M", "dd", "d", "do", "EEEE", "EEE", "EE", "E"].contains(&p)
+            || ["yyyy", "y", "MMMM", "MMM", "MM", "M", "dd", "d", "do", "EEEE", "EEE", "EE", "E"].contains(p)
     };
     pattern.len() <= 100
         && has(&["yyyy", "y"])
         && has(&["MMMM", "MMM", "MM", "M"])
         && has(&["dd", "d", "do"])
-        && pieces(pattern).all(known)
+        && pieces(pattern).iter().all(known)
 }
 
 /// The pattern as letters that mean something and signs between them.
-fn pieces(pattern: &str) -> impl Iterator<Item = &str> {
+fn pieces(pattern: &str) -> Vec<&str> {
+    let mut found = Vec::new();
     let mut rest = pattern;
-    std::iter::from_fn(move || {
-        let first = rest.chars().next()?;
+    while let Some(first) = rest.chars().next() {
         let same = rest.len() - rest.trim_start_matches(first).len();
         let len = match first {
             'd' if rest.starts_with("do") => 2,
             _ if first.is_ascii_alphabetic() => same,
             _ => first.len_utf8(),
         };
-        let piece;
-        (piece, rest) = rest.split_at(len);
-        Some(piece)
-    })
+        found.push(&rest[..len]);
+        rest = &rest[len..];
+    }
+    found
 }
 
 fn ordinal(day: u8) -> &'static str {

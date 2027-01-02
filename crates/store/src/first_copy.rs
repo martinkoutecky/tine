@@ -6,7 +6,7 @@
 use crate::backup::is_a_note;
 use crate::drawer::{self, CopyNote, Stage};
 use crate::graph::{GRAPH_ID, is_read_through_a_link};
-use crate::machine::{FULL, Machine, finish_copy, flush_copied, make_link, room_at, shares};
+use crate::machine::{FULL, Machine, finish_copy, make_link, room_at, shares};
 use crate::outside::CONFIG;
 use crate::{Hindrance, TEMPS, TRASH, Why};
 use calls::{Files, Rename};
@@ -14,15 +14,15 @@ use std::fs;
 use std::io::{self, Error, ErrorKind};
 use std::path::{Component, Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 /// So much stays free beside it: a drive without room stops all that runs on the computer.
 const STAYS_FREE: u64 = 200 << 20;
 /// A file that is being written is copied again so often, after such a pause.
 const TRIES: usize = 5;
 const PAUSE: Duration = Duration::from_millis(200);
-/// So many are flushed at the same time: a drive takes them together. 10,000 notes, one after the other: 5 to 25 s; so: 0.4 to
-/// 2.4 s. One flush of the whole drive would wait for what all other programs have written: 6 s for 8 notes, once.
+/// So many notes are copied at the same time: a drive takes their flushes together. 10,000 of them, flushed one after the other:
+/// 5 to 25 s; so: 1 to 2 s. One flush of the whole drive would wait for what all other programs have written: 6 s for 8, once.
 const AT_ONCE: usize = 32;
 
 pub(crate) struct FirstCopy {
@@ -52,13 +52,8 @@ enum Found {
     Closed(PathBuf),
 }
 
-/// What became of one file.
-enum One {
-    Copied,
-    /// Since it was listed.
-    Gone,
-    CannotBeRead,
-}
+/// Whether the next file may be copied.
+type MayGoOn<'a> = &'a (dyn Fn() -> Result<(), Why> + Sync);
 
 /// Everything that belongs to the folder, each folder before what is in it; links are named and not followed. All of it is listed
 /// before anything is copied: Tine's own folder may lie in this one, and the copy would be copied without end.
@@ -137,12 +132,17 @@ impl FirstCopy {
         self.shelf.join(format!("{}.unfinished", self.name))
     }
 
+    /// An attachment so far, and the file with which room is tried.
+    fn part(&self) -> PathBuf {
+        self.shelf.join(format!("{}.next", self.name))
+    }
+
     fn hand(&self) -> MutexGuard<'_, ()> {
         self.hand.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// The next step, and what the note says after it. `may_go_on` is asked before each file, and before the note is written.
-    pub(crate) fn goes_on(&self, may_go_on: &dyn Fn() -> Result<(), Why>) -> Result<CopyNote, Why> {
+    pub(crate) fn goes_on(&self, may_go_on: MayGoOn) -> Result<CopyNote, Why> {
         let note = drawer::copy_noted(&Machine::default(), &self.drawer)?.ok_or(Error::from(ErrorKind::NotFound))?;
         let note = match note.stage {
             Stage::Notes => self.notes(may_go_on)?,
@@ -156,7 +156,7 @@ impl FirstCopy {
 
     /// Nothing has been written into the graph yet, so what an earlier try has left is begun anew: meanwhile files may have
     /// gone or got other names.
-    fn notes(&self, may_go_on: &dyn Fn() -> Result<(), Why>) -> Result<CopyNote, Why> {
+    fn notes(&self, may_go_on: MayGoOn) -> Result<CopyNote, Why> {
         may_go_on()?;
         let to = self.unfinished();
         let listed = walk(&self.graph)?;
@@ -183,24 +183,32 @@ impl FirstCopy {
             }
         }
         self.has_room(&files)?;
-        let mut copied = vec![];
-        for way in files {
-            may_go_on()?;
-            let _hand = self.hand();
-            match self.copy(&way, &to, false)? {
-                One::Copied => copied.push(way),
-                One::Gone => {}
-                One::CannotBeRead => missing.push(way.display().to_string()),
+        let at_once = if self.test.takes.is_zero() { AT_ONCE } else { 1 };
+        let copy_some = &|n: usize, some: &[PathBuf]| {
+            let (part, mut missing) = (to.join(format!(".tine-next-{n}")), vec![]);
+            for way in some {
+                may_go_on()?;
+                if !self.copy(way, &to, &part)? {
+                    missing.push(way.display().to_string());
+                }
             }
-        }
-        flush_each(&to, &copied, flush_copied)?;
-        flush_each(&to, &folders, |folder| Machine::default().flush_folder(folder))?;
+            Ok::<_, Why>(missing)
+        };
+        std::thread::scope(|scope| {
+            let some = files.chunks(files.len().div_ceil(at_once).max(1)).enumerate();
+            let threads: Vec<_> = some.map(|(n, some)| scope.spawn(move || copy_some(n, some))).collect();
+            for thread in threads {
+                missing.extend(thread.join().unwrap_or_else(|_| Err(Hindrance::Failed.into()))?);
+            }
+            Ok::<_, Why>(())
+        })?;
+        flush_folders(&to, &folders)?;
         Ok(CopyNote { stage: Stage::Rest, missing, links })
     }
 
     /// What has its name in the copy is whole, so a try that was cut off goes on where it was. Cut off after the last step, it
     /// finds all under the last name; and if neither is there, somebody took the copy away, and nothing calls it whole.
-    fn rest(&self, mut note: CopyNote, may_go_on: &dyn Fn() -> Result<(), Why>) -> Result<CopyNote, Why> {
+    fn rest(&self, mut note: CopyNote, may_go_on: MayGoOn) -> Result<CopyNote, Why> {
         let to = self.unfinished();
         if to.is_dir() {
             let (mut files, mut folders) = (vec![], vec![]);
@@ -221,13 +229,13 @@ impl FirstCopy {
             for way in files {
                 may_go_on()?;
                 let _hand = self.hand();
-                if !self.has_copied(&way, &to) && matches!(self.copy(&way, &to, true)?, One::CannotBeRead) {
+                if !self.has_copied(&way, &to) && !self.copy(&way, &to, &self.part())? {
                     note.missing.push(way.display().to_string());
                 }
             }
             may_go_on()?;
             let _hand = self.hand();
-            flush_each(&to, &folders, |folder| Machine::default().flush_folder(folder))?;
+            flush_folders(&to, &folders)?;
             Machine::default().rename(&to, &self.folder(), Rename::IfFree)?;
         }
         fs::read_dir(self.folder())?;
@@ -235,11 +243,31 @@ impl FirstCopy {
         Ok(CopyNote { stage: Stage::Whole, ..note })
     }
 
+    /// He goes on without it, on a drive that may be full. `is_first`: nothing was written into the graph, so all of it goes that
+    /// isn't whole. Else it has the notes as nobody has them any more, and they stay; only attachments go that stand in the graph
+    /// as they were copied. What can't be taken away stays, too. One that is whole has the other name, and nothing of it goes.
+    pub(crate) fn gives_room(&self, is_first: bool) {
+        let _hand = self.hand();
+        let to = self.unfinished();
+        let _ = fs::remove_file(self.part());
+        if is_first {
+            let _ = fs::remove_dir_all(&to);
+            return;
+        }
+        for found in walk(&to).unwrap_or_default() {
+            if let Found::File(way) = found
+                && !goes_first(&way)
+                && about(&to, &way).ok() == about(&self.graph, &way).ok()
+            {
+                let _ = fs::remove_file(to.join(way));
+            }
+        }
+    }
+
     /// It gets its name after its flush. One that bears the time of the old one and has another length all the same was lost by a
     /// drive that had called it written. With another time it is the one in the graph that is new, and the copy has the old one.
     fn has_copied(&self, way: &Path, to: &Path) -> bool {
-        let about = |folder: &Path| fs::metadata(folder.join(way)).and_then(|file| Ok((file.modified()?, file.len())));
-        about(to).is_ok_and(|copy| !about(&self.graph).is_ok_and(|old| old.0 == copy.0 && old.1 != copy.1))
+        about(to, way).is_ok_and(|copy| !about(&self.graph, way).is_ok_and(|old| old.0 == copy.0 && old.1 != copy.1))
     }
 
     /// Before an act takes this attachment away. It does not wait for the others.
@@ -249,53 +277,46 @@ impl FirstCopy {
         if !to.is_dir() || self.has_copied(way, &to) {
             return Ok(());
         }
-        match self.copy(way, &to, true)? {
-            One::Copied | One::Gone => Ok(()),
-            One::CannotBeRead => Err(Error::from(ErrorKind::PermissionDenied).into()),
-        }
+        if self.copy(way, &to, &self.part())? { Ok(()) } else { Err(Error::from(ErrorKind::PermissionDenied).into()) }
     }
 
     /// Written beside, with the time and the rights of the old one, then named. Where the drive can, `fs::copy` shares what is in
-    /// it, which takes neither time nor room (read in its source: `copy_file_range`, `fclonefileat`).
-    fn copy(&self, way: &Path, to: &Path, flushes: bool) -> Result<One, Why> {
+    /// it, which takes neither time nor room (read in its source: `copy_file_range`, `fclonefileat`). `false`:
+    /// it can't be read. One that has gone since it was listed is none of ours.
+    fn copy(&self, way: &Path, to: &Path, part: &Path) -> Result<bool, Why> {
         let (from, to) = (self.graph.join(way), to.join(way));
-        let part = self.shelf.join(format!("{}.next", self.name));
+        let _ = fs::remove_file(part); // of a try that was cut off
         std::thread::sleep(self.test.takes);
         for _ in 0..TRIES {
             let before = match fs::metadata(&from) {
                 Ok(before) => before,
                 Err(e) if e.kind() == ErrorKind::NotFound && fs::symlink_metadata(&from).is_err() => {
-                    return Ok(One::Gone);
+                    return Ok(true);
                 }
-                Err(_) => return Ok(One::CannotBeRead),
+                Err(_) => return Ok(false),
             };
-            let _ = fs::remove_file(&part); // of a try that was cut off
-            if let Err(e) = fs::copy(&from, &part) {
-                let _ = fs::remove_file(&part);
+            if let Err(e) = fs::copy(&from, part) {
+                let _ = fs::remove_file(part);
                 match fs::File::open(&from).and_then(|mut file| io::copy(&mut file, &mut io::sink())) {
                     Ok(_) => return Err(e.into()),
-                    Err(e) if !calls::is_busy(&e) => return Ok(One::CannotBeRead),
+                    Err(e) if !calls::is_busy(&e) => return Ok(false),
                     Err(_) => std::thread::sleep(PAUSE), // another program has it, and will let it go
                 }
                 continue;
             }
-            let file = finish_copy(&part, before.modified()?)?;
+            let length = finish_copy(part, before.modified()?)?;
             let is_same =
                 |now: fs::Metadata| (now.len(), now.modified().ok()) == (before.len(), before.modified().ok());
-            if file.metadata()?.len() != before.len() || !fs::metadata(&from).is_ok_and(is_same) {
+            if length != before.len() || !fs::metadata(&from).is_ok_and(is_same) {
+                let _ = fs::remove_file(part);
                 std::thread::sleep(PAUSE);
                 continue;
             }
-            if flushes {
-                file.sync_all()?;
-            }
-            drop(file); // Windows moves none that is open
             to.parent().map_or(Ok(()), fs::create_dir_all)?;
-            fs::rename(&part, &to)?;
-            return Ok(One::Copied);
+            fs::rename(part, &to)?;
+            return Ok(true);
         }
-        let _ = fs::remove_file(&part);
-        Ok(One::CannotBeRead)
+        Ok(false)
     }
 
     /// One that leads out of the folder leads to the same place from the copy. One that stays within does so there too, and
@@ -322,7 +343,7 @@ impl FirstCopy {
         let size = |way: &PathBuf| fs::metadata(self.graph.join(way)).map_or(0, |file| file.len());
         let needs: u64 = files.iter().map(size).sum();
         let room = self.test.room.map_or_else(|| room_at(&self.shelf), Ok)?;
-        let probe = self.shelf.join(format!("{}.next", self.name));
+        let probe = self.part();
         let largest = || files.iter().max_by_key(|way| size(way)).map(|way| self.graph.join(way));
         if needs == 0 || room >= needs.saturating_add(STAYS_FREE) {
             return Ok(());
@@ -335,13 +356,13 @@ impl FirstCopy {
     }
 }
 
-fn flush_each(to: &Path, ways: &[PathBuf], flush: fn(&Path) -> io::Result<()>) -> io::Result<()> {
-    std::thread::scope(|scope| {
-        let some = ways.chunks(ways.len().div_ceil(AT_ONCE).max(1));
-        let threads = some.map(|some| scope.spawn(move || some.iter().try_for_each(|way| flush(&to.join(way)))));
-        let threads: Vec<_> = threads.collect();
-        threads.into_iter().try_for_each(|thread| thread.join().unwrap_or_else(|_| Err(ErrorKind::Other.into())))
-    })
+fn about(folder: &Path, way: &Path) -> io::Result<(SystemTime, u64)> {
+    let file = fs::metadata(folder.join(way))?;
+    Ok((file.modified()?, file.len()))
+}
+
+fn flush_folders(to: &Path, folders: &[PathBuf]) -> io::Result<()> {
+    folders.iter().try_for_each(|folder| Machine::default().flush_folder(&to.join(folder)))
 }
 
 #[cfg(test)]
@@ -381,10 +402,13 @@ mod tests {
     #[test]
     fn one_that_is_called_off_is_not_whole() {
         let (_, copy) = begun("off");
-        let asked = std::cell::Cell::new(0);
+        let asked = std::sync::atomic::AtomicUsize::new(0);
         let twice = || {
-            asked.set(asked.get() + 1);
-            if asked.get() > 2 { Err(Hindrance::NotCopied.into()) } else { Ok(()) }
+            if asked.fetch_add(1, std::sync::atomic::Ordering::Relaxed) > 1 {
+                Err(Hindrance::NotCopied.into())
+            } else {
+                Ok(())
+            }
         };
         assert!(copy.goes_on(&twice).is_err());
         let noted = drawer::copy_noted(&Machine::default(), &copy.drawer).unwrap().unwrap();
@@ -407,6 +431,26 @@ mod tests {
         assert_eq!(copy.goes_on(&|| Ok(())).unwrap().stage, Stage::Whole);
         let all = ["assets/a.png", "assets/b.png"].map(|file| fs::read_to_string(copy.folder().join(file)).unwrap());
         assert_eq!(all, ["a", "b"]);
+    }
+
+    #[test]
+    fn who_goes_on_without_it_gets_his_room_back_and_loses_nothing() {
+        let (_, copy) = begun("room");
+        fs::create_dir_all(copy.unfinished().join("pages")).unwrap();
+        copy.gives_room(true);
+        assert!(!copy.unfinished().exists(), "nothing was written into the graph");
+
+        let (graph, copy) = begun("rest");
+        copy.goes_on(&|| Ok(())).unwrap();
+        for file in ["assets/a.png", "assets/b.png"] {
+            copy.has(Path::new(file)).unwrap();
+        }
+        fs::write(graph.join("pages/a.md"), "- a, and what Tine wrote\n").unwrap();
+        fs::remove_file(graph.join("assets/b.png")).unwrap();
+        copy.gives_room(false);
+        let left = |file: &str| fs::read_to_string(copy.unfinished().join(file)).ok();
+        assert_eq!(left("pages/a.md").as_deref(), Some("- a\n"), "nobody else has it any more");
+        assert_eq!((left("assets/a.png"), left("assets/b.png").as_deref()), (None, Some("b")));
     }
 
     #[test]

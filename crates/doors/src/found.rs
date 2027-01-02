@@ -141,10 +141,9 @@ pub(crate) fn blocks_found(graph: &Snapshot, answer: &Answer) -> Vec<Hit> {
     let on_page = |section: &Section| {
         let Some(page) = graph.pages.get(section.page) else { return vec![] };
         let found = wanted(section);
-        let name = name_for_command(graph, section);
         let names: HashMap<BlockId, String> = placed(page)
             .filter(|p| found.contains(&p.block.id))
-            .map(|p| (p.block.id, format!("{name}/{}", p.name())))
+            .map(|p| (p.block.id, format!("{}/{}", section.name, p.name())))
             .collect();
         let hit = |row: &facts::Hit| {
             let block = page.block(row.block)?;
@@ -159,11 +158,6 @@ pub(crate) fn blocks_found(graph: &Snapshot, answer: &Answer) -> Vec<Hit> {
         section.blocks.iter().filter_map(hit).collect()
     };
     sections(answer).iter().flat_map(on_page).collect()
-}
-
-/// By which the next command finds the page, also where several files claim its name.
-pub(crate) fn name_for_command(graph: &Snapshot, section: &Section) -> String {
-    graph.directory.unmistakable(section.page).unwrap_or_else(|| section.name.clone())
 }
 
 pub(crate) fn wanted(section: &Section) -> HashSet<BlockId> {
@@ -192,13 +186,12 @@ fn groups(graph: &Snapshot, answer: &Answer) -> Vec<Group> {
     let group = |section: &Section| {
         let page: &Arc<Page> = graph.pages.get(section.page)?;
         let wanted = wanted(section);
-        let (name, links) = (name_for_command(graph, section), &graph.settings.properties);
         Some(Group {
             page: section.name.clone(),
             kind: kind(section).into(),
             pre_block: wanted.contains(&page.head().id).then(|| page::text_in_file(page.head(), page.kind())),
             // one that stands under another one comes with that one, and is not told twice
-            blocks: report::chosen(&name, page, links, &wanted, false).into_iter().map(|(_, said)| said).collect(),
+            blocks: report::chosen(&section.name, page, &wanted, false).into_iter().map(|(_, said)| said).collect(),
         })
     };
     sections(answer).iter().filter_map(group).collect()

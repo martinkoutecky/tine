@@ -148,10 +148,9 @@ fn groups(graph: &Snapshot, sections: &[Section]) -> Vec<Results> {
     let group = |section: &Section| {
         let page = graph.pages.get(section.page)?;
         let blocks = said.entry(section.page).or_insert_with(|| {
-            let (name, links) = (found::name_for_command(graph, section), &graph.settings.properties);
             let mut said: HashMap<_, _> =
-                report::chosen(&name, page, links, &wanted[&section.page], true).into_iter().collect();
-            said.insert(page.head().id, head(&name, page));
+                report::chosen(&section.name, page, &wanted[&section.page], true).into_iter().collect();
+            said.insert(page.head().id, head(&section.name, page));
             said
         });
         let blocks = section.blocks.iter().filter_map(|hit| blocks.remove(&hit.block)).collect();
@@ -172,9 +171,6 @@ fn head(name: &str, page: &authority::Page) -> BlockSaid {
         marker: None,
         priority: None,
         heading_level: None,
-        scheduled: None,
-        deadline: None,
-        tags: vec![],
         properties: report::of_properties(page::properties_of_page(page).iter()),
         author: None,
         children: vec![],

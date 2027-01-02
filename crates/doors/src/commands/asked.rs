@@ -7,7 +7,7 @@ use crate::queried::Queried;
 use crate::report;
 use authority::{PageId, Snapshot};
 use facts::{AskedQuery, Question};
-use page::{GivenId, GroupBy, Language, QueryText};
+use page::{GivenId, GroupBy, Language, QueryText, ReadOnly};
 use queries::{LeftOut, WhyLeftOut};
 use serde::Serialize;
 use std::fmt::Write;
@@ -208,12 +208,16 @@ impl Reads for Doctor {
         let cannot_read =
             graph.not_read.iter().map(|(page, why)| Problem::CannotRead { file: file(*page), why: why.clone() });
         let mut problems: Vec<Problem> = cannot_read.collect();
-        let read_only = desk.graph.standing().read_only.into_iter();
+        let read_only = desk.graph.standing().read_only;
+        let is_broken = read_only.iter().any(|(_, why)| *why == ReadOnly::NoSettings);
         problems.extend(
-            read_only.map(|(page, why)| Problem::ReadOnly { file: file(page), why: report::why_read_only(&why) }),
+            read_only
+                .into_iter()
+                .filter(|(_, why)| *why != ReadOnly::NoSettings)
+                .map(|(page, why)| Problem::ReadOnly { file: file(page), why: report::why_read_only(&why) }),
         );
         problems.sort_by(|a, b| a.file().cmp(&b.file()));
-        if graph.settings_broken {
+        if is_broken {
             problems.insert(0, Problem::SettingsBroken);
         }
         let doubled = graph.directory.doubled_names();

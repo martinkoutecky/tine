@@ -1,7 +1,7 @@
 //! Take a piece along (chapter 15, row 87): blocks, a page, linked references or a query's answer as clean text, Markdown,
 //! Org, OPML or HTML, walking only the piece itself and reusing `page` for all syntax and format conversion.
 use crate::answer::{Answer, AskedQuery, Cell};
-use crate::asked::{At, above};
+use crate::asked::At;
 use crate::brought::{AnswerLabels, Inner, Remark, brought, halves};
 use crate::html::{Html, Words, escape, inner_without_signs, picture_label};
 use crate::lists::Lists;
@@ -410,13 +410,19 @@ impl<'a> Builder<'a> {
                 if let Some(TakeMatches::Links(rows)) = matches
                     && self.opts.max_depth != Some(0)
                 {
-                    for of_page in rows.chunk_by(|a, b| a.0.id == b.0.id).rev() {
-                        let (page, its) = (of_page[0].0, of_page.iter().map(|(_, at)| at.position));
-                        self.touch(page.id);
-                        let name = self.graph.directory.name_of(page.id).unwrap_or_default().to_owned();
-                        let all: HashSet<usize> = its.clone().collect();
-                        for pos in its.filter(|at| !above(page, *at).iter().any(|up| all.contains(up))).rev() {
-                            stack.push(Task::Subtree { page: page.id, pos, depth: 1, in_comment: false });
+                    let mut by_page: Vec<(PageId, Vec<&At>)> = Vec::new();
+                    for (p, at) in rows {
+                        self.touch(p.id);
+                        match by_page.last_mut() {
+                            Some((id, l)) if *id == p.id => l.push(at),
+                            _ => by_page.push((p.id, vec![at])),
+                        }
+                    }
+                    for (pid, ats) in by_page.into_iter().rev() {
+                        let name = self.graph.directory.name_of(pid).unwrap_or_default().to_owned();
+                        let ids: HashSet<BlockId> = ats.iter().map(|a| a.block).collect();
+                        for a in ats.into_iter().filter(|a| !a.above.iter().any(|u| ids.contains(u))).rev() {
+                            stack.push(Task::Subtree { page: pid, pos: a.position, depth: 1, in_comment: false });
                         }
                         stack.push(Task::Item(Item::Heading { depth: 0, name, is_page: true }));
                     }

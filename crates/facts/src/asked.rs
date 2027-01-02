@@ -91,6 +91,7 @@ struct Last {
 pub(crate) struct At {
     pub(crate) block: BlockId,
     pub(crate) position: usize,
+    pub(crate) above: Vec<BlockId>,
     /// Only for queries: what was found directly under it, and by what it is sorted, grouped and counted.
     pub(crate) inside: Vec<BlockId>,
     pub(crate) row: Option<Box<Row>>,
@@ -161,14 +162,12 @@ impl Sought {
         graph: &Snapshot,
         lists: &Lists,
         run: crate::computed::Run,
-        rows: &HashMap<PageId, Vec<At>>,
+        rows: Vec<Seat>,
         most: usize,
     ) -> Answer {
         match self {
-            Sought::Query(asking) if let Ok(asking) = &**asking => {
-                asking.answer(graph, lists, run, in_order(graph, lists, rows).collect(), most)
-            }
-            _ => first(graph, lists, rows, most, self.marks()),
+            Sought::Query(asking) if let Ok(asking) = &**asking => asking.answer(graph, lists, run, rows, most),
+            _ => first(graph, &rows, most, self.marks()),
         }
     }
     fn marks(&self) -> Marks<'_> {
@@ -560,7 +559,7 @@ fn answer_these(
             }
         }
     };
-    let take = |found: Vec<(usize, PageId, Vec<At>, usize)>| {
+    let is_whole = walk(&pages, stop, on_page, |found| {
         for (n, page, there, skipped) in found {
             if skipped > 0 {
                 mismatched[n].insert(page, skipped);
@@ -576,12 +575,19 @@ fn answer_these(
             let Anew { i, sought, .. } = &anew[n];
             if count.is_some_and(|c| c >= asked[*i].most) {
                 counts[n] = None;
-                let answer = sought.answer(graph, lists, (clock.now, &asked[*i].gone), &rows[n], asked[*i].most);
+                let answer = sought.answer(
+                    graph,
+                    lists,
+                    (clock.now, &asked[*i].gone),
+                    in_order(graph, lists, &rows[n]),
+                    asked[*i].most,
+                );
                 asked[*i].tells(*i, Answer { whole: Whole::StillLooking, ..answer }, tell);
             }
         }
-    };
-    if !walk(&pages, stop, &mut || meanwhile(lists), on_page, take) {
+        meanwhile(lists);
+    });
+    if !is_whole {
         return;
     }
     for ((Anew { i, sought, .. }, rows), mismatched) in anew.into_iter().zip(rows).zip(mismatched) {
@@ -714,7 +720,7 @@ impl Asked {
 
     fn said(&self, graph: &Snapshot, clock: Clock, lists: &Lists) -> (Answer, Vec<PageId>, (bool, bool)) {
         counts(|l| l.answers += 1);
-        let these = |rows: &HashMap<_, _>| first(graph, lists, rows, self.most, Marks::Nothing);
+        let these = |rows: &HashMap<_, _>| first(graph, &in_order(graph, lists, rows), self.most, Marks::Nothing);
         let mut extra_pages = Vec::new();
         let mut take_deps = (false, false);
         let mut answer = match (&self.question, &self.found) {
@@ -736,7 +742,7 @@ impl Asked {
                 let matches = match (&take.from, found) {
                     (TakeFrom::Query(_), Some(Last { sought, rows, .. })) => {
                         let Sought::Query(asking) = &**sought else { unreachable!("it is a query") };
-                        let rows = in_order(graph, lists, rows).collect();
+                        let rows = in_order(graph, lists, rows);
                         Some(TakeMatches::Query(
                             (**asking)
                                 .as_ref()
@@ -744,7 +750,7 @@ impl Asked {
                         ))
                     }
                     (TakeFrom::LinksTo { .. }, Some(Last { rows, .. })) => {
-                        Some(TakeMatches::Links(in_order(graph, lists, rows).collect()))
+                        Some(TakeMatches::Links(in_order(graph, lists, rows)))
                     }
                     _ => None,
                 };
@@ -765,8 +771,7 @@ impl Asked {
                 ans
             }
             (Question::Names { typed }, _) => {
-                let names = names::fitting(graph, lists, typed, &self.liking, clock.now.day, self.most);
-                counted(graph, lists, names, self.most)
+                counted(graph, lists, names::fitting(graph, lists, typed, &self.liking, clock.now.day), self.most)
             }
             (Question::BlocksOf { ids }, _) => these(&at(graph, with_ids(graph, ids))),
             (Question::TemplateNamed { name }, _) => match graph.directory.template_named(name, &graph.pages) {
@@ -811,7 +816,7 @@ impl Asked {
                 Some(Last { sought, rows, .. }),
             ) => {
                 let Sought::Query(asking) = &**sought else { unreachable!("it is a query") };
-                let rows = || in_order(graph, lists, rows).collect();
+                let rows = || in_order(graph, lists, rows);
                 let answer = match (&**asking, &self.question) {
                     (Err(refused), _) => whole(graph, Found::NotRun(refused.clone()), 0),
                     (Ok(asking), Question::QueryAsText(_)) => {
@@ -835,7 +840,7 @@ impl Asked {
                 Answer { as_of: Some(clock.now.day), ..answer }
             }
             (Question::LinksTo { page, .. }, None) => plain_links_to(graph, lists, page, self.most),
-            (_, Some(found)) => first(graph, lists, &found.rows, self.most, found.sought.marks()),
+            (_, Some(found)) => first(graph, &in_order(graph, lists, &found.rows), self.most, found.sought.marks()),
             (_, None) => unreachable!("every question about blocks was just answered"),
         };
         if let Some(Last { sought, .. }) = &self.found
@@ -988,17 +993,12 @@ fn outline(graph: &Snapshot, of: &OutlineOf) -> Answer {
 fn names_cut(graph: &Snapshot, mut names: Vec<crate::Name>, most: usize) -> Answer {
     let more = names.len().saturating_sub(most);
     names.truncate(most);
-    say_of_pages(graph, &mut names);
+    with_icons(graph, &mut names);
     whole(graph, Found::Names(names), more)
 }
 
-/// What is read on the pages themselves is asked only of those that are shown.
-fn say_of_pages(graph: &Snapshot, names: &mut [crate::Name]) {
-    let is_empty = names::is_empty(graph);
-    for name in names {
-        name.is_empty = name.page.is_some_and(&is_empty);
-        name.icon = name.page.and_then(|page| icon_of(graph.pages.get(page)?));
-    }
+fn with_icons(graph: &Snapshot, names: &mut [crate::Name]) {
+    names.iter_mut().for_each(|name| name.icon = name.page.and_then(|page| icon_of(graph.pages.get(page)?)));
 }
 
 fn around(graph: &Snapshot, lists: &Lists, page: &str, most: usize) -> Answer {
@@ -1007,7 +1007,7 @@ fn around(graph: &Snapshot, lists: &Lists, page: &str, most: usize) -> Answer {
     for names in [&mut around.others, &mut around.above, &mut around.below, &mut around.tagged] {
         more += names.len().saturating_sub(most);
         names.truncate(most);
-        say_of_pages(graph, names);
+        with_icons(graph, names);
     }
     whole(graph, Found::Around(around), more)
 }
@@ -1028,20 +1028,15 @@ fn used_cut(graph: &Snapshot, mut used: Vec<crate::Used>, most: usize) -> Answer
 type Seat<'a> = (&'a Arc<Page>, &'a At);
 
 /// In the order of the pages.
-pub(crate) fn in_order<'a>(
-    graph: &'a Snapshot,
-    lists: &'a Lists,
-    rows: &'a HashMap<PageId, Vec<At>>,
-) -> impl Iterator<Item = Seat<'a>> {
+pub(crate) fn in_order<'a>(graph: &'a Snapshot, lists: &'a Lists, rows: &'a HashMap<PageId, Vec<At>>) -> Vec<Seat<'a>> {
     let of = |page: &'a Arc<Page>| rows.get(&page.id).into_iter().flatten().map(move |at| (page, at));
-    lists.these_in_order(graph, rows.keys().copied()).into_iter().flat_map(of)
+    lists.these_in_order(graph, rows.keys().copied()).into_iter().flat_map(of).collect()
 }
 
 /// The first `most` of them.
-fn first(graph: &Snapshot, lists: &Lists, rows: &HashMap<PageId, Vec<At>>, most: usize, marks: Marks) -> Answer {
-    let shown: Vec<Seat> = in_order(graph, lists, rows).take(most).collect();
-    let all: usize = rows.values().map(Vec::len).sum();
-    in_sections(graph, &shown, &[], all - shown.len(), marks)
+fn first(graph: &Snapshot, rows: &[Seat], most: usize, marks: Marks) -> Answer {
+    let shown = &rows[..most.min(rows.len())];
+    in_sections(graph, shown, &[], rows.len() - shown.len(), marks)
 }
 
 /// These, in groups of so many, and that so many more there are.
@@ -1084,11 +1079,11 @@ fn hit(graph: &Snapshot, page: &Page, at: &At, shown: Marks) -> Hit {
     };
     let Reading { words: text, places, .. } = as_read(block, kind, properties, quoted, sought);
     let (words, marks) = excerpt(&text, &places);
-    let line = |position: usize| {
-        let id = page.row()[position].id;
-        Above { block: id, words: line_of(graph, page, id).into_iter().map(|piece| piece.words).collect() }
+    let above = |id: &BlockId| {
+        let words = line_of(graph, page, *id).into_iter().map(|piece| piece.words).collect();
+        Above { block: *id, words }
     };
-    let above = above(page, at.position).into_iter().map(line).collect();
+    let above = at.above.iter().map(above).collect();
     let id = meaning(block, kind).id();
     let letters = |part: &Range<usize>| Letters { page: page.id, block: block.id, runs: block.letters(part.clone()) };
     let mentions = found.iter().map(|m| Mentioned { letters: letters(&m.part), can_link: m.can_link }).collect();
@@ -1118,14 +1113,24 @@ fn excerpt(text: &str, places: &[Range<usize>]) -> (String, Vec<(usize, usize)>)
     (format!("{cut}{}", &text[from..to]), marks)
 }
 
+/// Each with the blocks it stands under, the topmost first.
 pub(crate) fn rows_of(page: &Page, positions: &[usize]) -> Vec<At> {
-    let at = |&position: &usize| At { block: page.row()[position].id, position, inside: vec![], row: None };
-    positions.iter().map(at).collect()
-}
-
-/// The blocks that this one stands under, the topmost first. Asked only of what is shown: a letter can be found in every block.
-pub(crate) fn above(page: &Page, position: usize) -> Vec<usize> {
-    let mut above: Vec<usize> = std::iter::successors(page.parent(position), |at| page.parent(*at)).collect();
-    above.reverse();
-    above
+    let mut rows = Vec::with_capacity(positions.len());
+    let mut above: Vec<(u16, BlockId)> = Vec::new();
+    let mut wanted = positions.iter().peekable();
+    for (i, block) in page.row().iter().enumerate().filter(|(_, b)| b.is_here()) {
+        let Some(next) = wanted.peek() else { break };
+        while above.last().is_some_and(|(depth, _)| i > 0 && *depth >= block.depth) {
+            above.pop();
+        }
+        if **next == i {
+            let above = above.iter().map(|(_, id)| *id).collect();
+            rows.push(At { block: block.id, position: i, above, inside: vec![], row: None });
+            wanted.next();
+        }
+        if i > 0 {
+            above.push((block.depth, block.id)); // nothing stands under the head
+        }
+    }
+    rows
 }

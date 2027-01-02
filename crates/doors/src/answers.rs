@@ -181,8 +181,7 @@ impl Answering {
             for message in early.into_iter().chain(first).chain(come.try_iter()) {
                 self.hear(message);
             }
-            // put away only when the others have their answers: a letter may be in every block of the graph
-            let _gone: Vec<Shown> = self.shown.extract_if(.., |one| one.asked.gone.load(Relaxed)).collect();
+            self.shown.retain(|one| !one.asked.gone.load(Relaxed));
             let before = std::mem::replace(&mut self.today, Running::now().day);
             if before != self.today && self.rests_on_the_day() {
                 self.due = Some(Due::after(self.due, false, Instant::now()));

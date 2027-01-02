@@ -351,9 +351,9 @@ pub(crate) fn step_back() {
 
 pub(crate) const FULL: i32 = ERROR_DISK_FULL as i32;
 
-/// A file that was just copied, with the time of the old one. Nobody may flush a file that is only to be read: so the copy of
+/// A file that was just copied, with the time of the old one, is on the medium before it gets its name. Nobody may flush a file that is only to be read: so the copy of
 /// such a one can be written.
-pub(crate) fn finish_copy(file: &Path, modified: SystemTime) -> Result<File> {
+pub(crate) fn finish_copy(file: &Path, modified: SystemTime) -> Result<u64> {
     let mut rights = fs::metadata(file)?.permissions();
     if rights.readonly() {
         #[allow(clippy::permissions_set_readonly_false)] // here that gives nobody else more than the folder does
@@ -362,7 +362,8 @@ pub(crate) fn finish_copy(file: &Path, modified: SystemTime) -> Result<File> {
     }
     let file = patiently(|| OpenOptions::new().write(true).open(file))?;
     file.set_modified(modified)?;
-    Ok(file)
+    file.sync_all()?;
+    Ok(file.metadata()?.len()) // and it is closed: Windows moves none that is open
 }
 
 /// Most accounts may not make one.
@@ -382,11 +383,6 @@ pub(crate) fn room_at(folder: &Path) -> Result<u64> {
 /// Where the system shares what is in a copy (ReFS), it does so by itself, and says it nowhere: so there has to be room.
 pub(crate) fn shares(_: &Path, _: &Path) -> bool {
     false
-}
-
-/// One of many that were just written is on the medium afterwards.
-pub(crate) fn flush_copied(file: &Path) -> Result<()> {
-    patiently(|| OpenOptions::new().write(true).open(file))?.sync_all()
 }
 
 /// Goes on while the device sleeps (D11): on Windows `Instant` does.

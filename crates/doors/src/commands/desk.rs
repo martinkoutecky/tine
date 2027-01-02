@@ -1,13 +1,14 @@
 //! What commands look at and wish with: the graph this process holds, by the names a command has.
 use super::runs::OnPages;
 use crate::answers::{Questions, To};
+use crate::device::InLanguage;
 use crate::find::{self, Mark, Name, NotFound};
 use crate::report::{self, Written};
 use crate::wire::{Asked, Code, Failure, Refusal};
 use crate::{Windows, words};
 use authority::{
-    Accepted, Answers, Block, BlockId, Change, Connection, Expects, News, Page, PageId, PageNews, Place, Reason,
-    Refused, Running, Seen, Snapshot, WaitsFor, What, Who, WhyNotInCell,
+    Accepted, Answers, Block, BlockId, Change, Connection, Expects, FirstCopy, News, Page, PageId, PageNews, Place,
+    Reason, Refused, Running, Seen, Snapshot, WaitsFor, What, Who, WhyNotInCell,
 };
 use facts::{Liking, Question, Whole};
 use page::{Answer, Day, GivenId, LinksLost, ReadOnly, name_key, print_of, print_of_page};
@@ -216,23 +217,6 @@ impl Desk {
         Ok((page, id, expects))
     }
 
-    /// The same for who takes away what stands under the block as well: a name proves that too, if it is as it was read.
-    pub(super) fn proved_with_all(
-        &mut self,
-        block: &str,
-        rev: Option<String>,
-        overwrite: bool,
-    ) -> Result<(Arc<Page>, BlockId, Expects)> {
-        let (page, id, expects) = self.proved(block, rev, overwrite)?;
-        if let (Expects::Words { .. }, Some(Name::OnPage(_, mark))) = (&expects, find::name_of(block)) {
-            let is = find::placed(&page).find(|p| p.block.id == id).map(|p| p.mark());
-            if is != mark.print {
-                return Err(Failure::new(Code::Stale, "what stands under the block has changed; read it again"));
-            }
-        }
-        Ok((page, id, expects))
-    }
-
     pub(super) fn place(&mut self, beside: &Beside, rev_given: bool) -> Result<(Arc<Page>, Place)> {
         let name = find::name_of(&beside.block).ok_or_else(|| no_name(&beside.block))?;
         let page = self.page_of_block(&beside.block)?;
@@ -297,21 +281,13 @@ impl Desk {
         self.names_of(self.until_read()?.directory.leads_nowhere(ids))
     }
 
-    /// What would refer to nothing stays, unless `--yes` says otherwise.
-    pub(super) fn unconfirmed(what: impl std::fmt::Display, broken_refs: Vec<String>) -> Failure {
-        let who = broken_refs.join(", ");
-        let what = if who.is_empty() { what.to_string() } else { format!("{what}; {who} would refer to nothing") };
-        Failure { broken_refs: broken_refs.into(), ..Failure::new(Code::Refused(Refusal::Confirmation), what) }
-    }
-
     fn names_of(&self, lost: page::Answer<LinksLost>) -> Result<Vec<String>> {
         let page::Answer::Is(lost) = lost else { return Err(busy()) };
         let graph = self.graph.snapshot();
         let name = |(on, block): (PageId, BlockId)| {
             let on = graph.pages.get(on)?;
-            // what stands before the first block has no name but the page's
-            let placed = find::placed(on).find(|p| p.block.id == block);
-            Some(placed.map_or_else(|| self.name(on), |placed| format!("{}/{}", self.name(on), placed.name())))
+            let placed = find::placed(on).find(|p| p.block.id == block)?;
+            Some(format!("{}/{}", self.name(on), placed.name()))
         };
         Ok(lost.from.into_iter().filter_map(name).collect())
     }
@@ -541,8 +517,26 @@ fn cannot_read(news: &PageNews) -> Option<&str> {
 pub(super) fn but_done(failure: Failure) -> Failure {
     if failure.code == Code::Uncertain { failure } else { uncertain("it was done, but what came of it can't be told") }
 }
-pub(super) fn not_in_file() -> Failure {
-    uncertain("accepted, but not yet in the file")
+pub(super) fn not_in_file(graph: &Running) -> Failure {
+    let why = match graph.first_copy() {
+        _ if !graph.waits_for_copy() => String::new(),
+        Some(FirstCopy::Stuck { why, .. }) => {
+            let why = crate::diagnostics::unsaved(&why, InLanguage::English).1;
+            format!(
+                ", as Tine copies the folder before it changes anything there, and can't yet: {why} Open it in Tine to go on without the copy"
+            )
+        }
+        _ => ", as Tine still copies the folder before it changes anything there".into(),
+    };
+    uncertain(&format!("accepted, but not yet in the file{why}"))
+}
+
+/// Said once on this device to whoever uses commands; a window says it until it is put away.
+pub(super) fn where_the_copy_is(graph: &Running) -> Option<String> {
+    const TOLD: &str = "first-copy-told";
+    let Some(FirstCopy::Whole { folder, .. }) = graph.first_copy() else { return None };
+    let is_told = graph.own().remembered(TOLD).is_some() || graph.own().remember(TOLD, b"1").is_err();
+    (!is_told).then(|| format!("tine: before its first change here, Tine copied the whole folder to {folder}\n"))
 }
 
 pub(super) fn refusal(reason: Reason) -> Failure {

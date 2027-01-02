@@ -4,9 +4,7 @@ use crate::find::{Placed, placed};
 use crate::wire::Failure;
 use crate::words;
 use authority::{BlockId, Clash, NoColumnName, Page, PageNews, Reason, WhyKept, WhyNotInCell};
-use page::{
-    Kind, Property, PropertyLinks, PropertyName, ReadOnly, meaning, print_of_page, tags_of, text_in_file, title_of,
-};
+use page::{Kind, Property, ReadOnly, meaning, print_of_page, text_in_file, title_of};
 use serde::ser::SerializeStruct;
 use serde::{Deserialize, Serialize, Serializer};
 use std::collections::HashSet;
@@ -59,6 +57,7 @@ pub(crate) struct PageSaid {
     pub blocks: Vec<BlockSaid>,
 }
 
+/// Not here yet: `tags`, `scheduled`, `deadline`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub(crate) struct BlockSaid {
     /// Its lasting one if it has one, else its name on the page.
@@ -77,13 +76,6 @@ pub(crate) struct BlockSaid {
     pub priority: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub heading_level: Option<u8>,
-    /// As it is written, with its brackets and its repeat.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub scheduled: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub deadline: Option<String>,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub tags: Vec<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub properties: Vec<(String, String)>,
     /// Whose words they are.
@@ -126,7 +118,6 @@ impl PageRead {
         text: Option<String>,
         is_journal: bool,
         same_name: Vec<String>,
-        links: &PropertyLinks,
     ) -> Self {
         let page = &news.page;
         let kind = page.kind();
@@ -142,7 +133,7 @@ impl PageRead {
                 title: title_of(page),
                 pre_block: Some(text_in_file(page.head(), page.kind())).filter(|t| !t.is_empty()),
                 format: format_of(kind).into(),
-                blocks: outline(name, page, links),
+                blocks: outline(name, page, kind),
             },
         }
     }
@@ -153,19 +144,13 @@ pub(crate) fn of_properties<'a>(all: impl Iterator<Item = &'a Property>) -> Vec<
     all.map(|p| (p.spelled.clone(), p.value.clone())).collect()
 }
 
-pub(crate) fn outline(name: &str, page: &Page, links: &PropertyLinks) -> Vec<BlockSaid> {
-    said(name, (page.kind(), links), &[], &placed(page).collect::<Vec<_>>())
+pub(crate) fn outline(name: &str, page: &Page, kind: Kind) -> Vec<BlockSaid> {
+    said(name, kind, &[], &placed(page).collect::<Vec<_>>())
 }
 
 /// Some blocks in the order of the page, each with what stands under it, and one that stands under another once more if
 /// `twice`. The rest of the page isn't read, as a query finds blocks on thousands of pages.
-pub(crate) fn chosen(
-    name: &str,
-    page: &Page,
-    links: &PropertyLinks,
-    wanted: &HashSet<BlockId>,
-    twice: bool,
-) -> Vec<(BlockId, BlockSaid)> {
+pub(crate) fn chosen(name: &str, page: &Page, wanted: &HashSet<BlockId>, twice: bool) -> Vec<(BlockId, BlockSaid)> {
     let kind = page.kind();
     let row: Vec<Placed> = placed(page).collect();
     let mut above = Vec::new();
@@ -176,7 +161,7 @@ pub(crate) fn chosen(
         if wanted.contains(&p.block.id) && (twice || at >= told) {
             let under = row[at + 1..].iter().take_while(|u| u.position.len() > p.position.len()).count();
             told = at + 1 + under;
-            chosen.extend(said(name, (kind, links), &above, &row[at..told]).pop().map(|said| (p.block.id, said)));
+            chosen.extend(said(name, kind, &above, &row[at..told]).pop().map(|said| (p.block.id, said)));
         }
         above.push(first_line(&text_in_file(p.block, kind)).to_owned());
     }
@@ -184,7 +169,7 @@ pub(crate) fn chosen(
 }
 
 /// Blocks that follow each other on a page, under one with this breadcrumb.
-fn said(name: &str, (kind, links): (Kind, &PropertyLinks), above: &[String], row: &[Placed]) -> Vec<BlockSaid> {
+fn said(name: &str, kind: Kind, above: &[String], row: &[Placed]) -> Vec<BlockSaid> {
     let mut open: Vec<BlockSaid> = Vec::new(); // each stands under the one before
     let mut top = Vec::new();
     let mut close = |open: &mut Vec<BlockSaid>| {
@@ -199,7 +184,6 @@ fn said(name: &str, (kind, links): (Kind, &PropertyLinks), above: &[String], row
         let text = p.block.text();
         let says = meaning(p.block, kind);
         let handle = format!("{name}/{}", p.name());
-        let date = |name| says.date(&name).map(|date| date.value.clone());
         let within = open.iter().map(|b| first_line(&b.raw).to_owned());
         open.push(BlockSaid {
             id: says.id().map_or_else(|| handle.clone(), |id| id.to_string()),
@@ -214,9 +198,6 @@ fn said(name: &str, (kind, links): (Kind, &PropertyLinks), above: &[String], row
                 .clone()
                 .map(|sign: Range<usize>| text[sign].chars().filter(|c| c.is_ascii_alphanumeric()).collect()),
             heading_level: says.heading,
-            scheduled: date(PropertyName::SCHEDULED),
-            deadline: date(PropertyName::DEADLINE),
-            tags: tags_of(p.block, kind, links),
             properties: of_properties(says.values()),
             author: says.author().map(str::to_owned),
             children: Vec::new(),
@@ -495,18 +476,17 @@ mod tests {
     #[test]
     fn chosen_blocks_say_what_they_say_in_the_whole() {
         let page = page(&[(0, "a"), (1, "b\nmore"), (2, "TODO c"), (1, "d"), (0, "e"), (2, "f"), (3, "g"), (0, "h")]);
-        let links = &page::Settings::default().properties;
-        let whole = all(outline("A", &page, links));
+        let whole = all(outline("A", &page, page.kind()));
         let ids: Vec<BlockId> = page.blocks().map(|b| b.id).collect();
         for some in 0..1_usize << ids.len() {
             let wanted: Vec<usize> = (0..ids.len()).filter(|n| some >> n & 1 == 1).collect();
             let set = wanted.iter().map(|n| ids[*n]).collect();
             let told: Vec<_> = wanted.iter().map(|n| (ids[*n], whole[*n].clone())).collect();
-            assert_eq!(chosen("A", &page, links, &set, true), told, "{wanted:?}");
+            assert_eq!(chosen("A", &page, &set, true), told, "{wanted:?}");
 
             let is_under = |n: &usize| wanted.iter().any(|w| all(whole[*w].children.clone()).contains(&whole[*n]));
             let once: Vec<_> = wanted.iter().filter(|n| !is_under(n)).map(|n| (ids[*n], whole[*n].clone())).collect();
-            assert_eq!(chosen("A", &page, links, &set, false), once, "{wanted:?}, each once");
+            assert_eq!(chosen("A", &page, &set, false), once, "{wanted:?}, each once");
         }
     }
 }

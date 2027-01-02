@@ -171,11 +171,6 @@ pub fn set_words(block: &Block, kind: Kind, to: &str) -> Vec<Patch> {
     }
 }
 
-/// The pages a block is tagged with, each once.
-pub fn tags_of(block: &Block, kind: Kind, properties: &PropertyLinks) -> Vec<String> {
-    tags(block, kind, properties).0
-}
-
 /// `#x`, and what the `tags` name; each once. And where the first stand.
 fn tags(block: &Block, kind: Kind, properties: &PropertyLinks) -> (Vec<String>, Vec<Range<usize>>) {
     let text = block.text();

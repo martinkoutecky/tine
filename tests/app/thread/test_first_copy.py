@@ -119,7 +119,7 @@ def test_without_room_he_goes_on_without(apps):
     end_of(app.main, "one more")
     app.type("!")
     has(app, ["one more!"])
-    assert not said(app.main) and not copies(app), "never asked again"
+    assert not said(app.main) and not copies(app, "*-first-copy*"), "never asked again, and nothing of it takes room"
 
 
 def test_without_room_for_the_attachments_the_notes_are_saved(apps):
@@ -221,10 +221,23 @@ def test_a_command_waits_for_it_too(apps, cli):
     graph = graph_of(apps, notes=20)
     before = tree(graph)
     tine = cli(graph, TINE_TEST_COPY="yes", TINE_TEST_COPY_MS=50)
-    tine.ok("add", "from outside", "--page", "a")
+    code, _, err = tine("add", "from outside", "--page", "a")
+    assert code == 0, err
     wait(lambda: "from outside" in (graph / "pages/a.md").read_text(), "it is saved")
     [copy] = [p for p in pathlib.Path(tine.env["XDG_DATA_HOME"]).rglob("*-first-copy*")]
     assert (copy / "pages/a.md").read_bytes() == before["pages/a.md"]
+    said = [err]  # or a later one, if it wasn't whole yet when the first ended
+    wait(lambda: said[-1] or said.append(tine("page", "show", "a")[2]), "it says where the copy is")
+    [copy] = pathlib.Path(tine.env["XDG_DATA_HOME"]).rglob("*-first-copy")
+    assert str(copy) in said[-1]
+    assert tine("page", "show", "a")[2] == "", "once"
+
+
+def test_a_command_says_why_nothing_is_saved(apps, cli):
+    graph = graph_of(apps)
+    code, _, err = cli(graph, TINE_TEST_COPY="yes", TINE_TEST_COPY_ROOM=0)("add", "from outside", "--page", "a", limit=40)
+    assert code == 8 and "copies the folder before" in err and "The drive is full" in err, err
+    assert (graph / "pages/a.md").read_text() == FILES["pages/a.md"]
 
 
 def test_the_website_of_a_query_waits_for_it_too(apps, cli):

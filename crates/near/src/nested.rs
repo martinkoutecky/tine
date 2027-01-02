@@ -439,7 +439,7 @@ impl Near {
     ) {
         let sources = self.sayings.last(row.block).map(|s| s.embeds.clone()).unwrap_or_default();
         let mut under: Vec<Line> = Vec::new();
-        for (nth, page::Embed { source, .. }) in sources.into_iter().enumerate() {
+        for (nth, source) in sources.into_iter().enumerate() {
             // the first row of a page is one of its rows; that of a block is what the text names
             let holder =
                 matches!(source, Source::Block(_)).then_some(Holding { section: row.section, block: row.block });
@@ -464,8 +464,9 @@ impl Near {
         let first = if is_in_place { under.next().unwrap_or(row) } else { row };
         let has_children = has_children || first.has_children;
         all.push(Line { has_children, folded: has_children && is_folded, hidden, ..first });
-        // The answer's heading is drawn immediately after its holder. Keep the answer
-        // there too, before any embedded rows, even when the answer has no rows yet.
+        if !is_folded {
+            all.extend(under);
+        }
         for number in self.told_under(section, block) {
             let Some(Section { page, look, .. }) = self.sections.get(&number) else { continue };
             making.around.push(Shows::of(*page, look.root));
@@ -473,9 +474,6 @@ impl Near {
             making.around.pop();
             let lines = self.sections[&number].lines.iter().cloned();
             all.extend(lines.map(|l| Line { depth: l.depth + depth + 1, ..l }));
-        }
-        if !is_folded {
-            all.extend(under);
         }
     }
 

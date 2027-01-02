@@ -492,11 +492,19 @@ pub(crate) fn step_back() {}
 
 pub(crate) const FULL: i32 = libc::ENOSPC;
 
-/// A file that was just copied, with the time of the old one.
-pub(crate) fn finish_copy(file: &Path, modified: SystemTime) -> Result<File> {
+/// A file that was just copied, with the time of the old one, is on the medium before it gets its name.
+pub(crate) fn finish_copy(file: &Path, modified: SystemTime) -> Result<u64> {
     let file = File::open(file)?;
     file.set_modified(modified)?;
-    Ok(file)
+    #[cfg(any(target_os = "linux", target_os = "android"))]
+    file.sync_all()?;
+    // A full flush for each of thousands takes minutes. This one keeps the order, and that of the folders comes at the end.
+    #[cfg(target_vendor = "apple")]
+    // SAFETY: only numbers are handed over.
+    if unsafe { libc::fcntl(file.as_raw_fd(), libc::F_BARRIERFSYNC) } == -1 {
+        file.sync_all()?; // not every drive knows it
+    }
+    Ok(file.metadata()?.len())
 }
 
 pub(crate) fn make_link(to: &Path, name: &Path, _is_folder: bool) -> Result<()> {
@@ -527,18 +535,6 @@ pub(crate) fn shares(from: &Path, to: &Path) -> bool {
     let names = (c_string(from.as_os_str().as_bytes()), c_string(to.as_os_str().as_bytes()));
     // SAFETY: both names end in 0.
     matches!(names, (Ok(from), Ok(to)) if unsafe { libc::clonefile(from.as_ptr(), to.as_ptr(), 0) } == 0)
-}
-
-/// One of many that were just written is on the medium afterwards.
-#[cfg(any(target_os = "linux", target_os = "android"))]
-pub(crate) fn flush_copied(file: &Path) -> Result<()> {
-    File::open(file)?.sync_all()
-}
-/// Apple's drives write out all they have taken at the full flush of a folder, which comes after the files.
-#[cfg(target_vendor = "apple")]
-pub(crate) fn flush_copied(file: &Path) -> Result<()> {
-    // SAFETY: only a number is handed over.
-    done(unsafe { libc::fsync(File::open(file)?.as_raw_fd()) })
 }
 
 /// Goes on while the device sleeps (D11), unlike `Instant`.

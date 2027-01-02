@@ -327,7 +327,7 @@ impl Linked {
                 used.add(name, 1);
             }
         };
-        let is_whole = walk(&pages, stop, &mut || {}, on_page, |found| {
+        let is_whole = walk(&pages, stop, on_page, |found| {
             for (key, used) in found.names {
                 let all = self.names.entry(key).or_default();
                 all.blocks.extend(used.blocks);

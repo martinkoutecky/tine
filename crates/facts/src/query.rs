@@ -1,7 +1,7 @@
 //! Which blocks and pages a query finds (chapter 08). Page by page, so that after a change only the pages that differ are looked at.
 use crate::answer::{Answer, AskedQuery, Building, Cell, Found, InColumn, Proposal};
 use crate::arranged::{Row, arranged, is_plain};
-use crate::asked::{At, Marks, above, counted, cut, in_order, quotable, rows_of};
+use crate::asked::{At, Marks, counted, cut, in_order, quotable, rows_of};
 use crate::brought::Remark;
 use crate::computed::{Plan, Run};
 use crate::fields::{LONGEST, Of};
@@ -187,12 +187,12 @@ impl Asking {
         }
         found.retain(|&i| self.within.is_none_or(|(_, block)| page.row()[i].id != block));
         let mut results: Vec<At> = Vec::new();
-        let mut within: HashMap<usize, usize> = HashMap::new(); // which of the results
-        for (at, parent) in rows_of(page, &found).into_iter().zip(parents(page, &found)) {
+        let mut within: HashMap<BlockId, usize> = HashMap::new(); // which of the results
+        for at in rows_of(page, &found) {
             let is_alone = self.query.each_alone || self.stays.has(page.id, at.block);
-            let holder = parent.filter(|_| !is_alone);
-            let result = holder.and_then(|parent| within.get(&parent)).copied();
-            within.insert(at.position, result.unwrap_or(results.len()));
+            let holder = at.above.last().filter(|_| !is_alone);
+            let result = holder.and_then(|parent| within.get(parent)).copied();
+            within.insert(at.block, result.unwrap_or(results.len()));
             if let Some(result) = result {
                 results[result].inside.push(at.block);
             } else {
@@ -535,7 +535,7 @@ fn explained(
             found.resize(asks.len(), 0);
             found.iter_mut().zip(&asks).for_each(|(n, one)| *n += one.on_page(&mut lens, &Default::default()).len());
         };
-        walk(&lists.in_order(graph).collect::<Vec<_>>(), stop, &mut || {}, on_page, |part: Vec<usize>| {
+        walk(&lists.in_order(graph).collect::<Vec<_>>(), stop, on_page, |part: Vec<usize>| {
             found.iter_mut().zip(part).for_each(|(n, more)| *n += more);
         });
     }
@@ -544,26 +544,6 @@ fn explained(
         *(if is_own { &mut counts[id].0 } else { &mut counts[id].1 }) = n;
     }
     Ok(counts)
-}
-
-/// What each of these blocks stands directly under, found in one pass: all may stand under the same one.
-fn parents(page: &Page, positions: &[usize]) -> Vec<Option<usize>> {
-    let row = page.row();
-    let (mut above, mut wanted): (Vec<usize>, _) = (Vec::new(), positions.iter().peekable());
-    let mut parents = Vec::with_capacity(positions.len());
-    for (i, block) in row.iter().enumerate().filter(|(_, b)| b.is_here()) {
-        if wanted.peek().is_none() {
-            break;
-        }
-        above.truncate(above.iter().rposition(|at| row[*at].depth < block.depth).map_or(0, |last| last + 1));
-        if wanted.next_if_eq(&&i).is_some() {
-            parents.push(above.last().copied());
-        }
-        if i > 0 {
-            above.push(i); // nothing stands under the head
-        }
-    }
-    parents
 }
 
 /// A line of an answer that is shown as an outline.
@@ -630,19 +610,14 @@ pub(crate) fn answered_once(
         let on_page = |page: &Arc<Page>, found: &mut Vec<(PageId, Vec<At>)>| {
             let Some(mut lens) = Lens::new(page, graph, &lists.heads, &stop) else { return };
             let mut rows = asking.on_page(&mut lens, &Default::default());
-            let is_comment = |at: usize| Remark::is_one(&meaning(&page.row()[at], lens.kind()));
-            rows.retain(|at| comments || !above(page, at.position).into_iter().chain([at.position]).any(is_comment));
+            let is_comment =
+                |block: &BlockId| page.block(*block).is_some_and(|b| Remark::is_one(&meaning(b, lens.kind())));
+            rows.retain(|at| comments || !at.above.iter().chain([&at.block]).any(is_comment));
             if !rows.is_empty() {
                 found.push((page.id, rows));
             }
         };
-        walk(&pages, &stop, &mut || {}, on_page, |some| found.extend(some));
+        walk(&pages, &stop, on_page, |some| found.extend(some));
     }
-    Ok(asking.answer(
-        graph,
-        lists,
-        (clock.now, &Default::default()),
-        in_order(graph, lists, &found).collect(),
-        usize::MAX,
-    ))
+    Ok(asking.answer(graph, lists, (clock.now, &Default::default()), in_order(graph, lists, &found), usize::MAX))
 }

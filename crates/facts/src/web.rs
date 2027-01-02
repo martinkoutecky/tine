@@ -163,7 +163,10 @@ impl<'a> Ground<'a> {
             };
             let mut found = HashSet::new();
             // stopped, nobody sees the answer
-            walk(&pages, stop, &mut || meanwhile(self.lists), on_page, |some| found.extend(some));
+            walk(&pages, stop, on_page, |some| {
+                found.extend(some);
+                meanwhile(self.lists);
+            });
             Held { what: what.clone(), sieve, pages: graph.pages.clone(), found }
         });
         let found = held.found.clone();

@@ -167,12 +167,8 @@ pub(crate) fn painted(block: &Block, kind: Kind, macros: &Macros, depth: usize) 
         }
     }
     for date in &said.dates {
-        let Some((part, stamp)) = date.parts_of_date(text) else { continue };
-        if let Some((which, when)) = date.as_date() {
+        if let (Some((part, _)), Some((which, when))) = (date.parts_of_date(text), date.as_date()) {
             marks.add(part, MarkKind::Date { which, when });
-        } else if kind == Kind::Org && date.name == crate::PropertyName::CLOSED {
-            marks.add(part.start..stamp.start, MarkKind::Sign);
-            marks.add(stamp, MarkKind::Strike);
         }
     }
     // what the head says of the page is no text: its signs are not read as words either
@@ -278,28 +274,19 @@ impl Marks<'_> {
                     }
                     items.iter().for_each(|item| self.item(item));
                 }
+                _ if inside == In::Item => {}
                 ast::Block::Src { span: Some(span), .. } | ast::Block::Example { span: Some(span), .. } => {
                     self.code(*span)
                 }
+                ast::Block::Hr { span: Some(span) } => self.rule(*span),
+                ast::Block::RawHtml { span: Some(span), .. } => self.html(own(*span)),
+                ast::Block::Hiccup { span: Some(span), .. } => self.hiccup(own(*span)),
                 // a formula, and `slots` says where
                 ast::Block::Export { name, .. } if name.eq_ignore_ascii_case("latex") => {}
                 // written for others to read, or for nobody
                 ast::Block::Export { span: Some(span), .. }
                 | ast::Block::CommentBlock { span: Some(span), .. }
                 | ast::Block::Comment { span: Some(span), .. } => self.unseen(*span),
-                _ if inside == In::Item => {}
-                ast::Block::Directive { name, key: Some(key), span: Some(span), .. } if self.kind == Kind::Org => {
-                    if name.eq_ignore_ascii_case("caption") {
-                        let key = own(*key);
-                        self.add(own(*span).start..key.start, MarkKind::Sign);
-                        self.add(key, MarkKind::Bold);
-                    } else {
-                        self.unseen(*span);
-                    }
-                }
-                ast::Block::Hr { span: Some(span) } => self.rule(*span),
-                ast::Block::RawHtml { span: Some(span), .. } => self.html(own(*span)),
-                ast::Block::Hiccup { span: Some(span), .. } => self.hiccup(own(*span)),
                 ast::Block::Table { header, rows, aligns, span: Some(span) } => {
                     let all: Vec<_> = header.iter().chain(rows).collect();
                     self.table(*span, &all, header.is_some(), aligns);
@@ -356,8 +343,6 @@ impl Marks<'_> {
                     };
                     self.around(*span, children, kind);
                 }
-                // In an Org link label an underscore inside a filename is a letter.
-                Inline::Subscript { .. } if self.in_link && self.kind == Kind::Org => {}
                 Inline::Subscript { children, span: Some(span) } => self.around(*span, children, MarkKind::Lowered),
                 Inline::Superscript { children, span: Some(span) } => self.around(*span, children, MarkKind::Raised),
                 Inline::Fnref { name, span, definition } if definition.is_empty() => self.footnote(span.map(own), name),

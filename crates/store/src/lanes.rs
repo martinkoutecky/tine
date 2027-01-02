@@ -242,6 +242,9 @@ impl<S: System> Hands<S> {
             }
             CopyJob::Strike { is_first } => {
                 let result = strike_copy(&self.system, drawer).map_err(Why::from);
+                if result.is_ok() {
+                    copy.gives_room(is_first);
+                }
                 if is_first && result.is_ok() {
                     self.graph.settle(&[], graph_id.clone());
                 }

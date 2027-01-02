@@ -274,6 +274,10 @@ impl Running {
     pub fn leave_first_copy(&self) {
         self.say(Message::LeaveFirstCopy);
     }
+    /// What there is to say of the copy before the first write.
+    pub fn first_copy(&self) -> Option<acts::FirstCopy> {
+        self.held(|graph| graph.first_copy.clone())
+    }
     /// Nothing may be written into the graph yet, also by a door: it isn't copied.
     pub fn waits_for_copy(&self) -> bool {
         self.held(|graph| Some(graph.store.waits_for_copy())).unwrap_or(false)

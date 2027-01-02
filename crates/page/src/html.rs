@@ -440,22 +440,7 @@ impl Reader<'_> {
 /// Only a quoted source on the opening tag. Other attributes are never passed to the renderer.
 pub(crate) fn source(text: &str) -> Option<(&str, &str)> {
     text.strip_prefix('<')?;
-    let outer = tag(text)?;
-    // A player's layout wrapper belongs to it only when it holds nothing else.
-    let (text, tag) = if outer.name.eq_ignore_ascii_case("div") && !outer.is_end {
-        let body = text[outer.len..].trim().strip_suffix("</div>")?.trim();
-        body.strip_prefix('<')?;
-        let inner = tag(body)?;
-        if inner.is_end
-            || !inner.name.eq_ignore_ascii_case("iframe")
-            || !body[inner.len..].trim().eq_ignore_ascii_case("</iframe>")
-        {
-            return None;
-        }
-        (body, inner)
-    } else {
-        (text, outer)
-    };
+    let tag = tag(text)?;
     let inside = &text[..tag.len];
     let (_, value) = inside.split_once(" src=")?;
     let quote = value.chars().next().filter(|c| matches!(c, '\'' | '"'))?;

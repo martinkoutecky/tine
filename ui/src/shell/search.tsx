@@ -1,7 +1,7 @@
 // The one box to jump and to search (chapter 07): pages and days by name, blocks by their words, commands. With nothing typed
 // it lists the pages visited last. The core finds and orders; a new page is offered here, as every name leads to one (P6).
 import { createSignal, type JSX } from "solid-js";
-import { type Answer, type Hit, isPublished, type PageId, type PageName, type Question, type Show } from "../channel";
+import { type Answer, type Hit, isPublished, type PageId, type PageName, type Question, type Section, type Show } from "../channel";
 import { inEnglish, say, sayCount } from "../speech";
 import { begins, pageName, said } from "../surface";
 import type { Do } from "./do";
@@ -21,7 +21,7 @@ interface OfPage {
 }
 interface OfBlock {
   readonly block: Hit;
-  readonly on: PageName;
+  readonly on: Section;
 }
 interface OfCommand {
   readonly command: CommandLine;
@@ -95,7 +95,7 @@ function pages(typed: string, [its, all]: readonly (Answer | null | undefined)[]
 function blocks(answers: readonly (Answer | null | undefined)[], at: number): readonly Line[] {
   const answer = answers[at];
   const all = answer && "Blocks" in answer.rows ? answer.rows.Blocks : [];
-  return [...all.flatMap((on) => on.blocks.map((block) => ({ block, on: on.name }))), ...moreOf(answer, at, "blocks")];
+  return [...all.flatMap((on) => on.blocks.map((block) => ({ block, on }))), ...moreOf(answer, at, "blocks")];
 }
 
 const keyOf = (line: Line): string => {
@@ -162,9 +162,10 @@ export function openSearch(all: Do, at: Here, first: Way = "all", words?: string
     entries(now, answers) {
       const asked = ASKED[way()];
       if (!now.trim()) return asked.includes("names") ? visited(frame) : [];
+      const found = ranked(commands, now).slice(0, COMMANDS);
       const lines = [
         ...(asked.includes("names") ? pages(now, answers) : []),
-        ...(way() === "all" ? ranked(commands, now).slice(0, COMMANDS).map((command) => ({ command })) : []),
+        ...(way() === "all" ? found.map((command) => ({ command })) : []),
         ...(asked.includes("words") ? blocks(answers, asked.indexOf("words")) : []),
       ];
       // nothing found is said as that; and a tab looks on all pages, always for blocks
@@ -179,7 +180,7 @@ export function openSearch(all: Do, at: Here, first: Way = "all", words?: string
         if (typed.trim()) frame.core.tell({ Chose: { typed, name: line.page.name } });
         frame.go({ Page: line.page.name }, to(by));
       } else if ("place" in line) frame.go(line.place, to(by));
-      else if ("block" in line) frame.goToBlock(line.on, line.block.block, to(by));
+      else if ("block" in line) frame.goToBlock(line.on.name, line.block.block, to(by));
       else if ("command" in line) line.command.does();
       else if ("keep" in line) frame.go(view("search", { Search: forWords(line.keep, line.pages) }), howOf(by) !== "here" ? howOf(by) : there === "here" ? "front" : there);
       else more(line.question);
@@ -261,7 +262,7 @@ function LineOf({ line }: { readonly line: Line }): JSX.Element {
   if ("more" in line) return <span class="extra">{sayCount(MORE[line.of], line.more)}</span>;
   return (
     <span class="hit">
-      <span class="note">{[said(line.on), ...line.block.above.map((parent) => parent.words)].join(" › ")}</span>
+      <span class="note">{[said(line.on.name), ...line.block.above.map((parent) => parent.words)].join(" › ")}</span>
       <span>
         <Marked hit={line.block} />
       </span>

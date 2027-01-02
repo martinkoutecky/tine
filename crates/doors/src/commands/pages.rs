@@ -5,7 +5,7 @@ use super::given::{DayWanted, NoRun, Yes};
 use crate::found::Listed;
 use crate::links::{TineLink, graph_id};
 use crate::report::{PageRead, PagesRead, Recorded, Written, page_as_text};
-use crate::wire::{Code, Failure};
+use crate::wire::{Code, Failure, Refusal};
 use crate::{IsAt, Show};
 use authority::{Accepted, Change, CreatePage, DeletePage, Expects, PageId, RenamePage, Told, What};
 use facts::{Found, Question, Whole};
@@ -200,7 +200,7 @@ impl Wishes for PageCreate {
 
     fn plan(&self, desk: &mut Desk) -> Result<Plan<Touched>> {
         desk.until_read()?; // an alias or a title in any file could be this name
-        let page = desk.page_meant(self.page.trim())?.page;
+        let page = desk.page_named(self.page.trim().into())?.page;
         let kept = Touched { page: desk.name(&page), at: 0, line: None };
         let what = What::CreatePage(CreatePage { page: page.id, was_free: page.file.is_none() });
         Ok(Plan { what, expects: Expects::Nothing, page: page.id, kept })
@@ -390,7 +390,10 @@ impl Wishes for PageDelete {
         let all: Vec<_> = page.blocks().collect();
         let broken_refs = desk.breaks(&page, &all)?;
         if !self.yes.0 {
-            return Err(Desk::unconfirmed(format!("--yes deletes {name}"), broken_refs));
+            let who = broken_refs.join(", ");
+            let refers = if who.is_empty() { who } else { format!("; {who} would refer to nothing") };
+            let what = format!("--yes deletes {name}{refers}");
+            return Err(Failure::new(Code::Refused(Refusal::Confirmation), what));
         }
         let what = What::DeletePage(DeletePage { page: page.id, print: print_of_page(&page), called: None });
         Ok(Plan { what, expects, page: page.id, kept: PageDeleted { page: file, name, broken_refs, git: None } })
@@ -426,13 +429,6 @@ impl Desk {
         let graph = self.graph.snapshot();
         let others = graph.directory.others_of_name(page.id).into_iter();
         let same_name = others.filter_map(|other| graph.pages.get(other)?.file.clone()).collect();
-        Ok(PageRead::of(
-            &name,
-            &news,
-            self.graph.text_of(page.id),
-            self.is_a_day(page),
-            same_name,
-            &graph.settings.properties,
-        ))
+        Ok(PageRead::of(&name, &news, self.graph.text_of(page.id), self.is_a_day(page), same_name))
     }
 }

@@ -279,7 +279,9 @@ impl Desk {
         let kept_there = Some(Carried { pages, kept: into(kept.clone()) });
         let (accepted, on_pages) =
             self.do_wish(what, expects, |asked: Asked| begun(Begun { asked, kept: kept_there }))?;
-        let (true, on_pages) = on_pages.ok_or_else(not_in_file)? else { return Err(not_in_file()) };
+        let (true, on_pages) = on_pages.ok_or_else(|| not_in_file(&self.graph))? else {
+            return Err(not_in_file(&self.graph));
+        };
         let mut answer = command.told(self, kept, &accepted).map_err(but_done)?;
         if let Some(ledger) = ledger {
             answer.recorded(self.record(&ledger, subject, &on_pages, None));
@@ -301,7 +303,7 @@ impl Desk {
         let until = Instant::now() + PATIENCE;
         while self.graph.standing().owed.iter().any(|o| on.contains(&o.page)) {
             if Instant::now() > until {
-                return Err(not_in_file());
+                return Err(not_in_file(&self.graph));
             }
             sleep(Duration::from_millis(20));
         }

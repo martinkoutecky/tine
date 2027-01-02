@@ -23,7 +23,7 @@ export interface Picking<T> {
   readonly asks?: Asks;
   /** Among what is looked: one of these ways is chosen always. */
   readonly among?: Among;
-  /** What makes a line the same one: the mark stays on it when lines come or go above, and it is drawn anew only if it says something else. */
+  /** What makes a line the same one: the mark stays on it when lines come or go above. */
   readonly same?: (entry: T) => string;
   readonly draw: (entry: T) => JSX.Element;
   /** To which part of the list a line belongs. */
@@ -70,14 +70,6 @@ export interface Asks {
 /** So long, in ms, one is not told that it is still looked for: that line would come and go with each letter. */
 const LOOKS = 200;
 
-/** Do these say the same, part by part? */
-function isAlike<T>(a: T, b: T): boolean {
-  if (a === b) return true;
-  if (typeof a !== "object" || typeof b !== "object" || !a || !b) return false;
-  const parts = Object.keys(a) as (keyof T)[];
-  return parts.length === Object.keys(b).length && parts.every((part) => part in b && isAlike(a[part], b[part]));
-}
-
 /** An answer, and which asking it was for. Undefined: none has come yet. */
 interface Come {
   readonly to: number;
@@ -102,16 +94,7 @@ function Picker<T>(props: { readonly what: Picking<T>; readonly close: () => voi
   let asking = 0;
   const isThere = ({ to, answer }: Come): boolean => to === asking && answer !== undefined;
   const isNeeded = (_: Come, i: number): boolean => i < (what.asks?.needs ?? 0);
-  /** Each answer brings all lines anew; those that say what they said stay the same ones, so that they are not drawn again. */
-  const withThoseBefore = (now: readonly T[], before: readonly T[]): readonly T[] => {
-    if (!what.same) return now;
-    const there = new Map(before.map((entry) => [what.same!(entry), entry]));
-    return now.map((entry) => {
-      const old = there.get(what.same!(entry));
-      return old !== undefined && isAlike(old, entry) ? old : entry;
-    });
-  };
-  const entries = createMemo<readonly T[]>((before) => (come().filter(isNeeded).every(isThere) ? withThoseBefore(lines(), before) : before), []);
+  const entries = createMemo<readonly T[]>((before) => (come().filter(isNeeded).every(isThere) ? lines() : before), []);
   const isLooking = (): boolean => come().some((c) => !isThere(c) || (c.answer && c.answer.whole !== "Yes"));
   const hasFailed = (): boolean => come().some((c) => c.answer === null);
   const notRead = (): readonly string[] => [...new Set(come().flatMap((c) => c.answer?.not_read.map((page) => said(page.name)) ?? []))];

@@ -36,7 +36,10 @@ pub(crate) fn carry_out(
     let (folder, graph, connection) = (folder.into(), graph.clone(), graph.connect_command());
     let mut desk = Desk { folder, graph, questions, role, connection, is_new_start: false };
     let Call { command, run, as_data } = call;
-    let answer = desk.does(&command, frame::Turn { run, as_data, again, begun });
+    let mut answer = desk.does(&command, frame::Turn { run, as_data, again, begun });
+    if let Ok(printed) = &mut answer {
+        printed.err.extend(desk::where_the_copy_is(&desk.graph));
+    }
     (answer.is_ok() || !desk.graph.is_let_go()).then_some(answer)
 }
 

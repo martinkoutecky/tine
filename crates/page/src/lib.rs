@@ -95,8 +95,7 @@ pub use carried::{
     is_something, words_over,
 };
 pub use cell::{
-    InCell, are_same_names, beside_words, has_property, rename_property, set_tags, set_words, tags_of, written,
-    written_of_page,
+    InCell, are_same_names, beside_words, has_property, rename_property, set_tags, set_words, written, written_of_page,
 };
 pub use chosen::{Boxed, Chosen, Placeholder, Signs, chosen};
 pub use clip::{
@@ -119,7 +118,7 @@ pub use grid::{GridRow, grid_rows};
 pub use head::{Astray, astray};
 pub use heading::{Heading, can_have_level, set_heading};
 pub use hidden::{
-    closing, closing_all, hiding_anew, in_file, on_page, opened, opening as opening_hidden, print_of_all, text_in_file,
+    closing, closing_all, hiding_anew, in_file, on_page, opened, opening as opening_hidden, text_in_file,
 };
 pub use html::{Colours, Ground, WrittenHtml, written_html};
 pub use icon::{Icon, icon_from, icon_of};
@@ -133,7 +132,7 @@ pub use macros::Macros;
 use meaning::code_ranges;
 pub use meaning::{
     BlockLook, Code, Drawer, Meaning, Print, Property, beginning, meaning, name_in_list, print_of, print_of_page,
-    print_of_rows, visible, visible_but_queries, whole_lines, words_of_head,
+    visible, visible_but_queries, whole_lines, words_of_head,
 };
 pub use mentions::{Mention, Named};
 pub use names::{PageName, Trace, endings, from_url, is_folder_name, link_to, name_key, names_above, tag_to};

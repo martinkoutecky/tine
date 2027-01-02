@@ -1,15 +1,12 @@
 //! What can't be read costs only itself: a damaged part of the log, a closed trash.
 
 use conformance::system::set_mode;
-use saving::until_saved;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{Receiver, channel};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use store::*;
-
-mod saving;
 
 /// A new folder with a graph `g` in it; the drawers are in `d`.
 fn root() -> PathBuf {
@@ -106,9 +103,9 @@ fn what_was_typed_after_the_damage_is_saved_and_the_rest_is_kept() {
         assert_eq!(owed, small.chain([(page("b"), held("- after\n"))]).collect::<Vec<_>>());
         store.hurry(None);
         let mut said = 0;
-        until_saved(&store, &news, |message| {
-            said += usize::from(matches!(message, Message::LogDamaged(folder) if folder == logs(&root)));
-        });
+        while !store.owed().is_empty() {
+            said += usize::from(matches!(next(&news), Message::LogDamaged(folder) if folder == logs(&root)));
+        }
         assert_eq!(said, 1);
         close(store, &news);
         assert_eq!(fs::read_to_string(root.join("g/pages/b.md")).unwrap(), "- after\n");
@@ -128,7 +125,9 @@ fn a_closed_trash_closes_nothing_else() {
     assert!(opened.files.iter().any(|file| *file == page("a")));
     types(&store, &news, "a", "- one\n", "- two\n");
     store.hurry(None);
-    until_saved(&store, &news, |_| {});
+    while !store.owed().is_empty() {
+        next(&news);
+    }
     close(store, &news);
     set_mode(&trash, 0o755).unwrap();
     assert_eq!(fs::read_to_string(root.join("g/pages/a.md")).unwrap(), "- two\n");
