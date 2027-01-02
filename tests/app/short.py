@@ -98,6 +98,7 @@ BY = {
     "scrollbar": ((GLASS, SHELL + "frame", SHELL + "do", SHELL + "split"), ("test_the_keyboard_stays_with_the_text[own]", "test_commands_work_from_a_button_in_the_page")),
     "where": ((SHELL, "ui/src/surface/"), ("test_the_bar_at_a_selection", "test_the_list_of_commands", "test_the_page_one_is_on", "test_the_keys_go_on_when_the_page_goes[close]")),
     "day_begins": ((SHELL + "journal", SHELL + "days", SHELL + "settings"), ("test_today_begins_with_its_template_which_is_no_doing_of_his",)),
+    "grids": ((GLASS, SHELL + "grid") + NEAR, ("test_who_presses_a_cell_writes_there",)),
     "habits": ((GLASS, SHELL + "settings"), ("test_pairs_and_links", "test_arrows_are_turned_or_left_alone")),
     # a day by chance, always the same one here (18 s); others run beside
     "lived": ((SHELL, "ui/src/surface/") + CORE, ("test_a_window_that_has_lived[6]",)),

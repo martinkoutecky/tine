@@ -90,7 +90,7 @@ def test_an_empty_block_is_made_a_heading_and_written_in(apps):
 
 
 # what stands behind each row that is folded, with its words
-COUNTS = """[...document.querySelectorAll('.hidden-count')].map(c => [c.closest('.cm-line').innerText.trim(), c.dataset.number, c.title])"""
+COUNTS = """[...document.querySelectorAll('.hidden-count')].filter(c => c.offsetWidth).map(c => [c.closest('.cm-line').innerText.trim(), c.dataset.number, c.title])"""
 
 
 def counts(app, w, wanted, what):

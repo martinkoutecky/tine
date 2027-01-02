@@ -87,18 +87,23 @@ export class RowBox extends WidgetType {
 
   /** What it holds says it for itself; all else is pressed as a row is. */
   override ignoreEvent(e: Event): boolean {
-    return !isOfRow(e.target) && this.box.ignoreEvent(e);
+    const row = rowOf(e.target);
+    return !(row && row.closest(".cm-content") === e.currentTarget) && this.box.ignoreEvent(e);
   }
 }
 
-/** On such a box, but not in what it holds. */
-const isOfRow = (target: EventTarget | null): boolean => target instanceof Element && (target.matches(".row") || target.closest(".row > .behind") !== null);
+/** The box that this is on, and not in what it holds. That may be an editor of its own, as a cell of a grid is, with such boxes in it. */
+const rowOf = (target: EventTarget | null): HTMLElement | null =>
+  target instanceof HTMLElement && target.matches(".row:is(.table, .typeset, .drawn)") ? target : target instanceof Element ? (target.closest(".row > .behind")?.parentElement ?? null) : null;
 
 /** The box of a table or a formula that this is in. */
 export const boxOfLines = (target: EventTarget | null): HTMLElement | null => (target instanceof Element ? target.closest<HTMLElement>(".row:is(.table, .typeset)") : null);
 
 /** The row in whose place, or under which, something is drawn by others, and this is beside that. */
-export const besideDrawn = (target: EventTarget | null): HTMLElement | null => (target instanceof Element && (isOfRow(target) || isBeside(target)) ? target.closest<HTMLElement>(".row.drawn") : null);
+export function besideDrawn(target: EventTarget | null): HTMLElement | null {
+  const row = isBeside(target) ? target.closest<HTMLElement>(".row") : rowOf(target);
+  return row?.matches(".drawn") ? row : null;
+}
 
 /** What stands behind the first line of a row, of which a press was on more than the space round it; `what`: its kind. */
 export function behindAt(target: EventTarget | null): { readonly box: HTMLElement; readonly what: string } | null {
