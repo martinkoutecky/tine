@@ -1,0 +1,5 @@
+/* behind a folded block: how many blocks are under it. No higher than the letters beside it, and a press there is one behind them */
+.slot:has(> .hidden-count) { height: auto !important; overflow: visible; vertical-align: baseline; cursor: text; }
+.hidden-count { margin-inline-start: 8px; color: var(--quiet); font-size: var(--tiny); font-weight: 400; line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.hidden-count::before { content: attr(data-number); }
+[data-counts_folded="false"] .hidden-count { display: none; }

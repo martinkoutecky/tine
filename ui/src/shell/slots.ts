@@ -6,6 +6,7 @@ import type { Core, PageName, Size } from "../channel";
 import type { DrawSlot, InSlot, NameOfSlot, SlotOf } from "../surface";
 import { drawCalculated } from "./calculated";
 import { formula } from "./formula";
+import { drawHidden } from "./hidden";
 import { drawReference, drawReferred, type Quoter } from "./quoted";
 import { showsMissing } from "./asset";
 import { drawCode } from "./code";
@@ -107,6 +108,7 @@ export function slots(core: Core, tree: Drawer<PageName>, upcoming: Drawer<null>
     Calculated: drawCalculated,
     Code: drawCode,
     Formula: formula,
+    Hidden: drawHidden,
     Moment: drawMoment,
     Player: ({ site, source }, box) => {
       const browse = (address: string): void => core.tell({ OpenAddress: { address, is_sure: false, how: "Here", from_pdf: false } });

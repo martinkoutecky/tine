@@ -128,6 +128,8 @@ const OWN_STYLE: &str = "logseq/export.css";
 
 /// So often a site is written anew because something changed meanwhile.
 const ROUNDS: usize = 4;
+/// So long a site that goes into the graph waits for the copy before the first write; other commands wait for their files as long.
+const PATIENCE: Duration = Duration::from_secs(10);
 
 /// What goes out is as the graph is at the end: before the site takes its place, everything is read once more, and if the graph
 /// is not as it was when this began, or a file that stands in the site is another one, it is written anew. `folder`: of the
@@ -212,7 +214,7 @@ fn write(
         }
         Place::Outside(parent) => outside::site(&crate::places::drawers().unwrap_or_default(), folder, parent, name),
         Place::InGraph { replaces: false } if target.exists() => return Err(NotDone::IsThere(target)),
-        Place::InGraph { .. } if running.waits_for_copy() => {
+        Place::InGraph { .. } if !running.is_copied_within(PATIENCE) => {
             return Err(NotDone::NoSite(target, NoSite::Cannot(Error::other(words::diagnostic_not_copied(*language)))));
         }
         Place::InGraph { .. } => outside::site_of_query(folder, name),

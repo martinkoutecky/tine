@@ -87,3 +87,63 @@ def test_an_empty_block_is_made_a_heading_and_written_in(apps):
     w.press("Return")
     w.type("b")
     app.wait(lambda: app.read(JOURNAL) == "- a\n- ## Big\n- b\n", "the words stand behind the signs")
+
+
+# what stands behind each row that is folded, with its words
+COUNTS = """[...document.querySelectorAll('.hidden-count')].map(c => [c.closest('.cm-line').innerText.trim(), c.dataset.number, c.title])"""
+
+
+def counts(app, w, wanted, what):
+    expect(app, lambda: [c[:2] for c in w.js(COUNTS)], wanted, what)
+
+
+def test_a_folded_block_says_how_many_are_under_it(apps):
+    app = start(apps, TEXT)
+    w = app.main
+    shows(app, w, ALL)
+    heights = w.js("[...document.querySelectorAll('.cm-line')].map(l => l.offsetHeight)")
+    counts(app, w, [], "nothing is folded")
+    end_of(w, "e")
+    w.press("ctrl+Up")
+    counts(app, w, [["e", "1"]], "one under e")
+    assert w.js(COUNTS)[0][2] == "1 block is folded away under this one"
+    end_of(w, "a")
+    w.press("ctrl+Up")
+    counts(app, w, [["a", "3"], ["e", "1"]], "all levels together")
+    shows(app, w, ["a", "e"])
+    assert w.js("document.querySelector('.cm-line').offsetHeight") == heights[0], "no row is higher for it"
+    # a press on the number is one behind the words
+    w.press("Escape", "Escape")
+    w.click(".hidden-count")
+    w.type("!")
+    counts(app, w, [["a!", "3"], ["e", "1"]], "it stays while one writes")
+    app.wait(lambda: app.read(JOURNAL).startswith("- a!\n"), "the letter stands behind the words")
+    # another program writes under the fold
+    app.wait(lambda: app.read(JOURNAL).count("collapsed:: true") == 2, "both are folded in the file")
+    write(app.graph, JOURNAL, app.read(JOURNAL).replace("\t- d\n", "\t- d\n\t\t- new\n\t- newer\n"))
+    counts(app, w, [["a!", "5"], ["e", "1"]], "two more")
+    w.press("ctrl+Down")
+    counts(app, w, [["e", "1"]], "none behind an open block")
+
+
+def test_the_number_can_be_switched_off(apps):
+    from test_settings import press, show
+    app = start(apps, "- a\n  collapsed:: true\n\t- b\n\t\t- c\n- e\n")
+    w = app.main
+    counts(app, w, [["a", "2"]], "from the start")
+    show(app, w, "how much is folded")
+    press(w, "Show how much is folded")
+    counts(app, w, [], "off at once")
+    press(w, "Show how much is folded")
+    counts(app, w, [["a", "2"]], "and on again")
+
+
+def test_the_number_beside_what_has_its_own_box(apps):
+    """a table, a formula of several lines, code, an embed and a query in the first line"""
+    fold = "  collapsed:: true\n"
+    app = boot(apps, apps.graph({JOURNAL: f"- | x | y |\n  |---|---|\n  | 1 | 2 |\n{fold}\t- b\n\t\t- c\n- $$\n  a + b\n  $$\n{fold}\t- d\n- ```js\n  let a = 1\n  ```\n{fold}\t- e\n"
+                                          f"- ## head [[x]]\n{fold}\t- f\n- {{{{embed [[Fold]]}}}}\n{fold}- {{{{query (todo TODO)}}}}\n{fold}\t- own\n\t- two\n- end\n", "pages/Fold.md": "- one\n- two\n\t- three\n"}))
+    w = app.main
+    expect(app, lambda: w.js("[...document.querySelectorAll('.hidden-count')].filter(c => c.offsetWidth).map(c => c.dataset.number)"), ["2", "1", "1", "1", "3", "2"], "each has its number")
+    assert w.js("""[...document.querySelectorAll('.hidden-count')].every(c => { const n = c.getBoundingClientRect(), r = c.closest('.row').getBoundingClientRect();
+        return n.left >= r.left && n.right <= r.right && n.top >= r.top && n.bottom <= r.bottom; })"""), "within its row"

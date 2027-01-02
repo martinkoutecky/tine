@@ -278,6 +278,17 @@ impl Running {
     pub fn waits_for_copy(&self) -> bool {
         self.held(|graph| Some(graph.store.waits_for_copy())).unwrap_or(false)
     }
+    /// The same for a door that was asked to write there: it waits for the copy, but not without end. Whether it may now.
+    pub fn is_copied_within(&self, time: Duration) -> bool {
+        let until = Instant::now() + time;
+        while self.waits_for_copy() {
+            if Instant::now() > until {
+                return false;
+            }
+            thread::sleep(Duration::from_millis(20));
+        }
+        true
+    }
 
     /// Answered by `News::WouldDelete`.
     pub fn would_delete(&self, sender: Sender, page: PageId) {

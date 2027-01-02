@@ -2,7 +2,7 @@
 name: window
 on:
   push:
-    branches: [next]
+    branches: [next, window-try]  # window-try: a large branch, before it is in
   workflow_dispatch:
 permissions:
   contents: read
@@ -41,8 +41,9 @@ jobs:
     timeout-minutes: 45
     strategy:
       fail-fast: false
-      max-parallel: 7
-      matrix: { part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] }
+      max-parallel: ${{ github.ref_name == 'next' && 7 || 11 }}
+      # often: the tests that the line "Often: ..." of the commit's message names, 36 times each, three at once
+      matrix: { part: "${{ fromJSON(contains(github.event.head_commit.message, 'Only often') && '[\"often\"]' || contains(github.event.head_commit.message, 'Often: ') && '[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, \"often\"]' || '[0, 1, 2, 3, 4, 5, 6, 7, 8, 9]') }}" }
     steps:
       - name: what the tests need
         run: |
@@ -70,6 +71,15 @@ jobs:
           export PATH="/opt/python/bin:$PATH" HOME=/home/tester TINE_BIN="$PWD/out/tine-next" PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 LANG=C.UTF-8 LC_ALL=C.UTF-8 BUILD_RUN_ID=runner
           git config --global --add safe.directory '*'
           tests/app/webkit make; echo "with WebKitGTK $(tests/app/webkit which)"
+          if [ "$1" = often ]; then
+            end=0
+            for t in $(git log -1 --format=%B | sed -n 's/^Often: //p'); do
+              for n in $(seq 12); do for i in 1 2 3; do ( e=0; python3 -m pytest -p no:cacheprovider -q "$t" < /dev/null > /tmp/often.$n.$i 2>&1 || e=$?; echo $e > /tmp/often.$n.$i.end ) & done; wait; done
+              red=$(cat /tmp/often.*.end | grep -vc '^0$' || true); echo "OFTEN $red of 36 red: $t"; [ "$red" = 0 ] || end=1
+              for f in $(grep -lv '^0$' /tmp/often.*.end | head -3); do echo "===== one of them"; tail -n 70 "${f%.end}"; done; rm -f /tmp/often.*
+            done
+            exit $end
+          fi
           files=$(ls tests/app/thread/test_*.py | grep -vE '/test_(everywhere|composition|lived)[.]py' | awk "NR % 10 == $1")
           python3 tests/app/lanes.py -p no:cacheprovider -rfs $files 2>&1 | tee /tmp/said && exit 0
           # red: each once more, alone. Red again is red; green now is named as red once, for a test or a program that depends on time

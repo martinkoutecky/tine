@@ -5,6 +5,7 @@ import "../../ui/src/surface/glass/glass.css";
 import { EditorView, type WidgetType } from "@codemirror/view";
 import { type DrawBox, type Drawing, Glass, type Hands, type InRow, type Section } from "../../ui/src/surface/glass";
 import { layoutOf } from "../../ui/src/surface/glass/layout";
+import { RowBox } from "../../ui/src/surface/glass/row-box";
 import type { Caret, Mark, Row, Rows, Slot, Stamped } from "../../ui/src/channel";
 
 /** What was erased is remembered in its place. */
@@ -43,7 +44,7 @@ let answered: Section["under"] = null;
 /** By a part's name: how often its box was drawn. */
 const drawnAbove = new Map<string, number>();
 const partOf = (name: string): number | null => (name === name.toUpperCase() ? null : 1000 + name.codePointAt(0)!);
-const partRows = (name: string): Row[] => ["", "2", "3"].map((n, i) => ({ section: partOf(name)!, holder: null, ends: null, worked: [], id: null, block: partOf(name)! * 10 + i, depth: i, text: `part ${name}${n}`, folded: false, look: { ground: null, heading: null }, has_children: i < 2, state: "Block" }));
+const partRows = (name: string): Row[] => ["", "2", "3"].map((n, i) => ({ section: partOf(name)!, holder: null, ends: null, worked: [], hidden: 0, id: null, block: partOf(name)! * 10 + i, depth: i, text: `part ${name}${n}`, folded: false, look: { ground: null, heading: null }, has_children: i < 2, state: "Block" }));
 const textsOf = (names: readonly string[]): string[] => names.filter((n) => partOf(n) !== null).flatMap((n) => partRows(n).map((r) => r.text));
 const answers = (): Section[] => (answered ? ([[null, "P"], [EMBED, "Q"], [null, "R"]] as const).map(([section, name]) => ({ ...head(section, null, name), isEmbed: true, under: answered })) : [head(EMBED, null)]);
 const heads = (): Section[] => [...feet[0].map((n) => head(partOf(n), null, n)), head(SECTION, "A page"), ...answers(), ...feet[1].map((n) => head(partOf(n), null, n))];
@@ -71,7 +72,7 @@ const writtenIn = (block: number): string => {
   const b = blocks[at(block)];
   return b ? textOf(drawnOf(b)) : "";
 };
-const rowOf = (b: Block): Row => ({ section: b.section, holder: b.holder, ends: null, worked: [], id: null, block: b.block, depth: b.depth, text: textOf(drawnOf(b)), folded: false, look: { ground: null, heading: null }, has_children: false, state: b.state, author: null });
+const rowOf = (b: Block): Row => ({ section: b.section, holder: b.holder, ends: null, worked: [], hidden: 0, id: null, block: b.block, depth: b.depth, text: textOf(drawnOf(b)), folded: false, look: { ground: null, heading: null }, has_children: false, state: b.state, author: null });
 const at = (block: number): number => blocks.findIndex((b) => b.block === block);
 
 function caret(): Caret | null {
@@ -555,7 +556,7 @@ const T = {
       const set = typeof some === "function" ? some(view) : some;
       for (const at = set.iter(); at.value; at.next()) {
         const widget = (at.value.spec as { widget?: WidgetType }).widget;
-        if (widget && "table" in widget) told.push(widget.estimatedHeight);
+        if (widget instanceof RowBox) told.push(widget.estimatedHeight);
       }
     }
     return [...document.querySelectorAll<HTMLElement>(".row.table")].map((box, i) => [box.getBoundingClientRect().height, told[i] ?? NaN]);

@@ -209,6 +209,7 @@ pub enum DeviceSetting {
     ThreadColour(ThreadColour),
     EmbedsShaded(bool),
     EmbedSources(bool),
+    CountsFolded(bool),
     WebLinks(WebLinks),
     MissingLinks(MissingLinks),
     Authors(AuthorMarks),
@@ -288,6 +289,8 @@ pub struct Dress {
     pub embeds_shaded: bool,
     /// An embedded block says from which page it is.
     pub embed_sources: bool,
+    /// Behind a folded block stands how many blocks are under it (chapter 02).
+    pub counts_folded: bool,
     pub web_links: WebLinks,
     /// Links to pages not made yet.
     pub missing_links: MissingLinks,
@@ -316,6 +319,7 @@ impl Default for Dress {
             thread_colour: ThreadColour::default(),
             embeds_shaded: false,
             embed_sources: false,
+            counts_folded: true,
             web_links: WebLinks::default(),
             missing_links: MissingLinks::default(),
             authors: AuthorMarks::default(),
@@ -491,6 +495,7 @@ impl Device {
             DeviceSetting::ThreadColour(is) => self.dress.thread_colour = is,
             DeviceSetting::EmbedsShaded(is) => self.dress.embeds_shaded = is,
             DeviceSetting::EmbedSources(is) => self.dress.embed_sources = is,
+            DeviceSetting::CountsFolded(is) => self.dress.counts_folded = is,
             DeviceSetting::WebLinks(is) => self.dress.web_links = is,
             DeviceSetting::MissingLinks(is) => self.dress.missing_links = is,
             DeviceSetting::Authors(is) => self.dress.authors = is,

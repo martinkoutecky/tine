@@ -259,6 +259,10 @@ setting.helpButton.about = 窗口下角的“?”小按钮。隐藏后仍可用 
 setting.pinsParents = 保持上级块可见
 # en: While you scroll, the blocks that the topmost row stands under stay at the top of the page.
 setting.pinsParents.about = 滚动时，最上面一行所属的各级父块会留在页面顶部。
+# en: Show how much is folded
+setting.countsFolded = 显示折叠了多少块
+# en: Behind a folded block a small number says how many blocks are under it, all levels together.
+setting.countsFolded.about = 折叠的块后面有一个小数字，表示其下各级共有多少个块。
 # en: Break long lines of code
 setting.wrapsCode = 长代码行自动换行
 # en: Otherwise they go on to the right, and code scrolls sideways.

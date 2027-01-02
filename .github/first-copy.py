@@ -155,7 +155,9 @@ def within(seconds, asks):
 def small(name):
     graph = WORK / name / "Poznámky"
     shutil.copytree(TOP / "fixtures/graphs/notebook", graph)
-    files = {TODAY: b"- first\n", "pages/Příliš žluťoučký kůň.md": "- ďábelské ódy\n".encode(), "pages/held.md": b"- held\n",
+    (graph / "logseq/custom.css").unlink()  # with it Tine says something about his styles, too
+    # it opens with today's journal, where a press of the mouse low in the window is below the last block
+    files = {TODAY: b"- first\n", "logseq/config.edn": b"{:meta/version 1}\n", "pages/Příliš žluťoučký kůň.md": "- ďábelské ódy\n".encode(), "pages/held.md": b"- held\n",
              "assets/within/deeper/a picture.png": random.Random(1).randbytes(300_000), "assets/empty.png": b"",
              ".git/HEAD": b"ref: refs/heads/main\n", "logseq/bak/pages/a/old.md": b"- old\n"}
     for way, text in files.items():
@@ -225,6 +227,7 @@ def large(name):
     (graph / TODAY).write_bytes(b"- first\n")
     tine = Tine(name, graph)
     at, is_over = {}, threading.Event()
+    notes = sum(1 for _ in (graph / "pages").iterdir())
 
     def looks():
         while not is_over.is_set():
@@ -233,6 +236,8 @@ def large(name):
                 at.setdefault("the copy begins", tine.now())
                 if "the copy begins" in at and "the notes are copied" not in at and any((part[0] / "assets").glob("*.png")):
                     at["the notes are copied"] = tine.now()
+                if "all notes have their names, the flushes follow" not in at and (part[0] / "pages").is_dir() and len(os.listdir(part[0] / "pages")) >= notes:
+                    at["all notes have their names, the flushes follow"] = tine.now()
             if tine.copies():
                 at.setdefault("the copy is whole", tine.now())
             if "the file has changed" not in at and (graph / TODAY).stat().st_size != 8:
@@ -281,7 +286,7 @@ def writes_alone(name):
 
 
 def defender(is_on):
-    subprocess.run(["powershell", "-NoProfile", "-Command", f"Set-MpPreference -DisableRealtimeMonitoring ${str(not is_on).lower()}; Start-Sleep 8;"
+    subprocess.run(["powershell", "-NoProfile", "-Command", f"(Get-MpPreference).ExclusionPath | ForEach-Object {{ Remove-MpPreference -ExclusionPath $_ }}; Set-MpPreference -DisableRealtimeMonitoring ${str(not is_on).lower()}; Start-Sleep 8;"
                     "'   Windows looks through files as they are written: ' + (Get-MpComputerStatus).RealTimeProtectionEnabled; "
                     "'   left out of that: ' + ((Get-MpPreference).ExclusionPath -join ', ')"])
 

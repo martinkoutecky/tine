@@ -32,8 +32,11 @@ export class Mouse implements Pressable {
 
   press(on: Pressed, by: MouseEvent): boolean {
     if ("arrow" in on) return this.folds.fold(on.arrow);
-    if ("beside" in on && on.what === "Code") return this.pressCode(on.beside, by);
-    if ("beside" in on) return on.what === "Referred" ? this.pressReferred(on.beside) : this.pressWorked(on.beside);
+    if ("beside" in on) {
+      const does = this.besides[on.what];
+      if (by.button === 0) does?.(on.beside, by);
+      return !!does;
+    }
     if ("picture" in on) {
       const aim = this.aims.aimAtPicture(on.picture);
       if (aim) this.window.around.large(this.column, aim);
@@ -100,17 +103,23 @@ export class Mouse implements Pressable {
     return true;
   }
 
-  private pressWorked({ section, block }: Caret): boolean {
+  /** What a press does on that which stands beside the words, by its kind. Of one that is not here it is a press on the row; on the others the
+   *  cursor never goes there, also where nothing can be done. */
+  private readonly besides: { readonly [what: string]: ((at: Caret, by: MouseEvent) => void) | undefined } = {
+    Code: (at, by) => void this.pressCode(at, by),
+    Referred: (at) => this.pressReferred(at),
+    Worked: (at) => this.pressWorked(at),
+  };
+
+  private pressWorked({ section, block }: Caret): void {
     const aim = this.aims.aimAt(section, [block]);
     if (aim) this.window.around.worked(this.column, aim);
-    return aim !== null;
   }
 
-  private pressReferred({ section, block }: Caret): boolean {
+  private pressReferred({ section, block }: Caret): void {
     const id = this.inRow.idOf({ section, block });
     const at = this.glass().boxOf({ section, block, at: 0 }, 0);
     if (id) this.window.around.referred(this.column, { section, block }, id, at);
-    return !!id;
   }
 
   private pressPriority({ section, block }: Caret, by: MouseEvent): boolean {

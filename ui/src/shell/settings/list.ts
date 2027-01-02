@@ -151,6 +151,7 @@ export const settings: readonly Line[] = [
   listed("looks", "wideWidth", wideWidths, (now) => now.device.dress.wide_width, (width) => ({ device: { WideWidth: width } }), (width) => say("setting.width.pixels", { n: width ?? 0 })),
   choice("looks", "outlineSide", sides, (now) => now.device.outline_from_right, (right) => ({ device: { OutlineFromRight: right } })),
   onOff("looks", "pinsParents", (now) => now.device.pins_parents, (on) => ({ device: { PinsParents: on } })),
+  onOff("looks", "countsFolded", (now) => now.device.dress.counts_folded, (on) => ({ device: { CountsFolded: on } })),
   onOff("looks", "shortNames", (now) => now.device.short_names, (on) => ({ device: { ShortNames: on } })),
   choice("looks", "pdfTone", pdfTones, (now) => now.device.pdf_tone, (tone) => ({ device: { PdfTone: tone } })),
   onOff("looks", "workspaces", (now) => now.device.workspaces, (on) => ({ device: { Workspaces: on } })),

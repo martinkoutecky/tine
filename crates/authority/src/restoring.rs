@@ -472,8 +472,12 @@ impl<W: Writer> Authority<W> {
             is_more |= !replaced.changes.is_empty();
             left_out.extend(replaced.failed.iter().map(|(path, _)| path.to_string()));
         }
-        let cursor =
-            waiting.wish.given.cursor.after(&self.pages, &apply(&self.pages, &edit), waiting.wish.given.within);
+        let cursor = waiting.wish.given.cursor.after(
+            &self.pages,
+            &apply(&self.pages, &edit),
+            waiting.wish.given.within,
+            &self.settings.quiet,
+        );
         left_out.sort_unstable();
         let mut told: Vec<Told> = besides.since.iter().map(|(page, _)| Told::Kept { page: *page }).collect();
         if let Restore::All(_) = wish {

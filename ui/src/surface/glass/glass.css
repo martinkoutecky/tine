@@ -1,6 +1,6 @@
 /* WebKit forgets at each new style sheet what `attr(…)` reads, and would leave the old word or number on the screen (`registerContentAttribute`,
    2.50). What stands in a `:host()` it keeps: here each attribute that is read in the styles of the surface, in common.css those of the shell */
-:host([aria-label]), :host([data-author]), :host([data-line]), :host([data-number]), :host([data-words]) { --read: 1; }
+:host([aria-label]), :host([data-author]), :host([data-from]), :host([data-line]), :host([data-number]), :host([data-words]) { --read: 1; }
 .cm-editor { height: 100%; outline: none !important; }
 /* Which side the outline begins on: `--begin`, and `--on` is the other one. Each row has `dir`, the way its own words are read, and that may be the other way: `--words-begin`, `--words-on` */
 .cm-editor { --outline: ltr; --begin: left; --on: right; --folded-from: 225deg; --folded-at: 100%; }
@@ -194,6 +194,11 @@ html:not(.outline-right) .cm-content .row[dir="rtl"], .outline-right .cm-content
 @keyframes more { 0% { --more-before: 0px; --more-behind: 28px; } 4% { --more-before: 28px; } 96% { --more-behind: 28px; } 100% { --more-before: 28px; --more-behind: 0px; } }
 .sideways { overflow-x: auto; --to-end: right; mask-image: linear-gradient(to var(--to-end), transparent, var(--text) var(--more-before), var(--text) calc(100% - var(--more-behind)), transparent); animation: more linear; animation-timeline: scroll(self inline); }
 .sideways:dir(rtl) { --to-end: left; }
+/* A box in the place of lines of a row, or under it; what stands behind the first line stands beside it */
+.cm-content .row:is(.table, .typeset, .drawn) { display: flex; align-items: flex-start; }
+.cm-content .row:is(.table, .typeset, .drawn) > :first-child { flex: 1; min-width: 0; }
+.row > .behind { flex: none; max-width: 40%; }
+.row.table > .behind { padding-top: 10px; } /* beside the words of its head */
 /* its cells are as wide as their words, and wrap when there is no more room; what can't wrap scrolls */
 .cm-content .row.table { --in-over: var(--table-room); --in-under: var(--table-room); }
 .row.table table { width: 100%; border-collapse: collapse; font-size: var(--small); line-height: 26px; }
@@ -323,8 +328,9 @@ html:not(.outline-right) .cm-content .row[dir="rtl"], .outline-right .cm-content
 :where(.slot:not(.reference) > *) { display: inline-block; }
 /* a reference is words among others, and wraps like them */
 .slot.reference { display: inline; overflow: visible; vertical-align: baseline; cursor: pointer; }
-/* one above a section */
-.above { overflow: hidden; cursor: default; -webkit-user-select: none; user-select: none; }
+/* one above a section, or in a row */
+.above, .cm-content .row.drawn { overflow: hidden; cursor: default; -webkit-user-select: none; user-select: none; }
+.row.drawn > .above { overflow: visible; }
 
 /* what is offered takes what the words leave (a basis of 0: had it to shrink, the words would by a hair, and wrap), never a second line */
 .title { color: var(--title-ink); --sign: 22px; --after-words: 14px; --between: 8px; display: flex; align-items: center; box-sizing: border-box; padding: 20px 0 6px; font-family: var(--title-font); font-size: var(--title-size); line-height: var(--title-line); font-weight: var(--title-weight); }

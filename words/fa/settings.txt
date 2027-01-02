@@ -259,6 +259,10 @@ setting.helpButton.about = دکمهٔ کوچک «؟» در گوشهٔ پایین
 setting.pinsParents = بلوک‌های بالادست در دید بمانند
 # en: While you scroll, the blocks that the topmost row stands under stay at the top of the page.
 setting.pinsParents.about = هنگام پیمایش، بلوک‌هایی که بالاترین سطر زیر آن‌هاست در بالای صفحه می‌مانند.
+# en: Show how much is folded
+setting.countsFolded = نمایش تعداد بلوک‌های جمع‌شده
+# en: Behind a folded block a small number says how many blocks are under it, all levels together.
+setting.countsFolded.about = پس از هر بلوک جمع‌شده عدد کوچکی می‌گوید در همهٔ سطح‌ها روی هم چند بلوک زیر آن است.
 # en: Break long lines of code
 setting.wrapsCode = شکستن سطرهای بلند کد
 # en: Otherwise they go on to the right, and code scrolls sideways.

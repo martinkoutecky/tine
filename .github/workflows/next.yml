@@ -92,8 +92,8 @@ jobs:
           # on ARM, Windows asks a new user about privacy over the whole screen, and nobody is here to answer
           New-Item -Force HKLM:\SOFTWARE\Policies\Microsoft\Windows\OOBE > $null; Set-ItemProperty HKLM:\SOFTWARE\Policies\Microsoft\Windows\OOBE DisablePrivacyExperience 1 -Type DWord
           Get-Process WWAHost, CloudExperienceHost*, UserOOBEBroker -ErrorAction SilentlyContinue | ForEach-Object { "ended: $($_.ProcessName)"; Stop-Process $_ -Force }; Start-Sleep 3
-          # then its start menu stands open and takes the keys
-          Get-Process StartMenuExperienceHost, SearchHost -ErrorAction SilentlyContinue | ForEach-Object { "ended: $($_.ProcessName)"; Stop-Process $_ -Force }; Start-Sleep 5
+          # then its start menu stands open and takes the keys, and a question about Linux in a terminal
+          Get-Process StartMenuExperienceHost, SearchHost, wsl, WindowsTerminal -ErrorAction SilentlyContinue | ForEach-Object { "ended: $($_.ProcessName)"; Stop-Process $_ -Force }; Start-Sleep 5
           New-Item -ItemType Directory -Force $env:PICTURES > $null; if (Test-Path tests/first-minute/windows.ps1) { $env:TINE_BIN = "$pwd\target\debug\tine-next.exe"; ./tests/first-minute/windows.ps1 }
       - if: ${{ !cancelled() && matrix.what == 'program' }}
         uses: actions/upload-artifact@v4

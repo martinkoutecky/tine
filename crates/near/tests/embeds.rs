@@ -285,6 +285,30 @@ fn a_whole_page() {
     assert_eq!(me.near.pages(), [PAGE], "the source is let go");
 }
 
+/// A folded embed has under it what it shows when it is open: the source's blocks and the holder's own.
+#[test]
+fn a_folded_embed_says_how_many_are_under_it() {
+    let (mut core, mut me) = window(&["- a\n- {{embed ((x))}}\n\t- own\n- {{embed [[p2]]}}\n- b\n", SOURCE]);
+    let hidden = |me: &Screen| me.rows[&1].iter().map(|r| r.hidden).filter(|n| *n > 0).collect::<Vec<_>>();
+    assert!(hidden(&me).is_empty());
+    for text in ["s", "{{embed [[p2]]}}"] {
+        bullet(&mut me, text, |page, block| What::Fold(Fold::one(page, block, true)));
+    }
+    arrives(&mut core, &mut me, &mut []);
+    assert_eq!(hidden(&me), [3, 4]);
+    let holder = holder(&core);
+    me.comes_to(holder);
+    assert_eq!(hidden(&me), [3, 4], "also while one writes in it");
+    let mut you = Screen::of(&core, YOU, &[OTHER]);
+    you.goes_to_the_end();
+    you.enters();
+    you.writes("n");
+    arrives(&mut core, &mut you, &mut [&mut me]);
+    let all = core.pages.get(OTHER).unwrap().blocks().count() as u32;
+    assert!(all > 4);
+    assert_eq!(hidden(&me), [3, all], "the source has more now");
+}
+
 /// Its first letter makes the first block, as on the page itself (W7).
 #[test]
 fn a_page_without_a_block() {
