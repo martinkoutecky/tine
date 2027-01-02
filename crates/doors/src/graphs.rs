@@ -38,6 +38,8 @@ pub struct Graphs {
     socket: Mutex<Option<Socket>>,
     is_over: AtomicBool,
     is_ending: AtomicBool,
+    /// Inside Linux on Windows, and he was told so: if he names it once more, it is opened.
+    warned: Mutex<Option<PathBuf>>,
 }
 
 /// Windows to be made on this graph. None: it has some, and the one in front is to come forward.
@@ -180,6 +182,7 @@ impl Graphs {
             socket: Mutex::new(socket),
             is_over: AtomicBool::new(false),
             is_ending: AtomicBool::new(false),
+            warned: Mutex::default(),
         }
     }
 
@@ -644,10 +647,17 @@ impl Graphs {
         let named = named(lang, folder)?;
         let place = true_place(&named);
         if self.all().iter().any(|held| true_place(&held.folder) == place) {
-            Ok(named)
-        } else {
-            with_notes(lang, named)
+            return Ok(named);
         }
+        let named = with_notes(lang, named)?;
+        let is_known = || outside::graphs(&self.drawers).is_ok_and(|all| all.iter().any(|one| one.folder == named));
+        if is_inside_linux(&named) && !is_known() {
+            let warned = lock(&self.warned).replace(named.clone());
+            if warned.as_ref() != Some(&named) {
+                return Err(words::graph_inside_linux(lang, &named.display().to_string()));
+            }
+        }
+        Ok(named)
     }
 
     /// Where the folder of a new graph is offered: beside the one that is open, else with his documents.
@@ -737,14 +747,32 @@ fn files_give(folder: &Path, id: &GivenId) -> bool {
     false
 }
 
-/// A folder as he has typed it.
+/// A folder as he has typed it, or as "Copy as path" of Windows gives it: in quotes, which no name there can have.
 fn named(lang: InLanguage, folder: &str) -> Result<PathBuf, String> {
-    match folder.trim() {
+    let quoted = if cfg!(windows) { '"' } else { ' ' };
+    match folder.trim().trim_matches(quoted) {
         "" => Err(words::graph_which(lang)),
         folder => {
             let below = folder.strip_prefix("~/").and_then(|below| Some(home()?.join(below)));
             std::path::absolute(below.unwrap_or_else(|| folder.into())).map_err(|e| e.to_string())
         }
+    }
+}
+
+/// By the way in that Windows has to the files of its Linux. What writes there does not hear of Tine's lock.
+fn is_inside_linux(folder: &Path) -> bool {
+    let named = folder.to_string_lossy().to_lowercase();
+    let at = named.strip_prefix(r"\\?\unc\").or_else(|| named.strip_prefix(r"\\")).unwrap_or_default();
+    at.starts_with(r"wsl.localhost\") || at.starts_with(r"wsl$\")
+}
+
+#[test]
+fn what_lies_inside_linux() {
+    for there in [r"\\wsl.localhost\Ubuntu\home\me", r"\\wsl$\Debian\notes", r"\\?\UNC\WSL.localhost\Ubuntu\x"] {
+        assert!(is_inside_linux(Path::new(there)), "{there}");
+    }
+    for elsewhere in [r"C:\wsl$\notes", r"\\server\wsl$\notes", "/home/me/wsl$", r"D:\notes"] {
+        assert!(!is_inside_linux(Path::new(elsewhere)), "{elsewhere}");
     }
 }
 

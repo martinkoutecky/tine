@@ -282,18 +282,6 @@ impl Window {
             }
             News::Kept(all) => self.kept.clone_from(all),
             News::StepsGone(gone) => self.steps.retain(|step| !gone.contains(step)),
-            News::Accepted(done) if done.told.iter().any(|t| matches!(t, Told::Kept { .. })) => {
-                if let acts::Answers::Wish { sender, number } = done.answers
-                    && sender == self.me
-                    && let Some((Submission { wish: acts::Wish { what: What::Type(_), .. }, .. }, word)) =
-                        self.sent.get(&number)
-                {
-                    // typed into what was cut: each letter is among the kept texts by itself (C11), and the word nowhere
-                    self.env.say(&format!("a letter of {word} is kept"));
-                    self.words.is_gone(&self.env, word);
-                    self.words.is_refused();
-                }
-            }
             News::Refused(refused) => {
                 if let acts::Answers::Wish { sender, number } = refused.answers
                     && sender == self.me
@@ -443,6 +431,22 @@ impl Window {
     /// The hand is at a word, or its keys wait for what the core has to do first (W6).
     pub(crate) fn is_busy(&self) -> bool {
         self.waits || !self.to_type.is_empty()
+    }
+
+    /// The core has decided on a wish of this window, which may die before it hears of it. A letter that came too late for its
+    /// row is among the kept texts by itself (C11), and its word nowhere.
+    pub(crate) fn is_decided(&self, news: &News) {
+        let News::Accepted(done) = news else { return };
+        if let acts::Answers::Wish { sender, number } = done.answers
+            && sender == self.me
+            && done.told.iter().any(|t| matches!(t, Told::Kept { .. }))
+            && let Some((Submission { wish: acts::Wish { what: What::Type(_), .. }, .. }, word)) =
+                self.sent.get(&number)
+        {
+            self.env.say(&format!("a letter of {word} is kept"));
+            self.words.is_gone(&self.env, word);
+            self.words.is_refused();
+        }
     }
 
     /// The word the hand is at, and those of which the core may not have all letters.

@@ -1,6 +1,8 @@
 //! The same calls, by chance, on the simulated drive and on this machine's: the same answers, errors included, and the
 //! same files in the end. SIM_REAL_DIR names a folder on another drive to compare with, SIM_REAL_DRIVE its settings.
 
+#![cfg(unix)]
+
 use sim_world::*;
 use std::ffi::CString;
 use std::fs;
@@ -43,7 +45,7 @@ fn stat(m: fs::Metadata) -> Stat {
         modified: m.modified().unwrap(),
         born: m.created().ok(),
         device: m.dev(),
-        number: m.ino(),
+        number: m.ino().into(),
         names: m.nlink(),
         writable: m.mode() & 0o200 != 0,
     }

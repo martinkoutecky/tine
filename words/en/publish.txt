@@ -5,6 +5,7 @@ site.journals = Journals
 site.pages = Pages
 site.linksBack = Links to this page
 site.query = Found by this query
+site.answerThere = Answer on the plain page
 site.tooLarge = This page brings in too much from others to be shown here.
 
 publish.title = Publish as a website

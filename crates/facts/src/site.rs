@@ -1,13 +1,14 @@
 //! A plain website (chapter 15): a first page, one file for each page that is published, and lists of them. Nothing in it runs, and
 //! all of it is drawn from a `View`, so what isn't published isn't known here. Who writes it gets the files one after the other.
 use crate::html::escape;
+use crate::material::{Gathering, Material, Seen};
 use crate::print::{PrintBuilder, PrintLabels, PrintPage};
 use crate::publication::{Publication, View};
 use crate::query::Clock;
 use crate::walk::Stop;
 use crate::{Found, Lists, Question, ask};
 use page::{Answer, Filters, GivenId, Snapshot, name_key};
-use rules::{Page, PageId};
+use rules::{BlockId, Page, PageId};
 use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt::Write;
@@ -24,6 +25,8 @@ pub struct SiteWords {
     pub query: String,
     /// In the place of a page that brings in too much to be drawn.
     pub too_large: String,
+    /// In the place of a query that the live site can't ask without telling something that the plain page doesn't.
+    pub answer_there: String,
 }
 
 /// What becomes of a file that lies beside the notes.
@@ -42,7 +45,7 @@ pub trait Attachments {
 }
 
 /// What he who publishes has to know, and has to do still.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Drawn {
     /// To be copied: where each lies in the graph, and where in the site.
     pub attachments: Vec<(String, String)>,
@@ -50,6 +53,8 @@ pub struct Drawn {
     pub missing: Vec<String>,
     /// Pages that bring in too much, and so have no text in the site.
     pub too_large: Vec<String>,
+    /// The same again, for a program.
+    pub material: Material,
 }
 
 pub struct Site<'a> {
@@ -88,6 +93,8 @@ pub(crate) struct Addresses<'a> {
 #[derive(Default)]
 struct Gathered {
     names: Names,
+    /// What the page that is being drawn shows of each of its own blocks.
+    rows: HashMap<BlockId, Seen>,
     known: BTreeMap<String, Attached>,
 }
 
@@ -95,7 +102,11 @@ struct Gathered {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Attached {
     At(String),
-    Drawn(String),
+    /// It has no file there; `way` is where a program finds it that has no page to read it from.
+    Drawn {
+        address: String,
+        way: String,
+    },
     Missing,
 }
 
@@ -119,16 +130,42 @@ impl Addresses<'_> {
 
     pub(crate) fn of_file(&self, file: &str) -> Attached {
         let mut attached = self.attached.borrow_mut();
-        let Gathered { names, known } = &mut *attached;
+        let Gathered { names, known, .. } = &mut *attached;
+        let name = file.rsplit('/').next().unwrap_or(file);
+        let mut way = |name: &str| names.new_one("assets", name);
         let found = known.entry(file.to_owned()).or_insert_with(|| match self.attachments.of(file) {
-            Attachment::Copied => Attached::At(names.new_one("assets", file.rsplit('/').next().unwrap_or(file))),
-            Attachment::Drawn(address) => Attached::Drawn(address),
+            Attachment::Copied => Attached::At(way(name)),
+            // who reads the plain page learns no name of it
+            Attachment::Drawn(address) => Attached::Drawn {
+                address,
+                way: way(&format!("drawing.{}", name.rsplit('.').next().unwrap_or_default())),
+            },
             Attachment::Missing => Attached::Missing,
         });
+        self.as_seen(found)
+    }
+
+    /// Only what a plain page has asked for already; asking here brings no file into the site.
+    pub(crate) fn of_known(&self, file: &str) -> Attached {
+        self.attached.borrow().known.get(file).map_or(Attached::Missing, |found| self.as_seen(found))
+    }
+
+    fn as_seen(&self, found: &Attached) -> Attached {
         match found {
             Attached::At(way) => Attached::At(self.up.to_owned() + &in_address(way)),
-            other => other.clone(),
+            Attached::Drawn { address, way } => {
+                Attached::Drawn { address: address.clone(), way: self.up.to_owned() + &in_address(way) }
+            }
+            Attached::Missing => Attached::Missing,
         }
+    }
+
+    pub(crate) fn drew(&self, block: BlockId, html: &str) {
+        self.attached.borrow_mut().rows.entry(block).or_default().read(html);
+    }
+    /// Since it was asked last.
+    pub(crate) fn rows_drawn(&self) -> HashMap<BlockId, Seen> {
+        std::mem::take(&mut self.attached.borrow_mut().rows)
     }
 }
 
@@ -138,6 +175,17 @@ pub(crate) fn sign_of(graph: &Snapshot, page: &Page, at: usize) -> String {
     let given = page::meaning(block, page.kind()).id().filter(GivenId::is_usual);
     let leads_here = |id: &GivenId| graph.directory.who_has(id, &graph.pages) == Answer::Is(Some((page.id, block.id)));
     given.filter(leads_here).map_or_else(|| format!("b{at}"), |id| id.as_written().to_owned())
+}
+
+/// The addresses of all files beside the notes to which this page leads, or that it shows.
+fn files_shown(html: &str, shown: &mut HashSet<String>) {
+    for (at, _) in html.match_indices("assets/") {
+        let before = html[..at].trim_end_matches("../");
+        if before.ends_with("href=\"") || before.ends_with("src=\"") {
+            let way = html[at..].split(['"', '#']).next().unwrap_or_default();
+            shown.insert(way.to_owned());
+        }
+    }
 }
 
 /// As part of an address; slashes stay.
@@ -206,6 +254,12 @@ impl Site<'_> {
     ) -> Result<Drawn, E> {
         let View(graph) = &self.publication.view;
         let pages = &self.publication.pages;
+        // what is brought in as words alone was asked for its files as well, and shows none
+        let mut shown = HashSet::new();
+        let mut put = |way: &str, text: String| {
+            files_shown(&text, &mut shown);
+            put(way, text)
+        };
         let files: HashMap<PageId, String> = pages.iter().map(|(page, _)| *page).zip(self.publication.ways()).collect();
         let attached = RefCell::default();
         let (days, others): (Vec<_>, Vec<_>) =
@@ -222,10 +276,12 @@ impl Site<'_> {
         lists.follow(graph, nobody_stops);
         lists.follow_heads(graph, nobody_stops, &mut |_| ());
         let mut too_large = Vec::new();
+        let mut gathering = Gathering::new(graph, &below);
 
         for (id, called) in pages {
             let page = graph.pages.get(*id).expect("it is published");
             let text = self.page(page, &mut lists, &below);
+            gathering.page(page, called, &files[id], text.as_deref());
             if text.is_none() {
                 too_large.push(called.clone());
             }
@@ -250,12 +306,24 @@ impl Site<'_> {
         });
         put(FIRST, self.file("", &top, &(self.asked() + &first)))?;
 
-        let mut drawn = Drawn { too_large, ..Drawn::default() };
+        let (mut material, drawings) = gathering.finish(!days.is_empty(), &self.words.answer_there);
+        let place = |page: &PageId| pages.iter().position(|(one, _)| one == page);
+        material.home = self.publication.home.as_ref().and_then(place);
+        material.favourites = self.publication.favourites.iter().filter_map(place).collect();
+        let mut drawn = Drawn { too_large, material, ..Drawn::default() };
         for (file, attached) in attached.into_inner().known {
             match attached {
-                Attached::At(way) => drawn.attachments.push((file, way)),
+                Attached::At(way) if !shown.contains(&in_address(&way)) => {}
+                Attached::At(way) => {
+                    drawn.material.files.insert(way.clone(), None);
+                    drawn.attachments.push((file, way));
+                }
                 Attached::Missing => drawn.missing.push(file),
-                Attached::Drawn(_) => {}
+                Attached::Drawn { address, way } => {
+                    if drawings.contains(&way) {
+                        drawn.material.files.insert(way, Some(address));
+                    }
+                }
             }
         }
         Ok(drawn)

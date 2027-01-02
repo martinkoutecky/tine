@@ -8,7 +8,7 @@ use doors::{
 use facts::PrintLabels;
 use std::collections::BTreeMap;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 fn labels() -> PrintLabels {
@@ -58,7 +58,9 @@ fn req(name: &str) -> PrintRequest {
 #[test]
 fn prepare_refusals_and_atomic_pdf_commit() {
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-    let root: PathBuf = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("print-{now}"));
+    // on Windows only what lies in the user's own folder is his alone
+    let all = if cfg!(windows) { std::env::temp_dir() } else { env!("CARGO_TARGET_TMPDIR").into() };
+    let root: PathBuf = all.join(format!("print-{now}"));
     for d in ["graph/pages", "graph/assets", "graph/logseq", "drawers", "out"] {
         fs::create_dir_all(root.join(d)).unwrap();
     }

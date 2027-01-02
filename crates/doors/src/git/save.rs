@@ -159,7 +159,7 @@ impl History {
         for name in on_commit.into_iter().chain(["reference-transaction", "post-index-change"]) {
             let hook = hooks.join(name);
             if git_files::is_program(&hook)? {
-                return Err(Stop::Hook(hook.display().to_string()));
+                return Err(Stop::Hook(hook.components().collect::<PathBuf>().display().to_string()));
             }
         }
         Ok(())
@@ -312,6 +312,7 @@ impl History {
                     return Err(Stop::Failed("a pack can't be read back".into()));
                 }
             }
+            drop(alone); // it has the pack open, and Windows moves none that is
             Ok(all.are_packed(&beside)?)
         })();
         Objects::leave(&beside);

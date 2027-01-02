@@ -82,7 +82,10 @@ fn opened(window: Webview, windows: Own, stream: Channel<ToWindow>) -> Result<Op
 fn said(app: AppHandle, window: Webview, windows: Own, messages: Vec<FromWindow>) -> Result<(), String> {
     for wanted in windows.hear(window.label(), messages) {
         match wanted {
-            ForTheApp::OpenWindow(show) => open(&app, &windows, windows.planned(Begin::With(show)), true).map(drop),
+            ForTheApp::OpenWindow(show) => {
+                let plan = windows.planned(Begin::With(show));
+                makes_a_window(&app, &windows, move |app, windows| open(app, windows, plan, true).map(drop))
+            }
             ForTheApp::OpenAddress(address) => {
                 let (windows, name) = (windows.0.clone(), window.label().to_owned());
                 std::thread::spawn(move || {
@@ -144,7 +147,7 @@ fn said(app: AppHandle, window: Webview, windows: Own, messages: Vec<FromWindow>
                 graphs::comes_forward(&window);
                 Ok(())
             }),
-            ForTheApp::OpenBox => open_box(&app, &windows, true),
+            ForTheApp::OpenBox => makes_a_window(&app, &windows, |app, windows| open_box(app, windows, true)),
             ForTheApp::HideBox => hide_box(&app, &windows),
             ForTheApp::EndBoxes => {
                 let all = graphs(&app).all();
@@ -167,6 +170,24 @@ fn said(app: AppHandle, window: Webview, windows: Own, messages: Vec<FromWindow>
         }
         .map_err(|e| e.to_string())?;
     }
+    Ok(())
+}
+
+/// On Windows no window can be made while the page waits for an answer: both would wait for each other for ever.
+fn makes_a_window(
+    app: &AppHandle,
+    windows: &Arc<Windows>,
+    make: impl FnOnce(&AppHandle, &Windows) -> tauri::Result<()> + Send + 'static,
+) -> tauri::Result<()> {
+    if !cfg!(windows) {
+        return make(app, windows);
+    }
+    let (app, windows) = (app.clone(), windows.clone());
+    std::thread::spawn(move || {
+        if let Err(e) = make(&app, &windows) {
+            eprintln!("tine: a window can't be made: {e}");
+        }
+    });
     Ok(())
 }
 
@@ -234,9 +255,12 @@ fn show_in_folder(file: &Path) -> bool {
 }
 #[cfg(target_os = "windows")]
 fn show_in_folder(file: &Path) -> bool {
-    let mut mark = std::ffi::OsString::from("/select,");
-    mark.push(file);
-    std::process::Command::new("explorer").arg(mark).spawn().is_ok()
+    // It wants the quotes around the path alone, and no `/` in it; what it doesn't find it answers with another folder.
+    let way: std::path::PathBuf = file.components().collect();
+    let asks = format!("/select,\"{}\"", way.display());
+    let mut explorer = std::process::Command::new("explorer");
+    std::os::windows::process::CommandExt::raw_arg(&mut explorer, asks);
+    way.exists() && explorer.spawn().is_ok()
 }
 
 /// The pages of our windows come from here.
@@ -468,7 +492,7 @@ fn build(app: &AppHandle, windows: &Windows, plan: &Planned, in_front: bool) -> 
 fn made(builder: WebviewWindowBuilder<'_, tauri::Wry, AppHandle>) -> tauri::Result<WebviewWindow> {
     // A button that copies. Since 2.54 WebKitGTK lets it only while somebody has just clicked, and forgets that with each question to
     // the page, as `hand.rs` asks one between the press and its release.
-    let builder = builder.enable_clipboard_access();
+    let builder = builder.enable_clipboard_access().browser_accelerator_keys(false); // F5 would load the page again
     // Elsewhere the page itself is given the files that are dropped on it; for WebKitGTK `on_event` hears of them.
     #[cfg(not(target_os = "linux"))]
     let builder = builder.disable_drag_drop_handler();

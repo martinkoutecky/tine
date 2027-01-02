@@ -98,6 +98,8 @@ graphs.stillUnsaved = در {graph} هنوز ذخیره نشده: {pages}. تا �
 graph.which = نام پوشه‌ای را بدهید.
 # en: There is no folder {folder}
 graph.noFolder = پوشه‌ای به نام {folder} نیست
+# en: {folder} lies inside Linux (WSL). If a program there writes while Tine is open, files can be damaged. Better keep the notes in a folder of Windows; Linux reaches it under /mnt/c. To open it all the same, choose it once more.
+graph.insideLinux = {folder} درون لینوکس (WSL) است. اگر هنگام باز بودن Tine برنامه‌ای در آنجا بنویسد، ممکن است فایل‌ها آسیب ببینند. بهتر است یادداشت‌ها را در پوشه‌ای از ویندوز نگه دارید؛ لینوکس از راه ‎/mnt/c به آن دسترسی دارد. اگر باز هم می‌خواهید آن را باز کنید، یک بار دیگر انتخابش کنید.
 # en: {folder} can't be read: {why}
 graph.unread = {folder} خوانده نمی‌شود: {why}
 # en: {folder} is a database graph of Logseq. Tine works with graphs of Markdown and Org files.

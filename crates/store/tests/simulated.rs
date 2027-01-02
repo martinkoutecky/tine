@@ -48,6 +48,8 @@ struct Case {
     tells: bool,
     /// How often D9 may be waited for, at most.
     waits: usize,
+    /// A page's history is a place where one finds a text, too.
+    in_history: bool,
 }
 
 const USUAL: Case = Case {
@@ -59,6 +61,7 @@ const USUAL: Case = Case {
     sizes: SMALL,
     tells: true,
     waits: usize::MAX,
+    in_history: false,
 };
 
 impl Case {
@@ -82,7 +85,9 @@ impl Case {
         if waits > self.waits {
             return Err(format!("waited {waits} times"));
         }
-        sim.check(&places(sim), Duration::ZERO)
+        let mut places = places(sim);
+        places.extend(self.in_history.then(|| Place::plain(DRAWERS)));
+        sim.check(&places, Duration::ZERO)
     }
 
     /// Every run with up to two disasters, and if there are few with three, as far as `RUNS` go: first with the threads in
@@ -1035,6 +1040,69 @@ fn a_deletion_stays_done() {
         };
         if let Some(failure) = every(&situation, 2, 5000).failure {
             panic!("{failure}");
+        }
+    }
+}
+
+/// All that the other drives without a swap are asked, on Windows' own (`Settings::ntfs`): what Tine keeps beside the drawer
+/// lies there too.
+mod on_windows {
+    use super::*;
+    const NTFS: Case = Case { drive: Settings::ntfs, home: Settings::ntfs, ..USUAL };
+    const ALL: &[&[Deed]] = &[EDITS, ACTS, SWAP, ANEW, DELETION];
+
+    #[test]
+    fn killed() {
+        ALL.iter().for_each(|deeds| Case { deeds, ..NTFS }.try_all());
+    }
+    #[test]
+    fn the_power_lost() {
+        ALL.iter().for_each(|deeds| Case { deeds, limits: POWER, ..NTFS }.try_all());
+    }
+    #[test]
+    fn refused() {
+        let drive = || refusing(Settings::ntfs());
+        for deeds in [EDITS, ACTS] {
+            Case { drive, deeds, limits: FAULTS, ..NTFS }.try_all();
+        }
+    }
+    #[test]
+    fn the_log_refused() {
+        let home = || refusing(Settings::ntfs());
+        for deeds in [EDITS, ACTS] {
+            Case { home, deeds, limits: FAULTS, ..NTFS }.try_all();
+        }
+    }
+    #[test]
+    fn beside_others() {
+        for others in [logseq, editor] {
+            for deeds in [BESIDE, DELETION] {
+                Case { deeds, others, limits: ONE_KILL, ..NTFS }.try_all();
+            }
+        }
+    }
+    /// A virus scanner holds the page's file, now and then, for as long as it likes: late, and nothing is lost.
+    #[test]
+    fn a_scanner() {
+        let others = |sim: &mut Sim| {
+            sim.other("scanner", |env| {
+                for _ in 0..4 {
+                    env.sleep(Duration::from_millis(100 * (1 + env.choose(10)) as u64));
+                    drop(actors::scanner(env, A_PATH.as_ref(), Duration::from_millis(400)));
+                }
+            });
+        };
+        for deeds in [BESIDE, DELETION, ACTS] {
+            Case { deeds, others, limits: ONE_KILL, ..NTFS }.try_all();
+        }
+    }
+    /// Some drive of Windows says that a rename is kept, and it isn't yet: an old text may come back, and the new one is in the
+    /// page's history.
+    #[test]
+    fn names_that_are_lost_all_the_same() {
+        let drive = || Settings { rename_is_kept: false, ..Settings::ntfs() };
+        for deeds in [EDITS, ACTS, DELETION] {
+            Case { drive, home: drive, deeds, limits: POWER, in_history: true, ..USUAL }.try_all();
         }
     }
 }

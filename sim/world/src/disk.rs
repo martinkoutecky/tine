@@ -3,8 +3,8 @@
 //! chance: who asks, and what is chosen, comes from `run.rs`.
 
 use crate::calls::{Kind, Listed, Make, Open, Rename, Stat};
+use crate::errno::*;
 use crate::settings::{Accents, Fold, Longest, NamesLost, Numbers, Settings};
-use libc::*;
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{Error, Result};
 use std::sync::Arc;
@@ -562,7 +562,7 @@ impl Disk {
         let volume = self.nodes[folder].volume;
         let v = &mut self.volumes[volume];
         if let Some(error) = v.settings.folder_flush {
-            return fail(error);
+            return if error == 0 { Ok(()) } else { fail(error) };
         }
         if v.settings.names_lost == NamesLost::Any {
             // only what stands in this folder, even of a rename from one folder to another
@@ -912,7 +912,7 @@ impl Disk {
             modified: item.modified,
             born: self.volumes[item.volume].settings.birth_time.then_some(item.born),
             device: item.volume as u64,
-            number: item.number,
+            number: item.number.into(),
             names: item.names.len() as u64,
             writable: item.writable,
         }

@@ -15,7 +15,7 @@ use page::{
     Snapshot, Source, TotalOf, View, direction, has_from_right, icon_of, lines_of_page, links_in_values, meaning,
     paint_with, quoted, slots, table_of_children, value_as_read, value_painted, words_of_head, written_html,
 };
-use queries::Query;
+use queries::{NotRun, Query};
 use rules::{Block, BlockId, Page, PageId};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
@@ -244,6 +244,11 @@ impl<'a> PrintBuilder<'a> {
         self.collect_head_props(page);
         self.collect_head_words(page, 0, false);
         self.walk_range(page.id, 1..page.row().len(), 0, false, false, false);
+    }
+
+    /// Of a query, which isn't asked: it may name what is not published, so readers of a website are not told what it says.
+    fn part(&self, written: String) -> String {
+        if self.site.is_some() { "…".into() } else { written }
     }
 
     /// For a website. `None`: it brings in too much.
@@ -575,7 +580,9 @@ impl<'a> PrintBuilder<'a> {
             // nobody asks for the answer, but that there is none is said
             let here = self.graph.directory.name_of(within.0);
             let asked = queries::Asked { now: self.clock.now, here, settings: &self.graph.settings };
-            let refused = Query::read(&q.text, q.language, &q.looks, None, asked).err();
+            let refused = Query::read(&q.text, q.language, &q.looks, None, asked)
+                .err()
+                .map(|why| NotRun { part: self.part(why.part), ..why });
             let problems = refused.iter().map(|refused| labels.answer.why_not(refused)).collect();
             return self.nodes.push(Node::QueryHead(QueryHead { depth, title, problems, ..Default::default() }));
         }
@@ -585,8 +592,12 @@ impl<'a> PrintBuilder<'a> {
             let half = half.map(|half| labels.answer.half(half));
             let title = if idx == 0 { title.clone() } else { String::new() };
             let answer = match answer {
-                Ok(answer) => answer,
+                Ok(mut answer) => {
+                    answer.left_out.iter_mut().for_each(|left| left.part = self.part(std::mem::take(&mut left.part)));
+                    answer
+                }
                 Err(refused) => {
+                    let refused = NotRun { part: self.part(refused.part), ..refused };
                     let problems = vec![labels.answer.why_not(&refused)];
                     let head = QueryHead { depth, title, half, problems, ..Default::default() };
                     self.nodes.push(Node::QueryHead(head));
@@ -895,7 +906,7 @@ impl<'a> PrintBuilder<'a> {
                 is_itself,
             } => {
                 let Some(p) = self.graph.pages.get(page) else { return };
-                let (block, kind) = (&p.row()[pos], p.kind());
+                let (block, kind, from) = (&p.row()[pos], p.kind(), html.out.len());
                 let look = said.look();
                 let is_heading = said.heading.is_some() || look.heading.is_some();
                 let bullet = if folded {
@@ -963,6 +974,9 @@ impl<'a> PrintBuilder<'a> {
                     ));
                 }
                 html.out.push_str("</div>\n");
+                if let Some(site) = self.site.filter(|_| is_itself) {
+                    site.drew(block.id, &html.out[from..]);
+                }
             }
             Node::FoldBegins => html.out.push_str("<details class=\"fold\"><summary>"),
             Node::FoldLine => html.out.push_str("</summary>\n"),

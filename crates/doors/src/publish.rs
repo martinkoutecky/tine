@@ -348,6 +348,7 @@ fn words_of(language: InLanguage) -> SiteWords {
         links_back: say("site.linksBack"),
         query: say("site.query"),
         too_large: say("site.tooLarge"),
+        answer_there: say("site.answerThere"),
     }
 }
 

@@ -32,6 +32,7 @@ fn words() -> SiteWords {
         links_back: "Links to this page".into(),
         query: "Found by".into(),
         too_large: "too large".into(),
+        answer_there: "there".into(),
     }
 }
 
@@ -63,7 +64,10 @@ fn drawn(publication: &Publication, there: &[&str]) -> (Files, Drawn) {
         assert!(files.insert(way.to_owned(), text).is_none(), "{way} came twice");
         Ok::<(), ()>(())
     });
-    (files, drawn.unwrap())
+    let drawn = drawn.unwrap();
+    // whatever is said of the files holds for it as well
+    files.insert("material".into(), serde_json::to_string_pretty(&drawn.material).unwrap());
+    (files, drawn)
 }
 
 fn site(small: &Small) -> Files {
@@ -306,7 +310,7 @@ fn links_lead_from_page_to_page_and_back() {
     );
     assert!(files["index.html"].contains("href=\"pages/Second.html\""));
     assert!(files["journals.html"].contains("pages/") && files["pages.html"].contains("First"));
-    for (way, text) in &files {
+    for (way, text) in files.iter().filter(|(way, _)| *way != "material") {
         assert!(text.contains("script-src 'none'") && !text.contains("<script"), "{way}");
         assert!(!text.contains("href=\"/") && !text.contains("file:"), "{way}");
         assert!(!text.contains("public"), "{way}: whoever reads it sees that");
@@ -372,7 +376,8 @@ fn nothing_runs() {
          - <img src=x onerror=alert(1)>\n- ![\" onerror=\"alert(1)](../assets/a.png)\n- <iframe src=\"https://example.org\"></iframe>\n",
     )]);
     let (files, _) = drawn(&published(&small), &["assets/a.png"]);
-    for (way, text) in files {
+    // in the material it is a text like any other, and the window reads it as it reads all texts
+    for (way, text) in files.into_iter().filter(|(way, _)| way != "material") {
         for bad in ["<script", "<iframe", "href=\"javascript", "<img src=x", "\" onerror=\""] {
             assert!(!text.contains(bad), "{way} has {bad}: {text}");
         }
@@ -690,5 +695,205 @@ fn a_remark_goes_from_where_nobody_looks() {
         let (files, _) = drawn(&publication, &[]);
         assert!(leaks(&files, "kanarek").is_empty(), "{:?}", leaks(&files, "kanarek"));
         assert_eq!(files.keys().filter(|way| way.contains("Hello")).count(), 2, "{:?}", files.keys());
+    }
+}
+
+/// Of a page that is published: what its plain page doesn't show doesn't stand in the material of the live site either, and what
+/// it does show is there.
+#[test]
+fn the_live_site_says_no_more_than_the_plain_one() {
+    let hidden: &[(&str, &str)] = &[
+        ("a comment", "- seen <!-- kanarek said so -->"),
+        ("a comment over lines", "- seen\n  <!-- one\n  kanarek\n  -->"),
+        ("a line kept by a program", "- seen\n  last-modified-at:: kanarek"),
+        ("a line of Tine's that is not known", "- seen\n  tine.kanarek:: 1\n  tine.other:: kanarek"),
+        ("columns", "- {{query (task TODO)}}\n  query-properties:: [:kanarek]"),
+        ("an id", "- seen\n  id:: kanarek"),
+        (
+            "a time record",
+            "- DONE seen\n  :LOGBOOK:\n  CLOCK: [2026-01-02 Fri 10:00:07]--[2026-01-02 Fri 11:00:07] => 01:00:00 kanarek\n  :END:",
+        ),
+        ("a link's page", "- [seen]([[kanarek]])"),
+        ("a link's file", "- [seen](../assets/kanarek/a.pdf)"),
+        ("a link's folder", "- [seen](../assets/kanarek/there.pdf)"),
+        ("a link's place", "- [seen](file:///home/kanarek/a.pdf)"),
+        ("a link's words for the mouse", "- [seen](https://example.org \"kanarek\")"),
+        ("a picture's folder", "- ![seen](../assets/kanarek/there.png)"),
+        ("what stands behind a picture", "- ![seen](../assets/there.png){:width 300 :kanarek 1}"),
+        ("a drawing's folder", "- ![seen](../assets/kanarek/there.svg)"),
+        ("a macro", "- {{mine 1}}"),
+        ("a macro nobody uses", "- seen"),
+        ("a macro's argument", "- {{one seen, kanarek}}"),
+        ("code for a program", "- ```python kanarek\n  seen\n  ```"),
+        ("html", "- seen <span title=\"a\" data-x=\"kanarek\" onclick=\"kanarek()\">x</span>"),
+        ("a script", "- seen <script>kanarek()</script>"),
+        ("a query for a name", "- {{query [[kanarek]]}}"),
+        ("a query for a page", "- {{query (page \"kanarek\")}}"),
+        ("a query for a word", "- {{query \"kanarek\"}}"),
+        (
+            "a remark in a query",
+            "- #+BEGIN_QUERY\n  {:query [:find (pull ?b [*]) :where [?b :block/marker \"TODO\"]] ;; kanarek\n  }\n  #+END_QUERY",
+        ),
+        ("an embedded page", "- {{embed [[kanarek]]}}"),
+        ("a drawing that only a link leads to", "- [seen](../assets/kanarek/there.svg)"),
+        ("a drawing in html", "- seen <a href=\"../assets/kanarek/there.svg\">x</a>"),
+        (
+            "what a table leaves out",
+            "- seen\n  tine.view:: table\n\t- [u](https://kanarek.example) ![a](../assets/kanarek.png) <i title=\"kanarek\">b</i>\n\t\t- $kanarek$ <b>kanarek &kanarek;</b>\n\t\t- [d](../assets/kanarek.pdf) {{youtube-timestamp 7391}}",
+        ),
+        (
+            "a row that a filter leaves out",
+            "- seen\n  tine.view:: table\n  tine.filter:: false\n\t- kanarek <b>kanarek</b>",
+        ),
+        ("words of a reference", "- seen\n  id:: ID\n- [[((ID))][kanarek]]"),
+        (
+            "a file of a row that is only brought in",
+            "- ((ID))\n- x\n  tine.view:: table\n\t- [seen](../assets/kanarek.pdf)\n\t  id:: ID",
+        ),
+        ("a part of a query that isn't asked", "- {{query (task TODO) [[kanarek]]}}"),
+        (
+            "a part that is switched off",
+            "- TODO seen\n- {{tine-query @block and task = 'TODO' and off(page.name = 'kanarek')}}",
+        ),
+        ("a font", "- seen <span style=\"color:red; font-family:kanarek\" class=\"kanarek\" lang=\"kanarek\">x</span>"),
+        ("a day", "- {{query [[kanarek 2026-01-01]]}}"),
+        ("a word of a line that one doesn't see", "- seen\n  tine.kanarek:: 1\n- {{query [[kanarek]]}}"),
+        ("an unknown macro's name", "- seen {{renderer :todo}}\n  <!--kanarek-->"),
+    ];
+    let config = "{:journal/page-title-format \"kanarek yyyy-MM-dd\" :macros {\"mine\" \"seen [b]([[kanarek]])\" \"one\" \"$1\" \"other\" \"kanarek\"} \
+                  :property/separated-by-commas #{:kanarek} :ignored-page-references-keywords #{:kanarek}}";
+    let mut out = Vec::new();
+    for (what, text) in hidden {
+        let page = format!("public:: true\nlast-modified-at:: kanarek\n\n{text}\n").replace("ID", ID);
+        let small = Small::with(settings(config), &[("pages/Open.md", &*page), ("pages/Kanarek.md", "- x")]);
+        let there = ["kanarek/there.png", "kanarek/there.pdf", "kanarek/there.svg", "kanarek.png", "kanarek.pdf"];
+        let (files, drawn) =
+            drawn(&published(&small), &there.map(|file| ["assets/", file].concat()).each_ref().map(|f| &**f));
+        if !what.contains("folder") {
+            let gone = drawn.attachments.iter().map(|(file, _)| file).filter(|file| file.contains("kanarek"));
+            out.extend(gone.map(|file| format!("{what}: {file} goes along")));
+        }
+        out.extend(leaks(&files, "kanarek").into_iter().map(|file| format!("{what}: {file}: {}", files[&file])));
+    }
+    assert!(out.is_empty(), "{}", out.join("\n"));
+}
+
+/// The drawing is seen, its name isn't.
+#[test]
+fn a_drawing_goes_without_its_name() {
+    let open = "public:: true\nicon:: ../assets/kanarek.svg\n\n- ![seen](../assets/kanarek.svg)";
+    let (files, drawn) = drawn(&published(&Small::of(&[("pages/Open.md", open)])), &["assets/kanarek.svg"]);
+    assert!(leaks(&files, "kanarek").is_empty(), "{}", files["material"]);
+    assert_eq!(drawn.material.files.keys().collect::<Vec<_>>(), ["assets/drawing.svg"]);
+}
+
+/// Nor does it help that a page is called as a word of queries is.
+#[test]
+fn a_query_names_no_page_that_stays_at_home() {
+    for query in [
+        "{{query [[Group]]}}",
+        "{{query (and [[Done]] (task DONE))}}",
+        "{{query (page \"Group\")}}",
+        "{{query (property p 1why)}}",
+        "hello tine {{tine-query @block and page.name = 'hello group'}}",
+        "{{tine-query @block and page.name = 'Group'}}",
+        "i {{query [[İ]]}}",
+        "ai b {{query [[aİb]]}}",
+    ] {
+        let open = format!("public:: true\n\n- {query}");
+        let small = Small::of(&[("pages/Open.md", &*open), ("pages/Group.md", "- x"), ("pages/Done.md", "- x")]);
+        let (files, _) = drawn(&published(&small), &[]);
+        assert!(!files["material"].contains("query"), "{}", files["material"]);
+    }
+}
+
+/// As it is written, as long as the plain page shows all of it.
+#[test]
+fn what_is_seen_goes_along_as_it_is_written() {
+    let same: &[&str] = &[
+        "**bold** _it_ ~~no~~ ^^high^^ `code` H~2~O -> there",
+        "TODO [#A] call\nSCHEDULED: <2026-11-02 Mon .+1w>",
+        "see [[Other]] #Other [words]([[Other]]) [out](https://example.org/a%20b?c=d) <https://example.org>",
+        "((ID)) [that](((ID)))",
+        "$a^2$ and $$\\frac{a}{b}$$",
+        "```rust\nlet a = 1;\n```",
+        "> a quote\n\n1. one\n2. two",
+        "| a | b |\n|---|---|\n| 1 | 2 |",
+        "#+BEGIN_NOTE\nlook\n#+END_NOTE",
+        "a \\alpha b",
+        "kind:: book\nheading:: true\ncollapsed:: true\nbackground-color:: red",
+        "![a name](../assets/there.png){:width 300}",
+        "![](../assets/there.png){:width \"50%\"}",
+        "![](../assets/there.png){:height 20}",
+        "{{query (and (task TODO DOING) [[Other]])}}\nquery-table:: true",
+        "{{query (and (property kind book) (between -7d +7d))}}",
+        "{{embed [[Other]]}}",
+        "{{embed ((ID))}}",
+        "{{cloze covered}}",
+    ];
+    for text in same {
+        let text = text.replace("ID", ID);
+        let page = format!("public:: true\n\n- {}\n- kind:: book\n", text.replace('\n', "\n  "));
+        let other = format!("public:: true\n\n- o\n  id:: {ID}");
+        let small = Small::of(&[("pages/Open.md", &*page), ("pages/Other.md", &*other)]);
+        let (_, drawn) = drawn(&published(&small), &["assets/there.png"]);
+        let page = drawn.material.pages.iter().find(|page| page.name == "Open").unwrap();
+        assert_eq!(page.rows[1].1, text);
+    }
+}
+
+/// What the plain page passes over, and what it is made of, unlock nothing.
+#[test]
+fn what_only_the_browser_reads_is_not_seen() {
+    for (text, private) in [
+        ("![seen](../assets/there.png){:width 300, :height 9876}", "9876"),
+        ("![seen](../assets/there.png){:width -9876}", "9876"),
+        ("[seen](https://example.org){:width 9876}", "9876"),
+        ("<span title=\"depth\" class=\"b1\">seen</span>", "depth"),
+        ("> [!kanarek] Title\n- a\n  tine.view:: table\n  tine.filter:: false\n\t- kanarek", "kanarek"),
+        ("> [!kanarek] Title\n- {{query [[kanarek]]}}", "kanarek"),
+    ] {
+        let small = Small::of(&[("pages/Open.md", &*format!("public:: true\n\n- {text}"))]);
+        let (files, _) = drawn(&published(&small), &["assets/there.png"]);
+        assert!(!files["material"].contains(private), "{text}: {}", files["material"]);
+    }
+}
+
+/// Another name of a page is seen only where that says it, and a page that brings in too much says nothing.
+#[test]
+fn another_name_of_a_page_is_not_told() {
+    let many = |text: &str| format!("- {text}\n").repeat(40);
+    let other = format!("public:: true\nalias:: Kanarek\n\n{}", many("{{embed [[E1]]}}"));
+    let (first, second) = (many("{{embed [[E2]]}}"), many("x"));
+    let small = Small::of(&[
+        ("pages/Open.md", "public:: true\n\n- [seen]([[Kanarek]])"),
+        ("pages/Other.md", &*other),
+        ("pages/E1.md", &*format!("public:: true\n\n{first}")),
+        ("pages/E2.md", &*format!("public:: true\n\n{second}")),
+    ]);
+    let (files, drawn) = drawn(&published(&small), &[]);
+    assert!(drawn.too_large.contains(&"Other".to_owned()), "{:?}", drawn.too_large);
+    assert!(leaks(&files, "kanarek").is_empty(), "{}", files["material"]);
+    assert!(files["material"].contains("[seen]([[Other]])"), "{}", files["material"]);
+}
+
+/// Of two that claim one name each has it; where a file lies, is nobody's business.
+#[test]
+fn no_folder_is_told_for_a_title() {
+    for (one, other) in [
+        ("title:: 2026-01-01 <!-- x -->", "title:: 2026-01-01"),
+        ("title:: <!-- x --> Hello", "title:: Hello"),
+        ("title:: Hello", "title:: Hello"),
+        ("title:: [[Hello]] <!-- x -->", "title:: Hello"),
+    ] {
+        for is_other_private in [true, false] {
+            let other = format!("public:: {}\n{other}\n\n- two", !is_other_private);
+            let small = Small::of(&[
+                ("pages/kanarek/File.md", &*format!("public:: true\n{one}\n\n- one")),
+                ("pages/a/Other.md", &*other),
+            ]);
+            let (files, _) = drawn(&published(&small), &[]);
+            assert!(leaks(&files, "kanarek").is_empty(), "{one}: {:?}", files.keys());
+        }
     }
 }

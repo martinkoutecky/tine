@@ -241,7 +241,8 @@ export function ownNames(root: string): Plugin {
     },
     transform(code, id) {
       const file = id.replace(/\?.*$/, "");
-      if (!file.startsWith(join(root, "ui/src"))) return null;
+      // Vite writes `/` on Windows too
+      if (!file.startsWith(join(root, "ui/src").replaceAll("\\", "/"))) return null;
       if (file.endsWith(".css")) {
         const { css, wrong } = sheetOf(root, file, code, parts);
         if (wrong.length) throw new Error(wrong.map((one) => `${one.file}:${one.line}: ${one.what}`).join("\n"));

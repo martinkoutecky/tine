@@ -4,6 +4,9 @@ use std::path::{Path, PathBuf};
 
 #[cfg(unix)]
 pub(crate) use std::os::unix::net::{UnixListener as Listener, UnixStream as Stream};
+/// Windows has them too, since 2018; the standard library doesn't yet.
+#[cfg(windows)]
+pub(crate) use uds_windows::{UnixListener as Listener, UnixStream as Stream};
 
 pub(crate) struct Socket {
     pub listener: Listener,
@@ -11,15 +14,15 @@ pub(crate) struct Socket {
 }
 
 impl Socket {
-    /// Under a name nobody has had, and a short one: of a socket's whole path Linux takes 107 bytes, Apple 103.
+    /// Under a name nobody has had, and a short one: of a socket's whole path Linux and Windows take 107 bytes, Apple 103.
     pub(crate) fn new(drawers: &Path) -> Result<Self> {
         let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default();
         let name = format!("{:x}-{:x}", std::process::id(), now.as_nanos());
         let place = store::outside::socket_folder(crate::places::OURS, drawers)?.join(name);
-        let address = std::os::unix::net::SocketAddr::from_pathname(&place)
-            .map_err(|e| Error::new(e.kind(), crate::words::refused_socket_path()))?;
-        let listener =
-            Listener::bind_addr(&address).map_err(|e| Error::new(e.kind(), format!("{}: {e}", place.display())))?;
+        let listener = Listener::bind(&place).map_err(|e| match e.kind() {
+            ErrorKind::InvalidInput => Error::new(e.kind(), crate::words::refused_socket_path()),
+            kind => Error::new(kind, format!("{}: {e}", place.display())),
+        })?;
         Ok(Socket { listener, place })
     }
 

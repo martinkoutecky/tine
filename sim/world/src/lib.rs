@@ -56,6 +56,7 @@ pub mod actors;
 mod calls;
 mod choices;
 mod disk;
+pub mod errno;
 mod events;
 mod hangs;
 mod run;

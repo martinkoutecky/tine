@@ -1,13 +1,13 @@
-//! The real system, on Linux, Android and Apple's: each method is one call to it. The simulated one is `sim-world`.
+//! The real system, on Linux, Android and Apple's: each method is one call to it. Windows has a file of
+//! its own (`machine_windows`); the simulated one is `sim-world`.
 //!
 //! Paths of a held folder are walked part by part from the open folder, so that no link can lead out of it (M2), also
-//! not one that is put there in this very moment. All `unsafe` code of the store is here.
+//! not one that is put there in this very moment. All `unsafe` code of the store is here and in that other file.
 
 use crate::watch::Watch;
-use calls::{Bell, Clock, Drive, Files, Kind, Listed, Make, Notice, Open, Rename, Stat, Threads};
+use calls::{Drive, Files, Kind, Listed, Make, Notice, Open, Rename, Stat};
 use std::ffi::{CStr, CString};
 use std::fs::File;
-use std::hash::{BuildHasher, Hasher, RandomState};
 use std::io::{Error, ErrorKind, Result};
 use std::mem::MaybeUninit;
 use std::os::fd::{AsRawFd, FromRawFd, IntoRawFd, RawFd};
@@ -187,7 +187,7 @@ fn stat_of(stat: &libc::stat, writable: bool) -> Stat {
         modified: time(stat.st_mtime as i64, stat.st_mtime_nsec as i64),
         born: None,
         device: stat.st_dev as u64,
-        number: stat.st_ino as u64,
+        number: stat.st_ino as u128,
         names: stat.st_nlink as u64,
         writable,
     }
@@ -488,49 +488,22 @@ pub(crate) fn step_back() {
 #[cfg(target_vendor = "apple")]
 pub(crate) fn step_back() {}
 
-impl Clock for Machine {
-    fn now(&self) -> SystemTime {
-        SystemTime::now()
-    }
-
-    fn elapsed(&self) -> Duration {
-        // Goes on while the device sleeps (D11), unlike `Instant`.
-        #[cfg(any(target_os = "linux", target_os = "android"))]
-        const CLOCK: libc::clockid_t = libc::CLOCK_BOOTTIME;
-        #[cfg(target_vendor = "apple")]
-        const CLOCK: libc::clockid_t = libc::CLOCK_MONOTONIC;
-        let mut now = libc::timespec { tv_sec: 0, tv_nsec: 0 };
-        // SAFETY: `now` is ours. The clock exists wherever this compiles.
-        unsafe { libc::clock_gettime(CLOCK, &raw mut now) };
-        Duration::new(now.tv_sec as u64, now.tv_nsec as u32)
-    }
-
-    fn sleep(&self, time: Duration) {
-        std::thread::sleep(time);
-    }
-
-    fn random(&self) -> u64 {
-        // The standard library's keys come from the system's chance.
-        RandomState::new().build_hasher().finish()
-    }
-}
-
-impl Threads for Machine {
-    fn spawn(&self, name: &str, thread: impl FnOnce(&Machine) + Send + 'static) {
-        let system = self.clone();
-        let started = std::thread::Builder::new().name(name.into()).spawn(move || thread(&system));
-        started.expect("the system gives a thread");
-    }
-
-    fn wait(&self, bell: &Arc<Bell>, heard: u64, at_most: Duration) {
-        bell.wait(heard, at_most);
-    }
+/// Goes on while the device sleeps (D11), unlike `Instant`.
+pub(crate) fn elapsed() -> Duration {
+    #[cfg(any(target_os = "linux", target_os = "android"))]
+    const CLOCK: libc::clockid_t = libc::CLOCK_BOOTTIME;
+    #[cfg(target_vendor = "apple")]
+    const CLOCK: libc::clockid_t = libc::CLOCK_MONOTONIC;
+    let mut now = libc::timespec { tv_sec: 0, tv_nsec: 0 };
+    // SAFETY: `now` is ours. The clock exists wherever this compiles.
+    unsafe { libc::clock_gettime(CLOCK, &raw mut now) };
+    Duration::new(now.tv_sec as u64, now.tv_nsec as u32)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use calls::{read_all, write_all};
+    use calls::{Clock, read_all, write_all};
 
     const NEW: Open = Open { write: true, make: Make::New, empty: false, follow: false };
 

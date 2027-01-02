@@ -361,6 +361,7 @@ impl Tine {
         if self.authority.snapshot().revision == revision && self.all_text() == stood {
             self.idle.insert(revision);
         }
+        out.news.iter().for_each(|(_, news)| self.windows.iter().for_each(|window| window.is_decided(news)));
         out.news.iter().for_each(|(_, news)| self.brings_back(news, &there));
         out.news.iter().for_each(|(_, news)| self.comes_from_a_file(news));
         out.news.iter().for_each(|(_, news)| self.has_taken_away(news));

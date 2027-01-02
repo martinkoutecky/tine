@@ -1,8 +1,8 @@
 //! Which folder is this graph, and which drawer is its? On a real disk: folders are moved, copied, swapped and reached by links
 //! while their graph is open or closed.
 
+use conformance::system::{set_mode, symlink};
 use std::fs;
-use std::os::unix::fs::{PermissionsExt, symlink};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{Receiver, channel};
@@ -31,6 +31,7 @@ fn start(root: &Path, graph: &str) -> (Store, News, Opened) {
     try_start(root, graph).unwrap()
 }
 
+#[track_caller]
 fn next(news: &News) -> Message {
     news.recv_timeout(Duration::from_secs(60)).unwrap()
 }
@@ -44,6 +45,7 @@ fn held(text: &str) -> Held {
 }
 
 /// Writes the page, and answers with what the first try at the file has come to.
+#[track_caller]
 fn types(store: &Store, news: &News, from: Held, to: &str) -> Message {
     let errands = vec![Errand { path: page(), from, to: held(to) }];
     store.log(Entry { errands, ..Entry::default() });
@@ -55,6 +57,7 @@ fn types(store: &Store, news: &News, from: Held, to: &str) -> Message {
     }
 }
 
+#[track_caller]
 fn close(store: Store, news: &News) {
     store.close();
     while next(news) != Message::Closed {}
@@ -77,17 +80,19 @@ fn read(path: &Path) -> Option<String> {
 }
 
 /// The page of `g` that can't be saved: its words are in the log when this process ends.
+#[track_caller]
 fn leaves_something_unsaved(root: &Path) {
     let file = root.join("g/pages/a.md");
     fs::write(&file, "- old\n").unwrap();
-    fs::set_permissions(&file, fs::Permissions::from_mode(0o444)).unwrap();
+    set_mode(&file, 0o444).unwrap();
     let (store, news, _) = start(root, "g");
     assert!(matches!(types(&store, &news, held("- old\n"), "- new\n"), Message::Late(..)));
     close(store, &news);
-    fs::set_permissions(&file, fs::Permissions::from_mode(0o644)).unwrap();
+    set_mode(&file, 0o644).unwrap();
 }
 
 #[test]
+#[cfg_attr(windows, ignore = "Windows moves no folder that is open")]
 fn nothing_is_saved_in_a_folder_that_was_moved_away() {
     let root = root();
     // the tests may lie in a repository, and there a graph gets no id by itself
@@ -108,6 +113,7 @@ fn nothing_is_saved_in_a_folder_that_was_moved_away() {
 
 /// It is saved by itself once the same folder is back, with what others wrote in it meanwhile.
 #[test]
+#[cfg_attr(windows, ignore = "Windows moves no folder that is open")]
 fn a_folder_that_comes_back_is_saved_to_again() {
     let root = root();
     let (store, news, _) = start(&root, "g");
@@ -121,6 +127,7 @@ fn a_folder_that_comes_back_is_saved_to_again() {
 
 /// A folder that is emptied and removed: no page is told to be gone.
 #[test]
+#[cfg_attr(windows, ignore = "Windows moves no folder that is open")]
 fn with_the_folder_no_page_is_deleted() {
     let root = root();
     fs::write(root.join("g/pages/a.md"), "- old\n").unwrap();
@@ -220,6 +227,7 @@ fn a_copy_gets_nothing_of_the_original() {
 }
 
 #[test]
+#[cfg_attr(windows, ignore = "Windows moves no folder that is open")]
 fn what_is_kept_for_a_graph_goes_into_no_other_drawer() {
     let root = root();
     let g = root.join("g");

@@ -1,3 +1,4 @@
+use crate::name_key;
 use std::ops::Range;
 use unicode_normalization::char::is_combining_mark;
 
@@ -116,6 +117,24 @@ fn sort_of(c: char) -> Sort {
 /// Signs that are put on the character before them, and the two that join letters or keep them apart within a word.
 fn is_mark(c: char) -> bool {
     matches!(c, '\u{200c}' | '\u{200d}') || is_combining_mark(c)
+}
+
+/// The words of this text, each letter with its marks, and nothing else: to ask whether one text says what another says. Of a
+/// script without blanks a whole row is one.
+pub fn words_in(text: &str) -> impl Iterator<Item = Range<usize>> {
+    let mut at = 0;
+    std::iter::from_fn(move || {
+        let from = at + text[at..].find(char::is_alphanumeric)?;
+        let is_behind = |c: char| !c.is_alphanumeric() && !is_mark(c);
+        at = text[from..].find(is_behind).map_or(text.len(), |end| from + end);
+        Some(from..at)
+    })
+}
+
+/// As names are compared, so in small letters.
+pub fn key_words_in(text: &str) -> Vec<String> {
+    let key = name_key(text);
+    words_in(&key).map(|word| key[word].to_owned()).collect()
 }
 
 #[cfg(test)]

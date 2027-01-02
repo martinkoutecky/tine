@@ -173,5 +173,5 @@ pub use today::{ARRANGES_TODAY, Asks, TodaySection, asks_alone, sections_of_toda
 pub use used::used_in;
 pub use values::{links_in_values, value_as_read, value_painted};
 pub use web::{Web, WebForm, from_web};
-pub use words::{begins_word, is_word, parts, words};
+pub use words::{begins_word, is_word, key_words_in, parts, words, words_in};
 pub use write::{Written, write};

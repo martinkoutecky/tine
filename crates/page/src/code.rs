@@ -45,6 +45,16 @@ pub(crate) fn code_parts(text: &str, whole: Range<usize>) -> Option<CodeParts> {
     (last <= end).then_some(CodeParts { first, language, takes_language, body, in_quotes })
 }
 
+impl CodeParts {
+    /// It says nothing but, maybe, in what language: no line of it has words, and nothing else is written behind its signs.
+    pub fn is_empty(&self, text: &str) -> bool {
+        let language = &text[self.language.clone()];
+        let behind = self.language.end.max(self.first.start)..self.first.end;
+        let is_blank = |part: Range<usize>| text[part].trim().is_empty();
+        self.body.clone().is_none_or(is_blank) && is_blank(behind) && !language.contains(['`', '~'])
+    }
+}
+
 /// How long the signs are, and whether a language can follow.
 fn opening(signs: &str) -> Option<(usize, bool)> {
     for fence in ['`', '~'] {

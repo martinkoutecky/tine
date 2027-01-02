@@ -3,8 +3,9 @@
 //! just as one under which nobody has written.
 use crate::brought::Remark;
 use page::{
-    Answer, Directory, GivenId, Kept, Public, Publishing, QueryText, Settings, Snapshot, card_of, has_public_unmarked,
-    is_public, is_remark, meaning, name_key, names_said, own_name, text_without_remarks, without_remarks,
+    Answer, Day, Directory, GivenId, Kept, Public, Publishing, QueryText, Settings, Snapshot, card_of,
+    has_public_unmarked, is_public, is_remark, meaning, name_key, names_said, own_name, text_without_remarks,
+    without_remarks,
 };
 use rules::{Block, FileOf, Page, PageId, Pages};
 use std::collections::{BTreeMap, BTreeSet};
@@ -276,7 +277,9 @@ fn with_their_names<'a>(graph: &Snapshot, chosen: &[&'a Arc<Page>]) -> Vec<(&'a 
     let called = |page: &Page| {
         let names = [graph.directory.own_name_of(page.id).unwrap_or(&page.name), &page.name];
         let plain = names.iter().map(|name| text_without_remarks(name).trim().to_owned());
-        plain.into_iter().find(|name| !name.is_empty()).unwrap_or_default()
+        let name = plain.into_iter().find(|name| !name.is_empty()).unwrap_or_default();
+        // each spelling of a day is the same page
+        Day::named(&name, &graph.settings.day_title).map_or(name, |day| graph.directory.name_of_day(day))
     };
     let mut by_name: BTreeMap<String, Vec<&Page>> = BTreeMap::new();
     for page in chosen {

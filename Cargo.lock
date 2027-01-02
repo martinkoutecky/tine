@@ -104,6 +104,7 @@ name = "authority"
 version = "0.1.0"
 dependencies = [
  "acts",
+ "conformance",
  "facts",
  "foreign",
  "jiff",
@@ -732,6 +733,7 @@ name = "doors"
 version = "0.1.0"
 dependencies = [
  "authority",
+ "conformance",
  "facts",
  "git2",
  "page",
@@ -740,6 +742,7 @@ dependencies = [
  "serde_json",
  "store",
  "ts-rs",
+ "uds_windows",
 ]
 
 [[package]]
@@ -3375,6 +3378,7 @@ name = "store"
 version = "0.1.0"
 dependencies = [
  "calls",
+ "conformance",
  "libc",
  "libgit2-sys",
  "notify",
@@ -3383,6 +3387,7 @@ dependencies = [
  "sim-model",
  "sim-world",
  "unicode-normalization",
+ "windows-sys 0.61.2",
  "xxhash-rust",
  "zip",
 ]
@@ -3762,6 +3767,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "tempfile"
+version = "3.27.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
+dependencies = [
+ "fastrand",
+ "getrandom 0.4.4",
+ "once_cell",
+ "rustix",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
 name = "tendril"
 version = "0.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4087,6 +4105,17 @@ name = "typenum"
 version = "1.20.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b6f5e870be6c3b371b77fe0ee0bafb859fa4964b4404c27de1d380043c4dda20"
+
+[[package]]
+name = "uds_windows"
+version = "1.2.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f2f6fb2847f6742cd76af783a2a2c49e9375d0a111c7bef6f71cd9e738c72d6e"
+dependencies = [
+ "memoffset",
+ "tempfile",
+ "windows-sys 0.61.2",
+]
 
 [[package]]
 name = "unicode-ident"

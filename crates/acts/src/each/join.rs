@@ -91,9 +91,11 @@ impl<'a> Half<'a> {
     fn of(found: &'a Found) -> Self {
         let (text, said) = (found.block().text(), found.meaning());
         let seen = visible(found.block(), found.kind());
-        let is_empty_code =
-            |c: &page::Code| text[c.body.clone()].trim().is_empty() && text[c.lines.clone()].trim() == seen.trim();
-        let is_empty = seen.trim().is_empty() || said.code.iter().any(is_empty_code);
+        // signs that begin code and have no end yet are nothing, but what is written behind them is words
+        let is_only_signs = ["```", "~~~"].contains(&seen.trim());
+        let is_all = |c: &page::Code| text[c.lines.clone()].trim() == seen.trim();
+        let is_empty_code = || page::codes(found.block(), found.kind()).first().is_some_and(|c| c.is_empty(text));
+        let is_empty = seen.trim().is_empty() || is_only_signs || said.code.iter().any(is_all) && is_empty_code();
         let mut half = Half { found, text, said, is_empty };
         let has_properties = half.properties().next().is_some();
         half.is_empty &= !has_properties;

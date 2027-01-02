@@ -300,10 +300,11 @@ mod tests {
     #[test]
     fn the_graph_may_be_named_by_the_command() {
         let called = read(vec!["doctor".into(), "/h".into()]).unwrap_or_else(|e| panic!("{e}"));
-        assert_eq!(called.graph, PathBuf::from("/h"));
+        let folder = std::path::absolute("/h").unwrap();
+        assert_eq!(called.graph, folder);
         assert!(matches!(called.goal, Goal::Command(Call { command: Command::Doctor(_), .. })));
         let opened = read(vec!["open".into(), "/h".into(), "--page".into(), "Guide".into()]).unwrap();
-        assert_eq!(opened.graph, PathBuf::from("/h"));
+        assert_eq!(opened.graph, folder);
         assert!(
             matches!(opened.goal, Goal::Open { wants: Wants::Window(Some(Show::Page(ref p))), .. } if p == "Guide")
         );

@@ -483,6 +483,7 @@ impl Caller {
             }
             Message::Read(path, Err(why)) => {
                 self.env.say(&format!("cannot read {path}: {why:?}"));
+                self.env.sleep(Duration::from_millis(50)); // somebody may hold it
                 self.store.read(&[path]);
             }
             Message::Listed { came, .. } => {

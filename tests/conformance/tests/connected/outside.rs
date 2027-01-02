@@ -15,7 +15,7 @@ pub(super) fn listed(path: &str, target: &str) -> bool {
     let link = g.path.join(path);
     let to = link.parent().unwrap().join(target);
     g.write(to.strip_prefix(&g.path).unwrap().to_str().unwrap(), b"- target\n");
-    std::os::unix::fs::symlink(target, link).unwrap();
+    conformance::system::symlink(target, link).unwrap();
     let (tx, rx) = channel::<Message>();
     let (store, opened) = store::open(&g.path, &g.path.with_file_name("drawers"), false, tx).unwrap();
     store.close();

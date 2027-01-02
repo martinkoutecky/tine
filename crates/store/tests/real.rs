@@ -198,7 +198,7 @@ fn a_link_in_the_place_of_a_page() {
     let pages = folder.join("graph/pages");
     std::fs::create_dir_all(&pages).unwrap();
     std::fs::write(folder.join("secret"), "secret\n").unwrap();
-    std::os::unix::fs::symlink("../../secret", pages.join("0.md")).unwrap();
+    conformance::system::symlink("../../secret", pages.join("0.md")).unwrap();
     let (sender, news) = channel::<Message>();
     let (store, opened) = store::open(&folder.join("graph"), &folder.join("drawers"), false, sender).unwrap();
     assert!(!opened.files.contains(&page(0)), "a link is no page");
@@ -448,7 +448,7 @@ fn attachments_on_another_drive() {
     std::fs::create_dir(&big).unwrap();
     println!("another drive: {is_another}");
     assert_eq!(outside::attachments(&graph).unwrap(), None, "there is none yet");
-    std::os::unix::fs::symlink(&big, graph.join("assets")).unwrap();
+    conformance::system::symlink(&big, graph.join("assets")).unwrap();
     let approved = outside::attachments(&graph).unwrap().expect("it leads out");
 
     let (sender, news) = channel::<Message>();
@@ -481,9 +481,9 @@ fn parts_of_a_file_that_is_no_note() {
     std::fs::create_dir_all(folder.join("drawers")).unwrap();
     std::fs::write(folder.join("secret.png"), "secret").unwrap();
     std::fs::write(graph.join("assets/a.png"), "0123456789").unwrap();
-    std::os::unix::fs::symlink("../../secret.png", graph.join("assets/out.png")).unwrap();
-    std::os::unix::fs::symlink("../..", graph.join("assets/up")).unwrap();
-    std::os::unix::fs::symlink("assets", graph.join("inside")).unwrap();
+    conformance::system::symlink("../../secret.png", graph.join("assets/out.png")).unwrap();
+    conformance::system::symlink("../..", graph.join("assets/up")).unwrap();
+    conformance::system::symlink("assets", graph.join("inside")).unwrap();
     let (store, _) = store::open(&graph, &folder.join("drawers"), false, channel::<Message>().0).unwrap();
     let parts = store.parts();
     let read = |path: &str, from, length| {
@@ -495,12 +495,13 @@ fn parts_of_a_file_that_is_no_note() {
     assert_eq!(read("assets/a.png", 8, 4), Some(("89".into(), 10)));
     assert_eq!(read("assets/a.png", 10, 4), Some((String::new(), 10)));
     assert_eq!(read("assets/a.png", u64::MAX, u64::MAX), Some((String::new(), 10)));
-    assert_eq!(read("inside/a.png", 0, 1), Some(("0".into(), 10)));
+    // on Windows no link inside a graph is followed
+    assert_eq!(read("inside/a.png", 0, 1), (!cfg!(windows)).then(|| ("0".into(), 10)));
     for none in ["assets/none.png", "assets/in", "assets/out.png", "assets/up/secret.png"] {
         assert_eq!(read(none, 0, 10), None, "{none}");
     }
     let changed = parts.read(&FilePath::new("assets/a.png").unwrap(), 0, 0, None).unwrap().time;
-    std::fs::File::open(graph.join("assets/a.png")).unwrap().set_modified(changed + Duration::from_secs(5)).unwrap();
+    conformance::system::set_modified(graph.join("assets/a.png"), changed + Duration::from_secs(5)).unwrap();
     assert_ne!(parts.read(&FilePath::new("assets/a.png").unwrap(), 0, 0, None).unwrap().time, changed);
 }
 
@@ -516,8 +517,8 @@ fn an_attachments_folder_outside() {
     std::fs::write(folder.join("secret.png"), "secret").unwrap();
     std::fs::write(folder.join("there/a.png"), "there").unwrap();
     std::fs::write(folder.join("elsewhere/a.png"), "elsewhere").unwrap();
-    std::os::unix::fs::symlink("../secret.png", folder.join("there/out.png")).unwrap();
-    std::os::unix::fs::symlink("../there", graph.join("assets")).unwrap();
+    conformance::system::symlink("../secret.png", folder.join("there/out.png")).unwrap();
+    conformance::system::symlink("../there", graph.join("assets")).unwrap();
     let (store, _) = store::open(&graph, &folder.join("drawers"), false, channel::<Message>().0).unwrap();
     let parts = store.parts();
     let there = store::outside::attachments(&graph).unwrap().unwrap();
@@ -529,6 +530,6 @@ fn an_attachments_folder_outside() {
     assert_eq!(read("assets/a.png", Some(&there)), Some("there".into()));
     assert_eq!(read("assets/out.png", Some(&there)), None);
     std::fs::remove_file(graph.join("assets")).unwrap();
-    std::os::unix::fs::symlink("../elsewhere", graph.join("assets")).unwrap();
+    conformance::system::symlink("../elsewhere", graph.join("assets")).unwrap();
     assert_eq!(read("assets/a.png", Some(&there)), None, "it leads elsewhere now");
 }

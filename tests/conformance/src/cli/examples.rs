@@ -4,10 +4,11 @@ use std::collections::BTreeMap;
 
 use serde_json::{json, Value};
 
-use super::harness::{link, Graph, Tine};
+use super::harness::{Graph, Tine};
 use crate::dates;
 use crate::fixtures::{self, Get};
 use crate::report::{same, Check, Fail, Report};
+use crate::system::symlink;
 
 pub fn run(tine: &Tine, report: &mut Report) {
     graphs(tine, report);
@@ -267,7 +268,7 @@ fn names(tine: &Tine, report: &mut Report) {
                     let at = g.path.join(path);
                     std::fs::create_dir_all(at.parent().unwrap()).unwrap();
                     std::fs::write(at.with_file_name(target), "- x\n").unwrap();
-                    link(target.as_ref(), &at);
+                    symlink(target, at).unwrap();
                 }
                 None => g.write(path, b"- x\n"),
             }

@@ -6,9 +6,10 @@ use std::process::Command;
 use serde_json::Value;
 
 use super::commands::{kind, shape, ID};
-use super::harness::{block, handle, set_mode, Graph, How, Tine};
+use super::harness::{block, handle, Graph, How, Tine};
 use crate::dates;
 use crate::report::{same, Check, Fail, Report};
+use crate::system::set_mode;
 
 const CONFIG: (&str, &str) = ("logseq/config.edn", "{:file/name-format :triple-lowbar}\n");
 
@@ -230,14 +231,14 @@ pub fn run(tine: &Tine, report: &mut Report) {
     report.case("cli/exit/write-cannot-be-made-safe", || {
         let g = page(tine, "- a\n");
         let dir = g.path.join("pages");
-        set_mode(&dir, 0o555);
+        set_mode(&dir, 0o555).unwrap();
         if std::fs::write(dir.join("probe"), b"").is_ok() {
             return Err(Fail::Skip("this user may write to a folder without write permission".into()));
         }
-        set_mode(&dir.join("P.md"), 0o444);
+        set_mode(dir.join("P.md"), 0o444).unwrap();
         let before = g.tree();
         let o = g.run(&["add", "x", "--page", "P"]).exit(7)?;
-        set_mode(&dir, 0o755);
+        set_mode(&dir, 0o755).unwrap();
         g.only_changed(&before, &[]).map_err(|e| o.wrong(e))
     });
 

@@ -309,7 +309,7 @@ mod tests {
             assert_eq!(file(&running, &format!("{none}?{is}"), None), Err(NoFile::Nothing), "{none}");
         }
         #[cfg(unix)]
-        std::os::unix::fs::symlink(folder.join("a.png"), graph.join("assets/led away.png")).unwrap();
+        conformance::system::symlink(folder.join("a.png"), graph.join("assets/led away.png")).unwrap();
         let copied = |path: &str| picture(&running, &graph, path).map(|(_, kind)| kind);
         assert_eq!(copied("assets/a/ž b.PNG"), Some("image/png"));
         for none in ["pages/a.png", "assets/none.png", "assets/long.wav", "assets/led away.png", "../a.png"] {

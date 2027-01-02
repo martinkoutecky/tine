@@ -1,7 +1,7 @@
 //! What can't be read costs only itself: a damaged part of the log, a closed trash.
 
+use conformance::system::set_mode;
 use std::fs;
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{Receiver, channel};
@@ -66,8 +66,7 @@ fn names(folder: &Path, ending: &str) -> Vec<String> {
 
 fn may_write(root: &Path, may: bool) {
     for name in ["a", "b"] {
-        let mode = fs::Permissions::from_mode(if may { 0o644 } else { 0o444 });
-        fs::set_permissions(root.join(format!("g/pages/{name}.md")), mode).unwrap();
+        set_mode(root.join(format!("g/pages/{name}.md")), if may { 0o644 } else { 0o444 }).unwrap();
     }
 }
 
@@ -115,12 +114,13 @@ fn what_was_typed_after_the_damage_is_saved_and_the_rest_is_kept() {
 
 /// A page whose name has a backslash comes back from the trash as well.
 #[test]
+#[cfg_attr(windows, ignore = "no folder can be closed there by a mode")]
 fn a_closed_trash_closes_nothing_else() {
     let root = root();
     let trash = root.join("g/logseq/.recycle");
     fs::create_dir_all(&trash).unwrap();
     fs::write(root.join("g/pages/a.md"), "- one\n").unwrap();
-    fs::set_permissions(&trash, fs::Permissions::from_mode(0o000)).unwrap();
+    set_mode(&trash, 0o000).unwrap();
     let (store, news, opened) = start(&root);
     assert!(opened.files.iter().any(|file| *file == page("a")));
     types(&store, &news, "a", "- one\n", "- two\n");
@@ -129,7 +129,7 @@ fn a_closed_trash_closes_nothing_else() {
         next(&news);
     }
     close(store, &news);
-    fs::set_permissions(&trash, fs::Permissions::from_mode(0o755)).unwrap();
+    set_mode(&trash, 0o755).unwrap();
     assert_eq!(fs::read_to_string(root.join("g/pages/a.md")).unwrap(), "- two\n");
     assert!(was_of("pages_a\\b.md").is_some() && was_of("a/b.md").is_none());
 }

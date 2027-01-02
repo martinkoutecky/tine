@@ -2,9 +2,12 @@
 //! says what they are: the simulated world implements them (`sim-world`, `Env`), and so does the real system (`store`,
 //! `machine`). No code here makes one.
 //!
-//! Errors are `std::io::Error` with the system's number, because programs decide by it (EINVAL for a refused
-//! flag, EEXIST for a name that is taken). A method never hides a second system call behind it that another
+//! Errors are `std::io::Error` as the system gives them; a program decides by their kind, or asks `errors`. In the words of
+//! Unix below: EINVAL for a refused flag, EEXIST for a name that is taken. A method never hides a second system call behind it that another
 //! program could get in front of; what needs several calls is written with several.
+
+mod errors;
+pub use errors::*;
 
 use std::io::{ErrorKind, Result};
 use std::path::Path;
@@ -175,8 +178,8 @@ pub struct Stat {
     /// The time the file was made, where the system knows it.
     pub born: Option<SystemTime>,
     pub device: u64,
-    /// The number of the file on its device (inode, file id).
-    pub number: u64,
+    /// The number of the file on its device (inode; Windows' file id, which has 128 bits).
+    pub number: u128,
     /// How many names the file has.
     pub names: u64,
     pub writable: bool,

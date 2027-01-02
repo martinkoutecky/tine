@@ -98,6 +98,8 @@ graphs.stillUnsaved = {graph} 中尚未保存：{pages}。只要图谱开着，T
 graph.which = 请指定一个文件夹。
 # en: There is no folder {folder}
 graph.noFolder = 没有文件夹 {folder}
+# en: {folder} lies inside Linux (WSL). If a program there writes while Tine is open, files can be damaged. Better keep the notes in a folder of Windows; Linux reaches it under /mnt/c. To open it all the same, choose it once more.
+graph.insideLinux = {folder} 位于 Linux（WSL）内部。如果 Tine 打开时那里有程序写入，文件可能会损坏。最好把笔记放在 Windows 的文件夹中；Linux 可以通过 /mnt/c 访问它。若仍要打开，请再选择一次。
 # en: {folder} can't be read: {why}
 graph.unread = 无法读取 {folder}：{why}
 # en: {folder} is a database graph of Logseq. Tine works with graphs of Markdown and Org files.

@@ -373,6 +373,14 @@ mod tests {
     #[test]
     fn classifies_graph_outside_and_web_pdf_links() {
         let graph = Path::new("/tmp/my-graph");
+        // the ways outside are written as the system does
+        let classify = |graph: &Path, address: &str| {
+            let mut link = classify(graph, address)?;
+            if let (true, PdfFile::Outside(path)) = (cfg!(windows), &mut link.file) {
+                *path = path.replace('\\', "/");
+            }
+            Some(link)
+        };
         assert_eq!(
             classify(graph, "../assets/Attention.pdf"),
             Some(PdfLink { file: PdfFile::Graph("assets/Attention.pdf".into()), page: None })

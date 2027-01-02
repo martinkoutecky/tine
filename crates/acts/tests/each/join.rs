@@ -412,3 +412,35 @@ fn the_properties_of_the_page_join_with_nothing() {
     g.does(What::Join(Join { page: PAGE, upper: Some(blocks[0]), lower: blocks[1] }));
     assert_eq!(g.text(), "-\n- x:: 1\n- a\n");
 }
+
+/// What is written behind the signs of a code block without an end is words, and what is behind the language, too.
+#[test]
+fn only_code_without_words_goes_as_an_empty_block_does() {
+    for (row, is) in [
+        ("```foo```", "- ab\n  ```foo```\n"),
+        ("```foo", "- ab\n  ```foo\n"),
+        ("~~~foo~~~", "- ab\n  ~~~foo~~~\n"),
+        ("```two words\n  ```", "- ab\n  ```two words\n  ```\n"),
+        ("```foo```\n  ```", "- ab\n  ```foo```\n  ```\n"),
+        ("```", "- ab\n"),
+        ("```\n  ```", "- ab\n"),
+        ("```rust\n  ```", "- ab\n"),
+        ("```rust\n\n  ```", "- ab\n"),
+        ("#+BEGIN_SRC rust\n  #+END_SRC", "- ab\n"),
+    ] {
+        let mut g = Graph::of(&format!("- ab\n- {row}\n"));
+        let ids: Vec<_> = g.pages.get(PAGE).unwrap().blocks().map(|b| b.id).collect();
+        g.does(What::Join(Join { page: PAGE, upper: Some(ids[0]), lower: ids[1] }));
+        assert_eq!(g.text(), is, "{row:?} came to the row above");
+        // and the same where it stands above
+        let mut g = Graph::of(&format!("- {row}\n- cd\n"));
+        let ids: Vec<_> = g.pages.get(PAGE).unwrap().blocks().map(|b| b.id).collect();
+        g.does(What::Join(Join { page: PAGE, upper: Some(ids[0]), lower: ids[1] }));
+        assert_eq!(
+            g.text().contains("foo") || g.text().contains("two words"),
+            is != "- ab\n",
+            "{row:?}: {:?}",
+            g.text()
+        );
+    }
+}

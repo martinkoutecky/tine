@@ -627,6 +627,19 @@ pub(crate) fn graph_gone(language: InLanguage) -> String {
     }
     .into()
 }
+pub(crate) fn graph_inside_linux(language: InLanguage, folder: &str) -> String {
+    match language {
+        InLanguage::English => format!(
+            "{folder} lies inside Linux (WSL). If a program there writes while Tine is open, files can be damaged. Better keep the notes in a folder of Windows; Linux reaches it under /mnt/c. To open it all the same, choose it once more."
+        ),
+        InLanguage::Chinese => format!(
+            "{folder} 位于 Linux（WSL）内部。如果 Tine 打开时那里有程序写入，文件可能会损坏。最好把笔记放在 Windows 的文件夹中；Linux 可以通过 /mnt/c 访问它。若仍要打开，请再选择一次。"
+        ),
+        InLanguage::Persian => format!(
+            "{folder} درون لینوکس (WSL) است. اگر هنگام باز بودن Tine برنامه‌ای در آنجا بنویسد، ممکن است فایل‌ها آسیب ببینند. بهتر است یادداشت‌ها را در پوشه‌ای از ویندوز نگه دارید؛ لینوکس از راه ‎/mnt/c به آن دسترسی دارد. اگر باز هم می‌خواهید آن را باز کنید، یک بار دیگر انتخابش کنید."
+        ),
+    }
+}
 pub(crate) fn graph_name_taken(language: InLanguage, folder: &str) -> String {
     match language {
         InLanguage::English => format!(
@@ -1462,6 +1475,7 @@ pub(crate) fn of_site(language: InLanguage, key: &str) -> &'static str {
         "reference.isGone" => ["this block is gone", "此块已不存在", "این بلوک دیگر وجود ندارد"],
         "seek.ofBlocks" => ["Blocks", "块", "بلوک‌ها"],
         "seek.ofPages" => ["Pages", "页面", "صفحه‌ها"],
+        "site.answerThere" => ["Answer on the plain page", "Answer on the plain page", "Answer on the plain page"],
         "site.favourites" => ["Favorites", "收藏", "علاقه‌مندی‌ها"],
         "site.journals" => ["Journals", "日志", "روزنگار"],
         "site.linksBack" => ["Links to this page", "链接到此页的内容", "پیوندها به این صفحه"],

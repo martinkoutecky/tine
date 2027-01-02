@@ -15,5 +15,11 @@ serde_json.workspace = true
 store.workspace = true
 ts-rs.workspace = true
 
+[target.'cfg(windows)'.dependencies]
+uds_windows.workspace = true
+
+[dev-dependencies]
+conformance = { path = "../../tests/conformance" }
+
 [lints]
 workspace = true

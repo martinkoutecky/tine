@@ -7,17 +7,18 @@
 //! way of one text into its file (D3, D5), `log` the files of the log and `line` what stands in them, `drawer` Tine's own
 //! folder, `graph` the user's, `eyes` looks, `add` puts in files, `trash` lists what was deleted and brings it back, `part`
 //! reads parts of them, `backup` copies all notes, `history` keeps what stood in the files. `guide` makes the
-//! Guide. `machine` is the real system, and `watch` its notices; the simulator is another.
+//! Guide. `machine` is the real system (Windows: `machine_windows`), `clock` its time and threads, and `watch` its
+//! notices; the simulator is another.
 
 mod add;
 mod backup;
+mod clock;
 mod desk;
 mod drawer;
 mod errand;
 mod eyes;
 mod git_files;
 mod graph;
-#[cfg(unix)]
 mod guide;
 mod history;
 mod inventory;
@@ -25,19 +26,16 @@ pub use inventory::Inventory;
 mod lanes;
 mod line;
 mod log;
-#[cfg(unix)]
+#[cfg_attr(windows, path = "machine_windows.rs")]
 mod machine;
 mod opening;
-#[cfg(unix)]
 pub mod outside;
 mod part;
-#[cfg(unix)]
 mod site;
 mod text;
 mod trash;
 mod unused;
 pub use unused::Named;
-#[cfg(unix)]
 mod watch;
 mod words;
 
@@ -81,7 +79,6 @@ pub struct Store {
 }
 
 /// Opens a graph on this computer. `drawers`: Tine's folder of drawers. Messages go to `queue` from now on.
-#[cfg(unix)]
 pub fn open<M: From<Message> + Send + 'static>(
     graph: &Path,
     drawers: &Path,
@@ -97,7 +94,6 @@ pub fn open<M: From<Message> + Send + 'static>(
 }
 
 /// For the tests of the whole app, which want to see what is there while a file is saved, and what comes after ten minutes.
-#[cfg(unix)]
 fn asked_ms(name: &str) -> Option<Duration> {
     let asked = std::env::var(name).ok().filter(|_| cfg!(debug_assertions))?;
     asked.parse().ok().map(Duration::from_millis)

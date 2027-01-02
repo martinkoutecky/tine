@@ -7,7 +7,7 @@ use crate::eyes::is_left_out;
 use crate::log::is_missing;
 use crate::machine::Machine;
 use calls::{Files, Kind, Notice};
-use notify::event::EventKindMask;
+use notify::event::{EventKindMask, ModifyKind};
 use notify::{EventKind, RecommendedWatcher, RecursiveMode, WatchPathConfig, Watcher};
 use std::collections::VecDeque;
 use std::io::{Error, ErrorKind, Result};
@@ -16,8 +16,8 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
-/// Apple's systems tell of everything below a folder without going through it.
-const TELLS_OF_ALL_BELOW: bool = cfg!(target_vendor = "apple");
+/// Apple's systems and Windows tell of everything below a folder without going through it.
+const TELLS_OF_ALL_BELOW: bool = cfg!(any(target_vendor = "apple", windows));
 
 pub(crate) struct Watch {
     /// As the program named it, and where it really is.
@@ -50,8 +50,11 @@ impl Watch {
 
     pub(crate) fn next(&self, machine: &Machine, wait: Duration) -> Option<Notice> {
         let mut ear = self.ear();
-        if ear.waiting.is_empty() {
+        while ear.waiting.is_empty() {
             let event = ear.events.recv_timeout(wait).ok()??;
+            if event.as_ref().is_ok_and(|event| self.is_of_a_folder(machine, event)) {
+                continue;
+            }
             let may_be_new = event.as_ref().map_or(true, |event| brings_a_folder(&event.kind));
             for notice in notices_of(event, &self.place) {
                 // Before the notice is handed on: whoever looks at the new folder then misses nothing that comes later.
@@ -67,6 +70,16 @@ impl Watch {
             }
         }
         ear.waiting.pop_front()
+    }
+
+    /// Windows says too that a folder has changed when something in it has, which it names besides. Whoever heard that would go
+    /// through the whole folder after each page that is saved.
+    fn is_of_a_folder(&self, machine: &Machine, event: &notify::Event) -> bool {
+        let is_folder = |path: &PathBuf| {
+            let stat = path.strip_prefix(&self.place).map(|path| machine.stat(&self.folder.join(path)));
+            matches!(stat, Ok(Ok(stat)) if stat.kind == Kind::Folder)
+        };
+        cfg!(windows) && event.kind == EventKind::Modify(ModifyKind::Any) && event.paths.iter().all(is_folder)
     }
 
     pub(crate) fn wake(&self) {
@@ -114,12 +127,15 @@ impl Watch {
 
 /// Also a folder that was closed to us and is open now.
 fn brings_a_folder(kind: &EventKind) -> bool {
-    use notify::event::ModifyKind::{Metadata, Name};
+    use ModifyKind::{Metadata, Name};
     matches!(kind, EventKind::Create(_) | EventKind::Modify(Name(_) | Metadata(_)))
 }
 
 fn notices_of(event: notify::Result<notify::Event>, below: &Path) -> Vec<Notice> {
-    let at = |path: &PathBuf| path.strip_prefix(below).map_or(Notice::Everywhere, |path| Notice::At(path.into()));
+    // in a graph the parts of a path are parted by `/`
+    let plain =
+        |path: &Path| path.to_str().filter(|_| cfg!(windows)).map_or(path.into(), |p| p.replace('\\', "/").into());
+    let at = |path: &PathBuf| path.strip_prefix(below).map_or(Notice::Everywhere, |path| Notice::At(plain(path)));
     match event {
         Ok(event) if event.need_rescan() => vec![Notice::Everywhere],
         Ok(event) => event.paths.iter().map(at).collect(),

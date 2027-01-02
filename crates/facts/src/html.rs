@@ -241,7 +241,7 @@ impl Html<'_> {
             return self.out.push_str(&format!("<img data-file=\"{escaped}\" alt=\"{label}\"{own}>"));
         };
         self.out.push_str(&match site.of_file(file) {
-            Attached::At(address) | Attached::Drawn(address) => {
+            Attached::At(address) | Attached::Drawn { address, .. } => {
                 format!("<img src=\"{}\" alt=\"{label}\" loading=\"lazy\"{own}>", escape(&address, true))
             }
             Attached::Missing => format!("<span class=\"missing\">{label}</span>"),
@@ -471,7 +471,7 @@ impl Html<'_> {
     fn own_html(&mut self, own: &WrittenHtml) {
         let site = self.site();
         let file = |address: &str| match site?.of_file(&attachment(address)?.0) {
-            Attached::At(way) | Attached::Drawn(way) => Some(way),
+            Attached::At(way) | Attached::Drawn { address: way, .. } => Some(way),
             Attached::Missing => None,
         };
         self.out.push_str(&harmless(&own.html, own.is_meant, self.in_link, &file));
@@ -556,7 +556,7 @@ impl Html<'_> {
                 let site = self.site();
                 let to = attachment(address).zip(site).and_then(|((file, place), site)| match site.of_file(&file) {
                     Attached::At(to) => Some(to + &place),
-                    Attached::Drawn(_) | Attached::Missing => None,
+                    Attached::Drawn { .. } | Attached::Missing => None,
                 });
                 return self.leading("mark Address", to, |html| html.inline(words, inner, rest));
             }
@@ -649,7 +649,7 @@ impl Html<'_> {
                         let to = escape(&to, true);
                         format!("<{tag} controls preload=\"none\" src=\"{to}\" title=\"{label}\"></{tag}>")
                     }
-                    Attached::Drawn(_) | Attached::Missing => format!("<span class=\"missing\">{label}</span>"),
+                    Attached::Drawn { .. } | Attached::Missing => format!("<span class=\"missing\">{label}</span>"),
                 });
             }
             // nothing plays there: what it is called

@@ -84,6 +84,14 @@ impl PropertyName {
         self.whose() == Some(Whose::OfBlock)
     }
 
+    /// Kept by programs, but what a reader sees goes by it: how it looks, folds and is arranged, and what a comment is about.
+    /// Whatever isn't named here may hold anything.
+    pub fn is_drawn_by(&self) -> bool {
+        let name = self.as_page();
+        let of_a_view = name.strip_prefix("tine.").map(|n| n.trim_start_matches("page-").trim_start_matches("block-"));
+        DRAWN_BY.contains(&name) || of_a_view.is_some_and(|name| VIEW.contains(&name))
+    }
+
     /// Belonged to its block alone, and goes when that is joined to another (02). Every other line comes along, or the join is
     /// refused.
     pub fn goes_with_its_block(&self) -> bool {
@@ -197,6 +205,24 @@ const GOES: [&str; 19] = [
     "query-table",
     "tine.author",
     "updated-at",
+];
+
+const DRAWN_BY: [&str; 15] = [
+    "background-color",
+    "collapsed",
+    "heading",
+    "id",
+    "logseq.order-list-type",
+    "query-properties",
+    "query-sort-by",
+    "query-sort-desc",
+    "query-table",
+    "tine.author",
+    "tine.date",
+    "tine.direction",
+    "tine.icon",
+    "tine.quote",
+    "tine.resolved",
 ];
 
 /// The same of a table, board or grid, behind `tine.`; for one of the two parts of an answer with `page-` or `block-` (08, 09).

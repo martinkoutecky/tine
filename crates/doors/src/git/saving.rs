@@ -4,10 +4,10 @@ use super::keeper::Keeper;
 use super::save::{Attempt, Of, Stop};
 use super::{GitAction, GitStatus, History};
 use authority::Running;
+use conformance::system::{set_mode, symlink};
 use git2::Oid;
 use std::collections::BTreeMap;
 use std::fs;
-use std::os::unix::fs::{PermissionsExt, symlink};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::mpsc::{Receiver, channel};
@@ -18,6 +18,11 @@ fn folder() -> PathBuf {
     let one = all.join(store::outside::new_id());
     fs::create_dir_all(&one).unwrap();
     one.canonicalize().unwrap()
+}
+
+/// As Git takes it: not the way Windows itself writes a path.
+fn plain(path: &Path) -> String {
+    path.display().to_string().trim_start_matches(r"\\?\").to_owned()
 }
 
 /// A repository, and a graph in it or in a folder of it.
@@ -34,6 +39,7 @@ impl Repo {
     fn with(graph: &str) -> Self {
         let top = folder();
         git(&top, &["init", "-q", "-b", "main"]);
+        git(&top, &["config", "core.symlinks", "true"]); // Git for Windows begins without
         git(&top, &["config", "user.name", "Writer"]);
         git(&top, &["config", "user.email", "writer@example.org"]);
         let repo = Self::at(top.clone(), top.join(graph));
@@ -109,7 +115,7 @@ fn all_that_is_there_and_nothing_twice() {
     r.put("pages/é a.md", "- ž\r\n");
     r.put("assets/book.pdf", vec![0xfb; 3 << 20]);
     r.put("run.sh", "#!/bin/sh\n");
-    fs::set_permissions(r.graph.join("run.sh"), fs::Permissions::from_mode(0o755)).unwrap();
+    set_mode(r.graph.join("run.sh"), 0o755).unwrap();
     symlink("pages/A.md", r.graph.join("link")).unwrap();
     for left_out in [".syncthing.a.tmp", "logseq/.recycle/1", "logseq/.tine-tmp/1", "pages/A.md~", ".DS_Store"] {
         r.put(left_out, "private");
@@ -184,7 +190,7 @@ fn a_second_work_tree_and_a_submodule() {
     let r = Repo::new();
     let list = fs::read(r.top.join(".git/index")).unwrap();
     let other = folder().join("other");
-    r.git(&["worktree", "add", "-q", "-b", "other", other.to_str().unwrap()]);
+    r.git(&["worktree", "add", "-q", "-b", "other", &plain(&other)]);
     let w = Repo::at(other.clone(), other);
     w.put("pages/B.md", "b");
     w.save().unwrap().unwrap();
@@ -193,7 +199,7 @@ fn a_second_work_tree_and_a_submodule() {
     assert_eq!(r.commits(), "1");
 
     let (around, inside) = (Repo::new(), Repo::new());
-    around.git(&["-c", "protocol.file.allow=always", "submodule", "add", "-q", inside.top.to_str().unwrap(), "notes"]);
+    around.git(&["-c", "protocol.file.allow=always", "submodule", "add", "-q", &plain(&inside.top), "notes"]);
     around.git(&["commit", "-qm", "with notes"]);
     let at = around.top.join("notes");
     let s = Repo::at(at.clone(), at);
@@ -250,9 +256,14 @@ fn what_git_would_ask_or_run_is_refused() {
     let hook = r.top.join(".git/hooks/post-commit");
     fs::create_dir_all(hook.parent().unwrap()).unwrap();
     fs::write(&hook, "#!/bin/sh\n").unwrap();
-    fs::set_permissions(&hook, fs::Permissions::from_mode(0o755)).unwrap();
-    assert_eq!(r.save(), Err(Stop::Hook(hook.display().to_string())));
-    fs::set_permissions(&hook, fs::Permissions::from_mode(0o644)).unwrap();
+    set_mode(&hook, 0o755).unwrap();
+    let Err(Stop::Hook(named)) = r.save() else { panic!("the hook would not run") };
+    assert_eq!(plain(Path::new(&named)), plain(&hook));
+    if cfg!(windows) {
+        fs::remove_file(&hook).unwrap(); // every file is a program there
+    } else {
+        set_mode(&hook, 0o644).unwrap();
+    }
     r.git(&["config", "commit.gpgsign", "true"]);
     assert_eq!(r.save(), Err(Stop::Signed));
     r.git(&["config", "commit.gpgsign", "false"]);
@@ -346,15 +357,15 @@ fn an_act_has_a_commit_of_its_own() {
 fn what_cant_be_read_is_not_recorded_as_gone() {
     let r = Repo::new();
     let pages = r.graph.join("pages");
-    fs::set_permissions(&pages, fs::Permissions::from_mode(0o000)).unwrap();
+    set_mode(&pages, 0o000).unwrap();
     if fs::read_dir(&pages).is_err() {
         r.put("other", "1");
         let saved = r.save();
-        fs::set_permissions(&pages, fs::Permissions::from_mode(0o755)).unwrap();
+        set_mode(&pages, 0o755).unwrap();
         assert!(!matches!(saved, Ok(Some(_))) || r.git(&["ls-files", "pages"]) == "pages/A.md\n", "{saved:?}");
         assert_eq!(r.git(&["ls-tree", "-r", "--name-only", "HEAD", "pages"]), "pages/A.md\n");
     }
-    fs::set_permissions(&pages, fs::Permissions::from_mode(0o755)).unwrap();
+    set_mode(&pages, 0o755).unwrap();
     // a page's folder that has become a repository of its own
     git(&pages, &["init", "-q"]);
     let _ = r.save();
@@ -492,7 +503,8 @@ fn only_the_repository_that_was_named() {
     assert_eq!((made.top, made.is_part), (graph.display().to_string(), false));
     assert_eq!(git(&graph, &["log", "--format=%s"]), "Tine: initial graph\n", "one, with .gitignore in it");
     assert!(git(&graph, &["ls-files"]).contains(".gitignore"));
-    assert_eq!(git(&graph, &["branch", "--show-current"]), "main\n");
+    let usual = git2::Config::open_default().unwrap().get_string("init.defaultbranch").unwrap_or("main".into());
+    assert_eq!(git(&graph, &["branch", "--show-current"]), format!("{usual}\n"));
     // his own is gone: what lies around it was never agreed to
     fs::write(around.top.join(".gitignore"), "").unwrap();
     fs::rename(graph.join(".git"), folder().join("away")).unwrap();

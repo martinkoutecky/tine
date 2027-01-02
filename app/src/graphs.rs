@@ -127,7 +127,8 @@ pub(crate) fn begins(app: &AppHandle, first: First) -> tauri::Result<()> {
         }
         First::Choice(failed) => {
             app.manage(graphs(app).choice(failed));
-            let choice = WebviewWindowBuilder::new(app, CHOICE, WebviewUrl::App("choosing.html".into()));
+            let choice = WebviewWindowBuilder::new(app, CHOICE, WebviewUrl::App("choosing.html".into()))
+                .browser_accelerator_keys(false);
             let choice = crate::looks::worn(app, choice, &graphs(app).dress());
             let made = choice.title("Tine Next").inner_size(860.0, 620.0).build()?;
             crate::sizes(made.as_ref());

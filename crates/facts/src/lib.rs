@@ -13,6 +13,7 @@ mod heads;
 mod html;
 mod lens;
 mod lists;
+mod material;
 mod names;
 mod narrowed;
 /// Chinese names found by Pinyin. Public for its tests alone.
@@ -40,6 +41,7 @@ pub use answer::{
 pub use asked::{Asked, Liking, answer, answer_and};
 pub use brought::AnswerLabels;
 pub use lists::{Lists, Meanwhile};
+pub use material::{Material, MaterialPage, OfSettings};
 pub use print::{PrintLabels, PrintPage, PrintState, Printable};
 pub use publication::{AllOfIt, NotPublished, Publication, Selected, StandingQuery, View};
 pub use query::Clock;

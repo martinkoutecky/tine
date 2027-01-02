@@ -111,6 +111,8 @@ fn start_serve(graph: &Path) -> Result<(), Failure> {
     serve.arg("serve").arg(graph).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
     #[cfg(unix)]
     std::os::unix::process::CommandExt::process_group(&mut serve, 0); // Ctrl+C ends the command, not `serve`
+    #[cfg(windows)]
+    std::os::windows::process::CommandExt::creation_flags(&mut serve, 0x0800_0200); // the same, and no window of its own
     let mut serve = serve.spawn().map_err(failed)?;
     let mut line = String::new();
     if let Some(out) = serve.stdout.take() {
