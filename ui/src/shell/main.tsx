@@ -90,6 +90,8 @@ const notices = new Notices(kept, {
   undelete: (page) => core.tell({ Undelete: page }),
   restore: (backup) => askToRestore(frame, backup),
   leaveRestoreCut: () => core.tell("LeaveRestoreCut"),
+  leaveFirstCopy: () => core.tell("LeaveFirstCopy"),
+  showBackups: () => core.tell("ShowBackups"),
   takeBack: (step) => hand.here().column.wish({ OfCore: { Undo: { page: null, step } } }),
   whenLinksLead: (ids, does) =>
     core.ask({ Quotes: { ids: [...ids] } }, ids.length, (answer) => {
@@ -151,6 +153,7 @@ const around: Around = {
   shelves: hearShelves,
   wouldRestore: hearWouldRestore,
   restoreCut: (cut) => notices.restoreCut(cut),
+  firstCopy: (stands) => notices.firstCopy(stands),
   oldTexts: hearOldTexts,
   oldText: hearOldText,
   emptied: (how) => hearEmptied(frame, how, (what) => notices.put("emptied", what)),

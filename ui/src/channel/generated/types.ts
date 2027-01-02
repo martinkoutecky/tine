@@ -1079,6 +1079,8 @@ with: Array<PageName>,
  */
 without: Array<PageName>, };
 
+export type FirstCopy = { "Whole": { folder: string, missing: Array<string>, links: Array<string>, } } | { "Stuck": { why: string, has_notes: boolean, } };
+
 /**
  * Hides what stands under some blocks, and shows it under others; one step, also for a whole page.
  */
@@ -1118,7 +1120,7 @@ export type FromWindow = { "Measure": { activity: "Opening" | "Window" | "Search
 /**
  * What this number asked is not shown any more; what was found for it is used if that serves this one.
  */
-instead_of: number | null, } } | { "AskedNoMore": number } | { "DoAnswersStand": number } | "Given" | { "LastNumber": { request: number, number: number, } } | "Without" | { "Undelete": PageId } | { "FileShown": string } | { "FileShownNoMore": string } | { "BringsNoMore": number } | { "ClosesBehind": Array<string> } | { "CallOff": number } | { "Approve": string } | { "NotHere": string } | { "LeavesOffered": number } | "KeptTexts" | "Backups" | { "Shelves": string | null } | { "WouldDelete": PageId } | { "WouldRestore": BackupId } | "LeaveRestoreCut" | { "OldTexts": PageId } | { "OldText": [PageId, OldText] } | "LooksNoMore" | { "Empty": PageId | null } | { "LookedBack": PageId } | "ShowBackups" | "ShowDiagnostics" | { "Forget": KeptId } | "Trash" | { "FromTrash": string } | "Copied" | { "InFront": boolean } | { "Arranged": { 
+instead_of: number | null, } } | { "AskedNoMore": number } | { "DoAnswersStand": number } | "Given" | { "LastNumber": { request: number, number: number, } } | "Without" | { "Undelete": PageId } | { "FileShown": string } | { "FileShownNoMore": string } | { "BringsNoMore": number } | { "ClosesBehind": Array<string> } | { "CallOff": number } | { "Approve": string } | { "NotHere": string } | { "LeavesOffered": number } | "KeptTexts" | "Backups" | { "Shelves": string | null } | { "WouldDelete": PageId } | { "WouldRestore": BackupId } | "LeaveRestoreCut" | "LeaveFirstCopy" | { "OldTexts": PageId } | { "OldText": [PageId, OldText] } | "LooksNoMore" | { "Empty": PageId | null } | { "LookedBack": PageId } | "ShowBackups" | "ShowDiagnostics" | { "Forget": KeptId } | "Trash" | { "FromTrash": string } | "Copied" | { "InFront": boolean } | { "Arranged": { 
 /**
  * The one with a name that it has, or had when this was so.
  */
@@ -1740,7 +1742,7 @@ pages: Array<[Page, Page]>, } } | { "Next": { number: number, } } | { "YourLast"
 /**
  * The how-manieth of this run: all hear the same ones, and who keeps names for several follows each once.
  */
-number: number, pages: Array<[PageName, PageName]>, } } | { "StepsGone": Array<Step> } | { "Unsaved": Array<Unsaved> } | { "Kept": Array<KeptText> } | { "Slip": { to: string, goes_to: PageName, } } | { "Backups": BackupList } | { "Shelves": { Ok : Array<Shelf> } | { Err : string } } | { "WouldRestore": { backup: BackupId, would: { Ok : WouldRestore } | { Err : string }, } } | { "WouldDelete": { page: PageId, would: WouldDelete | null, } } | { "RestoreCut": RestoreCut | null } | { "OldTexts": { page: PageId, texts: Array<OldTextSeen>, failed: string | null, } } | { "OldText": { page: PageId, from: OldText, beside: { Ok : Array<Compared> } | { Err : string }, } } | { "Emptied": { page: PageId | null, failed: string | null, } } | { "WordsWent": Array<WentFrom> } | { "Trash": { Ok : Array<InTrash> } | { Err : string } } | { "FromTrash": { 
+number: number, pages: Array<[PageName, PageName]>, } } | { "StepsGone": Array<Step> } | { "Unsaved": Array<Unsaved> } | { "Kept": Array<KeptText> } | { "Slip": { to: string, goes_to: PageName, } } | { "Backups": BackupList } | { "Shelves": { Ok : Array<Shelf> } | { Err : string } } | { "WouldRestore": { backup: BackupId, would: { Ok : WouldRestore } | { Err : string }, } } | { "WouldDelete": { page: PageId, would: WouldDelete | null, } } | { "RestoreCut": RestoreCut | null } | { "FirstCopy": FirstCopy | null } | { "OldTexts": { page: PageId, texts: Array<OldTextSeen>, failed: string | null, } } | { "OldText": { page: PageId, from: OldText, beside: { Ok : Array<Compared> } | { Err : string }, } } | { "Emptied": { page: PageId | null, failed: string | null, } } | { "WordsWent": Array<WentFrom> } | { "Trash": { Ok : Array<InTrash> } | { Err : string } } | { "FromTrash": { 
 /**
  * As `InTrash::name`.
  */

@@ -1,3 +1,7 @@
 # the pinned compiler is 1.96: take the newest version of a dependency that supports it
 [resolver]
 incompatible-rust-versions = "fallback"
+
+# each graph of a test is new: the copy that is made before the first write (design/14, M7) would come first every time
+[env]
+TINE_TEST_COPY = "no"

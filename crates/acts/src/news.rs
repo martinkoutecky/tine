@@ -111,6 +111,9 @@ pub enum News {
     },
     /// A restore that ended in the middle, or none any more; for every window, whenever that changes.
     RestoreCut(Option<RestoreCut>),
+    /// How it stands with the copy of the whole folder that is made before Tine writes there for the first time, or nothing to
+    /// say any more; for every window, whenever that changes.
+    FirstCopy(Option<FirstCopy>),
     /// The texts this page had, the latest first, and why some can't be seen; for who has asked.
     OldTexts {
         page: PageId,
@@ -200,6 +203,15 @@ pub struct RestoreCut {
     pub backup: BackupId,
     /// The one that was made just before it.
     pub before: Option<BackupId>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub enum FirstCopy {
+    /// It lies there, without what is `missing`, as it can't be copied, and without what lies behind `links` out of the folder.
+    Whole { folder: String, missing: Vec<String>, links: Vec<String> },
+    /// It can't be made, and is tried again. `has_notes`: they are copied already, and this is only about the other files; else
+    /// nothing is saved until then, or until he goes on without it.
+    Stuck { why: String, has_notes: bool },
 }
 
 /// The backups of another graph.

@@ -1,7 +1,8 @@
 //! Opening a graph: the drawer and its lock, a new log, what the older ones say (D5), and the lanes.
 
 use crate::desk::{Desk, Moment, Start, loosely};
-use crate::drawer::{Drawer, noted, remembers, to_empty};
+use crate::drawer::{Drawer, Stage, copy_noted, noted, remembers, to_empty};
+use crate::first_copy::{FirstCopy, ForTests, is_needed};
 use crate::graph::Graph;
 use crate::lanes::{Alarm, First, Hands, LogLane, Shared, moment_of, time_of_day};
 use crate::line::OwedLine;
@@ -45,12 +46,17 @@ pub(crate) fn open<S: System, M: From<Message> + Send + 'static>(
     may_lack_lock: bool,
     queue: Sender<M>,
     sizes: Sizes,
+    first_copy: Option<ForTests>,
 ) -> Result<(Arc<Shared>, Parts, Own, Opened), NotOpened> {
     let in_drawer = |e: Error| NotOpened::Drawer(e.into());
     let in_graph = |e: Error| NotOpened::Graph(e.into());
 
     let mut graph = Graph::hold(system.clone(), place).map_err(in_graph)?;
-    let drawer = Drawer::open(&graph, drawers, may_lack_lock)?;
+    let drawer = Drawer::open(&graph, drawers, may_lack_lock, &|| first_copy.is_some() && is_needed(place, drawers))?;
+    let copying = match first_copy {
+        Some(_) => copy_noted(&system, &drawer.folder).map_err(in_drawer)?.map(|note| note.stage),
+        None => None,
+    };
     graph.mark = drawer.mark.clone();
     let (temps, parts) = graph.temps().map_err(in_graph)?;
 
@@ -83,7 +89,10 @@ pub(crate) fn open<S: System, M: From<Message> + Send + 'static>(
         only_untouched(&mut remembered, &graph, &drawer, session, &mut count)?;
     }
 
-    graph.settle(session, &parts, drawer.graph_id.clone());
+    graph.session = session;
+    if copying != Some(Stage::Notes) {
+        graph.settle(&parts, drawer.graph_id.clone());
+    }
     // Before the files are listed, so that no change falls between the two.
     let watch = graph.inside.watch(Path::new(""));
     let (is_there, mut files, closed) = match eyes::explore(&graph, "").map_err(in_graph)? {
@@ -130,7 +139,8 @@ pub(crate) fn open<S: System, M: From<Message> + Send + 'static>(
         moved: remembered.moved,
         emptying: to_empty(&system, &drawer.folder).map_err(in_drawer)?,
         temps,
-        lanes: 3 + sizes.readers,
+        lanes: 3 + sizes.readers + usize::from(copying.is_some()),
+        copying,
         has_notices: opened.notices,
     };
     opened.gone = if is_there { start.gone() } else { vec![] };
@@ -141,7 +151,10 @@ pub(crate) fn open<S: System, M: From<Message> + Send + 'static>(
     let shared = Arc::new(Shared::new(Desk::new(start, now, Box::new(post))));
     opened.owed = shared.at_desk(|desk| desk.owed(now));
 
+    let copy = |_| Arc::new(FirstCopy::new(place, &drawer.folder, drawer.backups(), first_copy.unwrap_or_default()));
+    let (copy, graph_id) = (copying.map(copy), drawer.graph_id.clone());
     let hands = Hands {
+        copy: copy.clone(),
         system: system.clone(),
         graph: Arc::new(graph),
         shared: shared.clone(),
@@ -167,6 +180,10 @@ pub(crate) fn open<S: System, M: From<Message> + Send + 'static>(
     spawn("store: add", Box::new(move || of_added.add_files()));
     let of_slow = hands.clone();
     spawn("store: slow", Box::new(move || of_slow.take_time(session, &damaged)));
+    if let Some(copy) = copy {
+        let of_copy = hands.clone();
+        spawn("store: copy", Box::new(move || of_copy.copy_first(&copy, &graph_id)));
+    }
     let watch = watch.ok().map(Arc::new);
     for _ in 0..sizes.readers {
         let (eyes, watch) = (hands.clone(), watch.clone());

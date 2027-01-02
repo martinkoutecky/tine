@@ -83,6 +83,8 @@ pub struct Authority<W: Writer = Store> {
     pub(crate) old_texts: OldTexts,
     pub(crate) lost: Lost,
     pub(crate) cut_restore: Cut,
+    /// What there is to say of the copy before the first write.
+    pub(crate) first_copy: Option<acts::FirstCopy>,
     /// The folder with a log that can't be read whole, until a window hears of it.
     pub(crate) log_damaged: Option<String>,
     pub(crate) trash: Trash,
@@ -270,6 +272,8 @@ pub enum Message {
     },
     /// The restore that ended in the middle stays as it is.
     LeaveRestoreCut,
+    /// He has read where the copy before the first write is, or goes on without it.
+    LeaveFirstCopy,
     /// What deleting it would take away; answered by `News::WouldDelete`.
     WouldDelete {
         sender: Sender,
@@ -401,6 +405,7 @@ pub trait Writer {
     fn empty(&self, page: Option<&FilePath>, belongs_to: &str) -> Ticket;
     fn replace(&self, files: Vec<(FilePath, Arc<[u8]>)>, note: Arc<[u8]>) -> Ticket;
     fn strike(&self);
+    fn strike_copy(&self);
     fn trash(&self) -> Ticket;
     fn put_back(&self, name: &str, to: FilePath) -> Ticket;
     fn discard(&self, path: FilePath) -> Ticket;
@@ -498,6 +503,9 @@ impl Writer for Store {
     fn strike(&self) {
         Store::strike(self);
     }
+    fn strike_copy(&self) {
+        Store::strike_copy(self);
+    }
 }
 
 /// So long after a change it is in the log (D2); so long a wish waits for an answer from outside (T3).
@@ -537,6 +545,7 @@ impl<W: Writer> Authority<W> {
             old_texts: OldTexts::default(),
             lost: Lost::default(),
             cut_restore: Cut::default(),
+            first_copy: None,
             log_damaged: None,
             trash: Trash::default(),
             unused: Unused::default(),
@@ -600,6 +609,7 @@ impl<W: Writer> Authority<W> {
         }
         if is_window {
             self.tell_restore_cut(sender);
+            self.tell_first_copy(sender);
             self.tells_of_the_damage();
             self.lost.window_came();
         }
@@ -752,6 +762,7 @@ impl<W: Writer> Authority<W> {
             Message::Backups { sender } => self.wants_backups(sender),
             Message::Shelves { sender, without } => self.wants_shelves(sender, without),
             Message::LeaveRestoreCut => self.leaves_restore_cut(),
+            Message::LeaveFirstCopy => self.store.strike_copy(),
             Message::WouldDelete { sender, page } => self.would_delete(sender, page),
             Message::WouldRestore { sender, backup } => self.wants_to_weigh(sender, backup),
             Message::OldTexts { sender, page } => self.wants_old_texts(sender, page),
@@ -856,6 +867,7 @@ impl<W: Writer> Authority<W> {
             HistoryLate(why) => {
                 self.tell_all(why.into_iter().map(|why| Told::NoHistory { why: why.detail }).collect());
             }
+            FirstCopy(stands) => self.hear_first_copy(stands),
             NoNotices => self.watch.by_looking = true,
             Broken => panic!("a thread of the store has broken down"),
             Added(ticket, added) => self.hear_added(ticket, added),

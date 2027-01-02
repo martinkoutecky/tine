@@ -7,8 +7,8 @@
 //! way of one text into its file (D3, D5), `log` the files of the log and `line` what stands in them, `drawer` Tine's own
 //! folder, `graph` the user's, `eyes` looks, `add` puts in files, `trash` lists what was deleted and brings it back, `part`
 //! reads parts of them, `backup` copies all notes, `history` keeps what stood in the files. `guide` makes the
-//! Guide. `machine` is the real system (Windows: `machine_windows`), `clock` its time and threads, and `watch` its
-//! notices; the simulator is another.
+//! Guide, and `first_copy` copies somebody's folder before anything is written there. `machine` is the real system (Windows:
+//! `machine_windows`), `clock` its time and threads, and `watch` its notices; the simulator is another.
 
 mod add;
 mod backup;
@@ -17,6 +17,7 @@ mod desk;
 mod drawer;
 mod errand;
 mod eyes;
+mod first_copy;
 mod git_files;
 mod graph;
 mod guide;
@@ -90,7 +91,12 @@ pub fn open<M: From<Message> + Send + 'static>(
         young: asked_ms("TINE_TEST_YOUNG_MS").unwrap_or(Sizes::USUAL.young),
         ..Sizes::USUAL
     };
-    open_in(machine::Machine::default(), graph, drawers, may_lack_lock, queue, sizes)
+    let asked = |name| std::env::var(name).ok().filter(|_| cfg!(debug_assertions));
+    let first_copy = std::env::var("TINE_TEST_COPY").map_or(true, |copy| copy != "no").then(|| first_copy::ForTests {
+        room: asked("TINE_TEST_COPY_ROOM").and_then(|room| room.parse().ok()),
+        takes: asked_ms("TINE_TEST_COPY_MS").unwrap_or_default(),
+    });
+    open_with(machine::Machine::default(), graph, drawers, may_lack_lock, queue, sizes, first_copy)
 }
 
 /// For the tests of the whole app, which want to see what is there while a file is saved, and what comes after ten minutes.
@@ -99,7 +105,7 @@ fn asked_ms(name: &str) -> Option<Duration> {
     asked.parse().ok().map(Duration::from_millis)
 }
 
-/// The same in any world of files: this is how the simulator runs it.
+/// The same in any world of files: this is how the simulator runs it. Nothing is copied before the first write there.
 pub fn open_in<S: System, M: From<Message> + Send + 'static>(
     system: S,
     graph: &Path,
@@ -108,7 +114,20 @@ pub fn open_in<S: System, M: From<Message> + Send + 'static>(
     queue: Sender<M>,
     sizes: Sizes,
 ) -> Result<(Store, Opened), NotOpened> {
-    let (shared, parts, own, opened) = opening::open(system.clone(), graph, drawers, may_lack_lock, queue, sizes)?;
+    open_with(system, graph, drawers, may_lack_lock, queue, sizes, None)
+}
+
+fn open_with<S: System, M: From<Message> + Send + 'static>(
+    system: S,
+    graph: &Path,
+    drawers: &Path,
+    may_lack_lock: bool,
+    queue: Sender<M>,
+    sizes: Sizes,
+    first_copy: Option<first_copy::ForTests>,
+) -> Result<(Store, Opened), NotOpened> {
+    let (shared, parts, own, opened) =
+        opening::open(system.clone(), graph, drawers, may_lack_lock, queue, sizes, first_copy)?;
     let now = Box::new(move || lanes::moment_of(&system));
     Ok((Store { shared, parts, own, now }, opened))
 }
@@ -316,6 +335,17 @@ impl Store {
     /// answer takes its time; if this process ends before, the next one does it. Not the trash and the backups. The answer is `Emptied`, or `Failed`, and then not all is gone.
     pub fn empty(&self, page: Option<&FilePath>, belongs_to: &str) -> Ticket {
         self.ask(|desk| desk.empty(page, belongs_to))
+    }
+
+    /// The user has read where the copy before the first write is (`FirstCopy::Whole`), or goes on without it or what is still
+    /// missing in it (`Stuck`). It is never made again.
+    pub fn strike_copy(&self) {
+        self.ask(Desk::strike_copy);
+    }
+
+    /// Nothing may be written into the graph yet, by nobody: the copy before the first write isn't made.
+    pub fn waits_for_copy(&self) -> bool {
+        self.ask(|desk| desk.waits_for_copy())
     }
 
     /// What is not in the files yet, in the order it was wished.

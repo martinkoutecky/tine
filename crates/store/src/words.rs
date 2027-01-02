@@ -201,6 +201,8 @@ pub enum Hindrance {
     /// The way to the graph's folder does not lead to the one that was opened (M2). It is tried again like all else, and saved
     /// once it is there; if it is another one, only opening the graph again helps.
     FolderGone,
+    /// The copy of the whole folder isn't made yet, before which nothing is written there (M7).
+    NotCopied,
     /// A newer writer has taken over (D1).
     Replaced,
     /// Anything else: the drive does not answer, or answers with an error.
@@ -209,7 +211,11 @@ pub enum Hindrance {
 
 impl From<Hindrance> for Why {
     fn from(kind: Hindrance) -> Why {
-        let detail = if kind == Hindrance::FolderGone { "the graph's folder is gone" } else { "" };
+        let detail = match kind {
+            Hindrance::FolderGone => "the graph's folder is gone",
+            Hindrance::NotCopied => "the first copy of the graph is not made yet",
+            _ => "",
+        };
         Why { kind, detail: detail.into() }
     }
 }
@@ -340,6 +346,8 @@ pub enum Message {
     /// `in_backups`: the newest first.
     InBackups(Ticket, Result<Vec<InBackup>, Why>),
     FilesReplaced(Ticket, Replaced),
+    /// How it stands with the copy before the first write, whenever there is something to say. `None`: nothing any more.
+    FirstCopy(Option<FirstCopy>),
 
     // Events.
     /// The file holds what this errand wanted, or a later one of the same file; that is in the log.
@@ -373,6 +381,17 @@ pub enum Message {
     /// A thread of the store has panicked: a fault of this program. Nothing can be relied on any more but what was said
     /// to be flushed.
     Broken,
+}
+
+/// The copy of the whole folder that is made before Tine writes there for the first time.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum FirstCopy {
+    /// All is there, but for what is `missing`, as it can't be copied, and what lies behind `links` that lead out of the folder.
+    /// Told at each start until `Store::strike_copy`.
+    Whole { folder: PathBuf, missing: Vec<String>, links: Vec<String> },
+    /// It can't go on, and is tried again. `has_notes`: they are copied already, and this is only about the attachments; else
+    /// nothing is written until it goes on, or `Store::strike_copy`.
+    Stuck { why: Why, has_notes: bool },
 }
 
 /// How far back the history goes.

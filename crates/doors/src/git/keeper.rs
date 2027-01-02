@@ -431,6 +431,9 @@ impl Rules<'_> {
 
     /// If not, such files stay out of Tine's commits anyway.
     pub(super) fn are_added(&self, rules: Vec<&'static str>) -> bool {
+        if self.graph.waits_for_copy() {
+            return false; // at the next save
+        }
         let is_noted = self.graph.own().remember(Self::DONE, b"1").is_ok();
         let are_added = is_noted && self.graph.ignores(&rules).is_ok();
         if are_added {

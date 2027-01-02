@@ -2,7 +2,6 @@
 
 use super::*;
 use std::io::Read;
-use std::path::PathBuf;
 
 pub(crate) enum FileWish {
     Add {
@@ -139,6 +138,11 @@ impl Desk {
         if self.closing {
             self.lanes -= 1;
             return Next::End;
+        }
+        // The list of the trash, and a note that goes, change nothing in the graph.
+        let changes = |a: &Adding| !matches!(a.wish, FileWish::ListTrash | FileWish::Strike);
+        if self.waits_for_copy() && self.adding.front().is_some_and(changes) {
+            return Next::Wait(NEVER);
         }
         if now < self.may_write_from && !self.adding.is_empty() {
             return Next::Wait(self.may_write_from - now);

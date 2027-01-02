@@ -281,6 +281,7 @@ impl Near {
             | News::WouldDelete { .. }
             | News::WouldRestore { .. }
             | News::RestoreCut(_)
+            | News::FirstCopy(_)
             | News::OldTexts { .. }
             | News::OldText { .. }
             | News::Emptied { .. }

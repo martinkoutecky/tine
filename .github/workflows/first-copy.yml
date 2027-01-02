@@ -1,0 +1,47 @@
+# The copy of somebody's folder before the first write, by keys on a real Windows and a real Mac, and how long it takes.
+name: first-copy
+on:
+  push:
+    branches: [one-copy]
+permissions:
+  contents: read
+concurrency:
+  group: first-copy-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  CARGO_TERM_COLOR: never
+  CARGO_INCREMENTAL: 0
+  RUST_BACKTRACE: 1
+jobs:
+  copy:
+    name: ${{ matrix.os == 'macos-latest' && 'mac' || 'windows' }} (${{ matrix.os }}, ${{ matrix.what }})
+    strategy:
+      fail-fast: false
+      matrix: { os: [windows-latest, macos-latest], what: [program, tests] }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    defaults: { run: { shell: bash } }
+    steps:
+      - run: git config --global core.autocrlf false && git config --global core.symlinks true
+      - uses: actions/checkout@v5
+      - if: ${{ matrix.what == 'program' }}
+        uses: actions/setup-node@v5
+        with: { node-version: 24 }
+      - uses: Swatinem/rust-cache@v2
+        with: { shared-key: "copy-${{ matrix.what }}", cache-on-failure: true }
+      - name: the program, as it is given out
+        if: ${{ matrix.what == 'program' }}
+        run: node tools/clean/build.ts --release
+      - name: keys and pictures
+        if: ${{ matrix.what == 'program' }}
+        timeout-minutes: 25
+        env: { PICTURES: "${{ runner.temp }}/pictures", PYTHONUTF8: 1 }
+        run: |
+          [ "$RUNNER_OS" = Windows ] && e=.exe || e=; p=python3; [ "$RUNNER_OS" = Windows ] && p=python
+          TINE_BIN="$PWD/target/release/tine-next$e" $p .github/first-copy.py
+      - if: ${{ !cancelled() && matrix.what == 'program' }}
+        uses: actions/upload-artifact@v4
+        with: { name: "pictures-${{ matrix.os == 'macos-latest' && 'mac' || matrix.os }}", path: "${{ runner.temp }}/pictures", if-no-files-found: ignore, retention-days: 5 }
+      - name: the core's tests of it
+        if: ${{ matrix.what == 'tests' }}
+        run: cargo test -p store -p authority --no-fail-fast

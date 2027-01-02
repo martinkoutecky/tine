@@ -3,11 +3,12 @@
 
 use crate::backup::{Backups, Shelf, shelf_of};
 use crate::desk::{
-    BackupJob, Desk, Emptying, EyeJob, Fate, FileJob, FileWish, LogJob, Moment, Next, Order, SlowJob, UpTo,
+    BackupJob, CopyJob, Desk, Emptying, EyeJob, Fate, FileJob, FileWish, LogJob, Moment, Next, Order, SlowJob, UpTo,
 };
-use crate::drawer::{Drawer, emptied, note_emptying, note_replacing, remember, strike};
+use crate::drawer::{Drawer, Stage, emptied, note_emptying, note_replacing, remember, strike, strike_copy};
 use crate::errand::{Carrying, Logbook};
 use crate::eyes::{Rival, There};
+use crate::first_copy::FirstCopy;
 use crate::graph::Graph;
 use crate::history::Shelves;
 use crate::line::Line;
@@ -77,6 +78,8 @@ impl Drop for Alarm {
 pub(crate) struct Hands<S> {
     pub(crate) system: S,
     pub(crate) graph: Arc<Graph<S>>,
+    /// If the folder is copied before the first write.
+    pub(crate) copy: Option<Arc<FirstCopy>>,
     pub(crate) shared: Arc<Shared>,
     /// The folder of the logs.
     pub(crate) logs: PathBuf,
@@ -89,10 +92,10 @@ pub(crate) struct Hands<S> {
 
 impl<S: Clone> Clone for Hands<S> {
     fn clone(&self) -> Self {
-        let Hands { system, graph, shared, logs, backups, history, save_takes } = self;
+        let Hands { system, graph, copy, shared, logs, backups, history, save_takes } = self;
         let (system, graph, shared) = (system.clone(), graph.clone(), shared.clone());
         let (logs, backups, history) = (logs.clone(), backups.clone(), history.clone());
-        Hands { system, graph, shared, logs, backups, history, save_takes: *save_takes }
+        Hands { system, graph, copy: copy.clone(), shared, logs, backups, history, save_takes: *save_takes }
     }
 }
 
@@ -221,6 +224,32 @@ impl<S: System> Hands<S> {
         Ok(there)
     }
 
+    // ---- The copy before the first write
+
+    pub(crate) fn copy_first(&self, copy: &FirstCopy, graph_id: &Option<String>) {
+        let may_go_on = || {
+            self.shared.lock().may_copy_on()?;
+            self.graph.is_there()
+        };
+        let drawer = self.logs.parent().unwrap_or(&self.logs);
+        self.work(Desk::next_to_copy, |job| match job {
+            CopyJob::GoOn => {
+                let result = copy.goes_on(&may_go_on);
+                if result.as_ref().is_ok_and(|note| note.stage == Stage::Rest) {
+                    self.graph.settle(&[], graph_id.clone());
+                }
+                self.tell(|desk, now| desk.copied(result, copy.folder(), now));
+            }
+            CopyJob::Strike { is_first } => {
+                let result = strike_copy(&self.system, drawer).map_err(Why::from);
+                if is_first && result.is_ok() {
+                    self.graph.settle(&[], graph_id.clone());
+                }
+                self.tell(|desk, now| desk.struck_copy(result, now));
+            }
+        });
+    }
+
     // ---- What takes its time
 
     fn may_go_on(&self) -> Result<(), Why> {
@@ -245,7 +274,13 @@ impl<S: System> Hands<S> {
                 FileWish::PutBack { name, to } => {
                     Message::PutBack(ticket, trash::put_back(graph, number, name, to, &job.owed, &may_go_on))
                 }
-                FileWish::Discard(path) => Message::Discarded(ticket, unused::discard(graph, number, path, &may_go_on)),
+                FileWish::Discard(path) => {
+                    // not if he goes on without the copy: then it may be that there is no room for this one
+                    let copy = self.copy.as_ref().filter(|_| self.shared.lock().may_copy_on().is_ok());
+                    let is_copied = copy.map_or(Ok(()), |copy| copy.has(path.as_ref()));
+                    let discarded = is_copied.and_then(|()| unused::discard(graph, number, path, &may_go_on));
+                    Message::Discarded(ticket, discarded)
+                }
                 FileWish::Replace { files, note } => {
                     let noted = may_go_on().and_then(|()| Ok(note_replacing(&self.system, folder, note)?));
                     let replaced = match noted {

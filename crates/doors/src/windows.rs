@@ -18,7 +18,8 @@ use crate::themes::{self, NoTheme};
 use crate::workspaces::{Woken, WorkspaceWish, Workspaces};
 use crate::{File, NoFile, Piece, Stretch, guide, places, trial, words};
 use authority::{
-    Answers, BackupId, BlockId, Connection, Hello, KeptId, News, OldText, PageId, Running, SLIP, Sender, What, Wish,
+    Answers, BackupId, BlockId, Connection, FirstCopy, Hello, KeptId, News, OldText, PageId, Running, SLIP, Sender,
+    What, Wish,
 };
 use facts::{AddressKind, Answer, Liking, Question, address_kind};
 use page::{GivenId, Moment};
@@ -434,6 +435,8 @@ pub enum FromWindow {
     WouldRestore(BackupId),
     /// The restore that ended in the middle stays as it is.
     LeaveRestoreCut,
+    /// He has read where the copy before the first write is, or goes on without it.
+    LeaveFirstCopy,
     /// The texts this page had; answered by `News::OldTexts`.
     OldTexts(PageId),
     /// One of them, to be looked at; answered by `News::OldText`.
@@ -1202,6 +1205,9 @@ impl Windows {
                         page.why = advice;
                     }
                 }
+                if let News::FirstCopy(Some(FirstCopy::Stuck { why, .. })) = &mut news {
+                    *why = crate::diagnostics::unsaved(why, speaks()).1;
+                }
                 if let News::Renamed { number: times, pages } = &news {
                     let _ = to_window.send(ToWindow::Recent(arrangements.renamed(number, *times, pages)));
                 }
@@ -1402,6 +1408,7 @@ impl Windows {
                 FromWindow::WouldDelete(page) => self.graph.would_delete(sender, page),
                 FromWindow::WouldRestore(backup) => self.graph.would_restore(sender, backup),
                 FromWindow::LeaveRestoreCut => self.graph.leave_restore_cut(),
+                FromWindow::LeaveFirstCopy => self.graph.leave_first_copy(),
                 FromWindow::OldTexts(page) => self.graph.old_texts(sender, page),
                 FromWindow::OldText(page, from) => self.graph.old_text(sender, page, from),
                 FromWindow::Empty(page) => self.graph.empty(sender, page),
@@ -2130,6 +2137,7 @@ fn of_news(news: News) -> ToWindow {
         | News::WouldDelete { .. }
         | News::WouldRestore { .. }
         | News::RestoreCut(_)
+        | News::FirstCopy(_)
         | News::OldTexts { .. }
         | News::OldText { .. }
         | News::Emptied { .. }

@@ -137,6 +137,7 @@ pub(crate) fn unsaved(detail: &str, lang: InLanguage) -> (Activity, String) {
         Some(NotAllowed) => (Activity::NoRights, words::diagnostic_denied(lang)),
         Some(Busy) => (Activity::FileBusy, words::diagnostic_busy(lang)),
         Some(FolderGone) => (Activity::FolderGone, words::diagnostic_gone(lang)),
+        Some(NotCopied) => (Activity::Unsaved, words::diagnostic_not_copied(lang)),
         _ => (Activity::Unsaved, words::diagnostic_unsaved(lang)),
     }
 }

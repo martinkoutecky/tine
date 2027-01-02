@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
-use std::io::{ErrorKind, Read};
+use std::io::{Error, ErrorKind, Read};
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 use std::time::{Duration, Instant, SystemTime};
@@ -212,6 +212,9 @@ fn write(
         }
         Place::Outside(parent) => outside::site(&crate::places::drawers().unwrap_or_default(), folder, parent, name),
         Place::InGraph { replaces: false } if target.exists() => return Err(NotDone::IsThere(target)),
+        Place::InGraph { .. } if running.waits_for_copy() => {
+            return Err(NotDone::NoSite(target, NoSite::Cannot(Error::other(words::diagnostic_not_copied(*language)))));
+        }
         Place::InGraph { .. } => outside::site_of_query(folder, name),
     };
     let no_site = |why| NotDone::NoSite(target.clone(), why);

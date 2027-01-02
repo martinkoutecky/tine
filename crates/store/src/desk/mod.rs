@@ -3,12 +3,14 @@
 //! kind of lane there is a file of its own.
 
 mod beside;
+mod copying;
 mod files;
 mod known;
 mod logbook;
 mod looks;
 
 pub(crate) use beside::{Adding, BackupJob, Emptying, FileWish, SlowJob, ToSort, UpTo};
+pub(crate) use copying::CopyJob;
 pub(crate) use known::{Whose, loosely};
 
 use crate::errand::{Step, Work};
@@ -18,6 +20,7 @@ use crate::line::{AsideLine, Line, OwedLine, SeenLine};
 use crate::text::Was;
 use crate::*;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::path::PathBuf;
 
 /// Milliseconds on the clock that never jumps; below zero for what was before the graph was opened.
 pub(crate) type Moment = i64;
@@ -107,6 +110,8 @@ pub(crate) struct Desk {
     is_exploring: bool,
     notices: u64,
 
+    /// The copy of the whole folder before the first write, as long as there is something to do or to say about it.
+    copying: Option<copying::Copying>,
     adding: VecDeque<Adding>,
     slow: VecDeque<SlowJob>,
     /// What waits until all logs that were given up are in the history.
@@ -400,6 +405,7 @@ pub(crate) struct Start {
     /// What lies in the folder for temporary files.
     pub(crate) temps: Vec<Number>,
     pub(crate) lanes: usize,
+    pub(crate) copying: Option<crate::drawer::Stage>,
     pub(crate) has_notices: bool,
 }
 
@@ -448,6 +454,7 @@ impl Desk {
             is_exploring: false,
             rereads: vec![],
             notices: 0,
+            copying: start.copying.map(copying::Copying::from),
             adding: VecDeque::new(),
             emptying: start.emptying,
             moved: start.moved,

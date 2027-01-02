@@ -110,6 +110,20 @@ notice.restoreCut = 恢复 {from} 的备份时被中断。外观和高亮可能�
 notice.restoreAgain = 重新恢复
 # en: Back to what it was
 notice.restoreBack = 恢复原状
+# en: Tine copied your notes, settings and attachments before changing anything. The copy lies in {folder} and is an ordinary folder that Logseq opens as it is.
+notice.copied = 在做任何更改之前，Tine 已复制您的笔记、设置和附件。副本位于 {folder}，是一个普通文件夹，Logseq 可以直接打开。
+# en: Tine couldn’t copy this: {files}.
+notice.copiedWithout = 以下内容 Tine 无法复制：{files}。
+# en: These links lead out of your folder; what lies there isn’t in the copy: {links}.
+notice.copiedLinks = 以下链接指向您的文件夹之外，那里的内容不在副本中：{links}。
+# en: Tine copies your notes before it changes anything in your folder, and can’t yet. {why} What you write is kept, but not in your files.
+notice.copyWaits = Tine 在更改您的文件夹之前会先复制笔记，但目前还做不到。{why}您写的内容已保留，但尚未写入您的文件。
+# en: Tine has copied your notes, but can’t copy the attachments yet. {why}
+notice.copyOfFilesWaits = Tine 已复制您的笔记，但目前还无法复制附件。{why}
+# en: Go on without the copy
+notice.withoutCopy = 不要副本，继续
+# en: Show the copy
+notice.showCopy = 显示副本
 # en: Take them back too
 notice.takeThemBack = 一并恢复
 # en: Put the old title back

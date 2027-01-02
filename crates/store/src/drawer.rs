@@ -7,6 +7,7 @@ use crate::graph::{Graph, id_of, uuid};
 use crate::log::is_missing;
 use crate::{FilePath, Hindrance, Kept, KeptId, NotOpened, Number, Ticket, Unplaced, Why};
 use calls::{Drive, Files, Make, Open, Rename, Stat, System, knows_no_locks, read_all, write_all};
+use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::io::{Error, ErrorKind, Result};
 use std::path::{Path, PathBuf};
@@ -193,11 +194,12 @@ impl<S: System> Drawer<S> {
         self.own.clone()
     }
 
-    /// Finds the graph's drawer, or makes one, and locks it.
+    /// Finds the graph's drawer, or makes one, and locks it. `is_copied_first`: asked when a drawer is made.
     pub(crate) fn open(
         graph: &Graph<S>,
         drawers: &Path,
         may_lack_lock: bool,
+        is_copied_first: &dyn Fn() -> bool,
     ) -> std::result::Result<Drawer<S>, NotOpened> {
         let system = graph.outside.clone();
         let ours = |e: Error| NotOpened::Drawer(e.into());
@@ -207,7 +209,7 @@ impl<S: System> Drawer<S> {
         // The table has it before the graph does: a process that dies in between has known the graph by it all the same.
         let new_id = || uuid(system.random(), system.random());
         let new_id = graph.may_get_id().map_err(|e| NotOpened::Graph(e.into()))?.then(new_id);
-        let (known, fit) = find(&system, drawers, now, new_id, may_lack_lock)?;
+        let (known, fit) = find(&system, drawers, now, new_id, may_lack_lock, is_copied_first)?;
         let folder = drawers.join(&known.drawer);
         for part in ["", "log", "kept"] {
             names.make_folder(&system, &folder.join(part)).map_err(ours)?;
@@ -463,6 +465,47 @@ fn if_there<S: Files>(system: &S, path: &Path) -> Result<Option<Arc<[u8]>>> {
     }
 }
 
+// ---- The copy before the first write (`first_copy`)
+
+const FIRST_COPY: &str = "first-copy";
+
+/// What stands on the medium. Without a note there is nothing to copy any more, or never was.
+#[derive(Debug, Serialize, Deserialize)]
+pub(crate) struct CopyNote {
+    pub(crate) stage: Stage,
+    /// What could not be copied: nobody may read it, or this system makes no links.
+    pub(crate) missing: Vec<String>,
+    /// Links that lead out of the folder: what lies there is not copied.
+    pub(crate) links: Vec<String>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) enum Stage {
+    /// Nothing: first come the notes, and until then nothing is written into the graph.
+    Notes,
+    /// The notes: the attachments follow.
+    Rest,
+    /// All of it, and the user has not said yet that he has read where.
+    Whole,
+}
+
+pub(crate) fn note_copy<S: Files>(system: &S, drawer: &Path, note: &CopyNote) -> Result<()> {
+    replace(system, drawer, FIRST_COPY, &serde_json::to_vec(note)?, None)
+}
+
+pub(crate) fn copy_noted<S: Files>(system: &S, drawer: &Path) -> Result<Option<CopyNote>> {
+    let noted = if_there(system, &drawer.join(FIRST_COPY))?;
+    Ok(noted.and_then(|noted| serde_json::from_slice(&noted).ok())) // one that the drive has spoiled keeps nobody from his notes
+}
+
+/// Needs no room, so that he can go on without a copy on a full drive.
+pub(crate) fn strike_copy<S: Files>(system: &S, drawer: &Path) -> Result<()> {
+    match system.remove(&drawer.join(FIRST_COPY)) {
+        Err(e) if !is_missing(&e) => Err(e),
+        _ => system.flush_folder(drawer),
+    }
+}
+
 /// Which graph each drawer belongs to, and whether that lies where it lay when it was last opened; or why nobody can tell.
 pub(crate) fn places<S: Files>(system: &S, drawers: &Path) -> Result<Vec<(String, PathBuf, Result<bool>)>> {
     let (_, lines) = read_table(system, drawers)?;
@@ -627,6 +670,7 @@ fn find<S: System>(
     now: Now,
     new_id: Option<String>,
     may_lack_lock: bool,
+    is_copied_first: &dyn Fn() -> bool,
 ) -> std::result::Result<(Known, Fit), NotOpened> {
     let ours = |e: Error| NotOpened::Drawer(e.into());
     let _table = match lock_table(system, drawers, may_lack_lock) {
@@ -652,6 +696,12 @@ fn find<S: System>(
     let drive = now.drive.clone().or_else(|| lines[at].drive.clone());
     lines[at] = Known { drawer, mark, graph_id, drive, ..now };
     let new: String = lines.iter().map(Known::to_line).collect();
+    // Before the table has it: whoever dies in between has not opened this graph yet.
+    if is_new && is_copied_first() {
+        let folder = drawers.join(&lines[at].drawer);
+        make_folder(system, &folder).map_err(ours)?;
+        note_copy(system, &folder, &CopyNote { stage: Stage::Notes, missing: vec![], links: vec![] }).map_err(ours)?;
+    }
     if new != table {
         let written = write_table(system, drawers, &new).map_err(ours);
         // What is known of an old one better now can wait: with a full disk too, its graph has to open.

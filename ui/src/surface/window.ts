@@ -1,5 +1,5 @@
 // One for each window: holds `near`, sends the wishes, gives each column what is to be drawn in it (W1, T2).
-import type { Woken, Workspaces, Outside, Attach, BlockId, Seen, BackupId, BackupList, Begun, Bringing, CaptureKey, Caret, Compared, Core, DateKind, Device, Done, Embed, Expects, FromWindow, GitStatus, GivenId, Heard, Holding, InTrash, Incoming, KeptText, Lacks, Moment, NeverCame, News, NoTheme, OldText, OldTextSeen, OwnStyles, StylesHeld, StylesOf, StylesWent, PageId, PageName, PluginFailed, PluginShown, ReadOnly, Reason, RestoreCut, Row, SectionPage, Settings, Shelf, Show, Shown, Stamped, Step, Told, Tray, Unsaved, Waiting, Waypoint, What, WouldDelete, WouldRestore, Zoomed, WhyThere } from "../channel";
+import type { Woken, Workspaces, Outside, Attach, BlockId, Seen, BackupId, BackupList, Begun, Bringing, CaptureKey, Caret, Compared, Core, DateKind, Device, Done, Embed, Expects, FirstCopy, FromWindow, GitStatus, GivenId, Heard, Holding, InTrash, Incoming, KeptText, Lacks, Moment, NeverCame, News, NoTheme, OldText, OldTextSeen, OwnStyles, StylesHeld, StylesOf, StylesWent, PageId, PageName, PluginFailed, PluginShown, ReadOnly, Reason, RestoreCut, Row, SectionPage, Settings, Shelf, Show, Shown, Stamped, Step, Told, Tray, Unsaved, Waiting, Waypoint, What, WouldDelete, WouldRestore, Zoomed, WhyThere } from "../channel";
 import { alone, each } from "../channel";
 import type { Aim } from "./act";
 import { Clipboard } from "./clipboard";
@@ -66,6 +66,8 @@ export interface Around {
   /** What restoring this one would do. */
   /** A restore that ended in the middle; null: that is over. */
   restoreCut(cut: RestoreCut | null): void;
+  /** The copy before the first write; null: there is nothing to say of it any more. */
+  firstCopy(stands: FirstCopy | null): void;
   wouldRestore(it: { backup: BackupId; would: { Ok: WouldRestore } | { Err: string } }): void;
   /** The texts a page had, and one of them, as they were asked for. */
   oldTexts(all: { page: PageId; texts: OldTextSeen[]; failed: string | null }): void;
@@ -825,6 +827,7 @@ export class Window {
     else if ("Slip" in news) this.around.slip(news.Slip);
     else if ("Shelves" in news) this.around.shelves(news.Shelves);
     else if ("RestoreCut" in news) this.around.restoreCut(news.RestoreCut);
+    else if ("FirstCopy" in news) this.around.firstCopy(news.FirstCopy);
     else if ("WouldDelete" in news) this.wouldBeDeleted(news.WouldDelete);
     else if ("WouldRestore" in news) this.around.wouldRestore(news.WouldRestore);
     else if ("OldTexts" in news) this.around.oldTexts(news.OldTexts);

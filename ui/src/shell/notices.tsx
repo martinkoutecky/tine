@@ -2,7 +2,7 @@
 import { Action } from "./parts";
 import { type Accessor, createSignal, For, type JSX, Show, untrack } from "solid-js";
 import { createStore } from "solid-js/store";
-import { copyText, type Activity, type BackupId, type BlockId, type DayStayed, type PageId, type PageName, type Reason, type RestoreCut, type Step, type Told, type Unsaved, type Waiting, type WaitsFor, type WhyNotInCell, type Asking, type GivenId } from "../channel";
+import { copyText, type Activity, type BackupId, type BlockId, type DayStayed, type FirstCopy, type PageId, type PageName, type Reason, type RestoreCut, type Step, type Told, type Unsaved, type Waiting, type WaitsFor, type WhyNotInCell, type Asking, type GivenId } from "../channel";
 import { type OnItsWay, said, type Waiter, whyReadOnly } from "../surface";
 import { say, sayCount, sayList } from "../speech";
 import { type Answer, presses } from "./parts/press";
@@ -224,6 +224,22 @@ export class Notices {
     });
   }
 
+  /** It goes when the core says so, in every window: once he has read where the copy is, or goes on without it. */
+  firstCopy(stands: FirstCopy | null): void {
+    if (stands === null) return this.away("FirstCopy");
+    if ("Whole" in stands) {
+      const { folder, missing, links } = stands.Whole;
+      const all = [say("notice.copied", { folder })];
+      if (missing.length) all.push(say("notice.copiedWithout", { files: few(missing) }));
+      if (links.length) all.push(say("notice.copiedLinks", { links: few(links) }));
+      this.put("FirstCopy", all.join(" "), { button: { says: say("notice.showCopy"), does: () => this.wants.showBackups() }, closed: () => this.wants.leaveFirstCopy() });
+    } else {
+      const { why, has_notes } = stands.Stuck;
+      const button = { says: say("notice.withoutCopy"), does: () => this.wants.leaveFirstCopy() };
+      this.put("FirstCopy", say(has_notes ? "notice.copyOfFilesWaits" : "notice.copyWaits", { why }), { button, ...(!has_notes && { stays: true as const }) });
+    }
+  }
+
   /** The second press of an impatient hand would be one too many. */
   private takeBack(step: Step): void {
     if (this.asked.has(step)) return;
@@ -296,6 +312,8 @@ export interface Wants {
   /** All of it, once he has said yes to what that would do. */
   restore(backup: BackupId): Promise<boolean>;
   leaveRestoreCut(): void;
+  leaveFirstCopy(): void;
+  showBackups(): void;
   /** `does`, when nothing refers any more to one of these ids that no block has. */
   whenLinksLead(ids: readonly GivenId[], does: () => void): Asking;
   /** `does`, when there is a template of this name. */

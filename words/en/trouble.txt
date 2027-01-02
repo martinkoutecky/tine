@@ -33,6 +33,7 @@ diagnostic.full = The drive is full. Free some space so Tine can save.
 diagnostic.denied = Tine can’t write here. Check the file and folder permissions.
 diagnostic.busy = Another program is using the file. Close it there and try again.
 diagnostic.gone = The graph folder is missing. Check the drive and reopen the graph.
+diagnostic.notCopied = Tine copies the folder first and saves right after.
 diagnostic.unsaved = Tine can’t save this file. Check the drive and the folder.
 diagnostic.cancel = Cancel
 diagnostic.save = Save report

@@ -488,6 +488,59 @@ pub(crate) fn step_back() {
 #[cfg(target_vendor = "apple")]
 pub(crate) fn step_back() {}
 
+// ---- For the copy before the first write (`first_copy`), which works with the system's own paths
+
+pub(crate) const FULL: i32 = libc::ENOSPC;
+
+/// A file that was just copied, with the time of the old one.
+pub(crate) fn finish_copy(file: &Path, modified: SystemTime) -> Result<File> {
+    let file = File::open(file)?;
+    file.set_modified(modified)?;
+    Ok(file)
+}
+
+pub(crate) fn make_link(to: &Path, name: &Path, _is_folder: bool) -> Result<()> {
+    std::os::unix::fs::symlink(to, name)
+}
+
+/// So many bytes this account may still write there.
+#[allow(clippy::unnecessary_cast)] // the types differ between systems
+pub(crate) fn room_at(folder: &Path) -> Result<u64> {
+    let name = c_string(folder.as_os_str().as_bytes())?;
+    let mut about = MaybeUninit::<libc::statvfs>::uninit();
+    // SAFETY: it is filled when the call says so.
+    done(unsafe { libc::statvfs(name.as_ptr(), about.as_mut_ptr()) })?;
+    let about = unsafe { about.assume_init() };
+    Ok(about.f_bavail as u64 * about.f_frsize as u64)
+}
+
+/// Whether a copy of this file takes no room, as both share what is in them. `to`: a free name, where it is tried.
+#[cfg(any(target_os = "linux", target_os = "android"))]
+pub(crate) fn shares(from: &Path, to: &Path) -> bool {
+    const FICLONE: u32 = 0x4004_9409;
+    let (Ok(from), Ok(to)) = (File::open(from), File::create_new(to)) else { return false };
+    // SAFETY: only numbers are handed over.
+    unsafe { libc::ioctl(to.as_raw_fd(), FICLONE as _, from.as_raw_fd()) == 0 }
+}
+#[cfg(target_vendor = "apple")]
+pub(crate) fn shares(from: &Path, to: &Path) -> bool {
+    let names = (c_string(from.as_os_str().as_bytes()), c_string(to.as_os_str().as_bytes()));
+    // SAFETY: both names end in 0.
+    matches!(names, (Ok(from), Ok(to)) if unsafe { libc::clonefile(from.as_ptr(), to.as_ptr(), 0) } == 0)
+}
+
+/// One of many that were just written is on the medium afterwards.
+#[cfg(any(target_os = "linux", target_os = "android"))]
+pub(crate) fn flush_copied(file: &Path) -> Result<()> {
+    File::open(file)?.sync_all()
+}
+/// Apple's drives write out all they have taken at the full flush of a folder, which comes after the files.
+#[cfg(target_vendor = "apple")]
+pub(crate) fn flush_copied(file: &Path) -> Result<()> {
+    // SAFETY: only a number is handed over.
+    done(unsafe { libc::fsync(File::open(file)?.as_raw_fd()) })
+}
+
 /// Goes on while the device sleeps (D11), unlike `Instant`.
 pub(crate) fn elapsed() -> Duration {
     #[cfg(any(target_os = "linux", target_os = "android"))]

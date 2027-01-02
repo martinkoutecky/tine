@@ -271,6 +271,14 @@ impl Running {
         self.say(Message::LeaveRestoreCut);
     }
 
+    pub fn leave_first_copy(&self) {
+        self.say(Message::LeaveFirstCopy);
+    }
+    /// Nothing may be written into the graph yet, also by a door: it isn't copied.
+    pub fn waits_for_copy(&self) -> bool {
+        self.held(|graph| Some(graph.store.waits_for_copy())).unwrap_or(false)
+    }
+
     /// Answered by `News::WouldDelete`.
     pub fn would_delete(&self, sender: Sender, page: PageId) {
         self.say(Message::WouldDelete { sender, page });

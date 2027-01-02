@@ -526,6 +526,14 @@ pub(crate) fn diagnostic_interrupted(language: InLanguage) -> String {
     }
     .into()
 }
+pub(crate) fn diagnostic_not_copied(language: InLanguage) -> String {
+    match language {
+        InLanguage::English => "Tine copies the folder first and saves right after.",
+        InLanguage::Chinese => "Tine 先复制文件夹，随后立即保存。",
+        InLanguage::Persian => "Tine اول از پوشه رونوشت می‌گیرد و بلافاصله بعد ذخیره می‌کند.",
+    }
+    .into()
+}
 pub(crate) fn diagnostic_previous(language: InLanguage) -> String {
     match language {
         InLanguage::English => "Previous run",
