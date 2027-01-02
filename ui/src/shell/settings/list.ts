@@ -30,7 +30,8 @@ export type Control =
   /** All in sight, or with `other` a list that opens: for more than three, or long ones. `other` names what is in force and none of them. */
   | { readonly choices: readonly Choice[]; readonly other?: Is<string> }
   | { readonly isOn: Is<boolean>; readonly to: (on: boolean) => Wanted }
-  | { readonly text: Is<string>; readonly to: (text: string) => Wanted }
+  /** `hasSigns`: as the name of a file, in which <date> stands for something. */
+  | { readonly text: Is<string>; readonly to: (text: string) => Wanted; readonly hasSigns?: boolean }
   | { readonly page: Is<PageName | null>; readonly to: (page: PageName | null) => Wanted }
   | FontControl
   | { readonly template: Is<string | null>; readonly to: (template: string | null) => Wanted };
@@ -165,7 +166,9 @@ export const settings: readonly Line[] = [
   onOff("writing", "undoesHere", (now) => now.device.undoes_here, (on) => ({ device: { UndoesHere: on } })),
   onOff("writing", "documentEnter", (now) => now.graph.splits_in_document_mode, (on) => ({ graph: { SplitsInDocumentMode: on } }), SELDOM),
   onOff("writing", "outdenting", (now) => now.graph.logical_outdenting, (on) => ({ graph: { LogicalOutdenting: on } })),
-  aText("files", "fileNames", (now) => now.device.file_names, (pattern) => ({ device: { FileNames: pattern } })),
+  { ...aText("files", "fileNames", (now) => now.device.file_names, (pattern) => ({ device: { FileNames: pattern } })), hasSigns: true },
+  aText("files", "drawioProgram", (now) => now.device.drawio_program, (program) => ({ device: { DrawioProgram: program } })),
+  aText("files", "excalidrawProgram", (now) => now.device.excalidraw_program, (program) => ({ device: { ExcalidrawProgram: program } })),
   choice("files", "kind", kinds, (now) => now.graph.preferred_kind, (kind) => ({ graph: { PreferredKind: kind } })),
   listed("tasks", "dayTitle", dayTitles, (now) => now.graph.day_title, (pattern) => ({ graph: { DayTitle: pattern } }), dayExample),
   listed("tasks", "weekday", weekdays, (now) => now.graph.first_weekday, (day) => ({ graph: { FirstWeekday: day } })),

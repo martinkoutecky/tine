@@ -93,7 +93,7 @@ export class Heads {
   // --- what it says
 
   draw(): void {
-    if (this.window.isGone) return;
+    if (this.window.isGone || this.visit().isBefore) return; // those there are still the ones before, and the way back has the next one already
     const { window, column, stand } = this;
     const under = (foot: Foot | undefined): Section[] => (foot ? foot.parts.map((s) => this.ofFoot(foot, s)) : []);
     const { all } = stand;
@@ -108,8 +108,7 @@ export class Heads {
     this.calledSo = zoomed?.words;
     this.drawn = heads;
     if (!isOld) this.show(heads, this.held.hasFresh);
-    if (this.isBare || this.visit().isBefore) return; // those there are still the ones before, and the way back has the next one already
-    window.around.titled(column, heads.flatMap((h) => (h.title ? [pageName(h.title)] : [])), zoomed);
+    if (!this.isBare) window.around.titled(column, heads.flatMap((h) => (h.title ? [pageName(h.title)] : [])), zoomed);
   }
 
   private bare(section: number): Section {

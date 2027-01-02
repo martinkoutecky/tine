@@ -3,7 +3,7 @@
 // glass.css. A thread along every branch needs nothing of this: there each row has its turn.
 import type { EditorState, Extension } from "@codemirror/state";
 import { Decoration, type DecorationSet, type EditorView, ViewPlugin, type ViewUpdate } from "@codemirror/view";
-import { focusOf } from "./focus";
+import { focusOf, looksAnew } from "./focus";
 import { layoutOf } from "./layout";
 
 const along = new Map<string, Decoration>();
@@ -86,7 +86,7 @@ export const thread = (isOn: () => boolean): Extension =>
       return {
         pieces: drawn(pieces),
         update(u: ViewUpdate) {
-          if (!u.docChanged && !u.selectionSet && !u.viewportChanged && !u.transactions.some((tr) => tr.effects.length)) return;
+          if (!looksAnew(u)) return;
           const had = pieces.length;
           pieces = now(u.view);
           this.pieces = drawn(pieces);

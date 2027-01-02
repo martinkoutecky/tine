@@ -105,6 +105,44 @@ def test_what_comes_for_the_view_he_left_is_not_read(apps):
     app.wait(lambda: any("hit é 10" in r for r in rows(w)), "the answer is there again", 30)
 
 
+# what stands in the text after each change of it: the titles and the rows, with the signs of a row that is written in
+SEEN = """(() => { const text = document.querySelector('.split .cm-content'); window.seen = [];
+    const now = () => [...text.querySelectorAll('.title[data-title]')].map((t) => t.dataset.title) + '|' + [...text.querySelectorAll('.cm-line')].map((l) => l.textContent).join('|');
+    new MutationObserver(() => seen.at(-1) !== now() && seen.push(now())).observe(text, { subtree: true, childList: true, characterData: true }); })()"""
+
+
+def test_the_page_he_leaves_is_not_drawn_once_more(apps):
+    """the row he wrote in shows its signs until the other page is there: what stands on a page that goes is nobody's any more"""
+    app = start(apps, {JOURNAL: "- today\n- **bold** end\n- see [[Ferry]]\n", FERRY: "- omega\n"}, answer_ms=400)
+    w = app.main
+    end_of(w, "end")
+    w.type("x")
+    app.wait(lambda: app.read(JOURNAL) == "- today\n- **bold** endx\n- see [[Ferry]]\n", "it is saved")
+    time.sleep(1)
+    w.js(SEEN)
+    w.click(".cm-content .mark.PageLink", text="Ferry")
+    app.wait(lambda: "omega" in own_rows(w), "the page")
+    seen = w.js("seen")
+    assert not [s for s in seen if "see" in s], seen
+
+
+def test_who_waits_no_longer_sees_the_page_he_is_on_as_it_is(apps):
+    """he has given up a page of which not even the name has been answered: what he has before him is drawn as any page is, and the other comes when it comes"""
+    app = start(apps, {JOURNAL: "- today\n- **bold** end\n- see [[Ferry]]\n", FERRY: "- omega\n"}, answer_ms=3000)
+    w = app.main
+    end_of(w, "end")
+    assert any("**" in r for r in rows(w))
+    w.click(".cm-content .mark.PageLink", text="Ferry")
+    w.type("mine")
+    app.wait(lambda: any("still" in n for n in notices(w)), "he is told")
+    w.settle()
+    w.press("Escape")
+    app.wait(lambda: "mine" in " ".join(notices(w)), "the letters are offered back")
+    assert "bold end" in rows(w), rows(w)
+    app.wait(lambda: "omega" in own_rows(w), "the page comes all the same")
+    assert "mine" not in app.read(JOURNAL) + app.read(FERRY)
+
+
 def into_row5(w):
     """the cursor, into a row of the references, far down"""
     for _ in range(40):

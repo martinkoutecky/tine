@@ -16,7 +16,8 @@ export const graphs = {
   publishedLast: (): Promise<SitePlace> => invoke<SitePlace>("published_last"),
   publish: (request: PublishRequest): Promise<PublishedSite> => invoke<PublishedSite>("publish_site", { request }),
   /** The system's own box. */
-  chooseFolder: (title: string, choose: string, cancel: string): Promise<string | null> => invoke<string | null>("choose_folder", { title, choose, cancel }),
+  chooseFolder: (title: string, choose: string, cancel: string): Promise<string | null> => invoke<string | null>("choose_path", { title, choose, cancel, program: false }),
+  chooseProgram: (title: string, choose: string, cancel: string): Promise<string | null> => invoke<string | null>("choose_path", { title, choose, cancel, program: true }),
   /** What the window for choosing a graph begins with. */
   choice: (): Promise<Choice> => invoke<Choice>("choice"),
   /** Shows this page of the Guide. `afresh`: of a new one; the folder of the one before. */

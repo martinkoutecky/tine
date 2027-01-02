@@ -40,9 +40,9 @@ function glibc(program: string): string {
 }
 
 /** Tauri's packer, on the program as it lies there. What is made beside the build is handed in here, as every build would ask for it. */
-function tauri(program: string, target: string, kinds: readonly string[], bundle: object): string {
+function tauri(program: string, target: string, kinds: readonly string[], bundle: object, more: object = {}): string {
   const isOfTarget = basename(dirname(dirname(program))) === target;
-  const settings = JSON.stringify({ bundle: { active: true, ...bundle } });
+  const settings = JSON.stringify({ ...more, bundle: { active: true, ...bundle } });
   const isDebug = basename(dirname(program)) === "debug"; // for a trial: it is there much sooner than a release
   const how = ["--ci", "--no-sign", "--no-binary-patching", "--bundles", kinds.join(","), "--config", settings];
   const env = { ...process.env, CARGO_TARGET_DIR: dirname(dirname(isOfTarget ? dirname(program) : program)) };
@@ -87,7 +87,7 @@ async function appImage(files: string, machine: string, needs: string, work: str
   cpSync(files, folder, { recursive: true });
   writeFileSync(join(folder, "AppRun"), readFileSync(join(import.meta.dirname, "AppRun"), "utf8").replaceAll("@GLIBC@", needs));
   chmodSync(join(folder, "AppRun"), 0o755);
-  copyFileSync(join(folder, "usr/share/applications", `${config.productName}.desktop`), join(folder, `${config.mainBinaryName}.desktop`));
+  copyFileSync(join(folder, "usr/share/applications", `${config.mainBinaryName}.desktop`), join(folder, `${config.mainBinaryName}.desktop`));
   copyFileSync(join(top, "app/icons/icon.png"), join(folder, `${config.mainBinaryName}.png`));
   symlinkSync(`${config.mainBinaryName}.png`, join(folder, ".DirIcon"));
   // the tool is x86_64's own, the start of the file the target's
@@ -101,13 +101,15 @@ async function linux(program: string, target: string, out: string, name: string,
   const machine = target.split("-")[0]!;
   const depends = { deb: [`libc6 (>= ${needs})`], rpm: [`libc.so.6(GLIBC_${needs})(64bit)`] };
   const own = (JSON.parse(readFileSync(join(top, "app/tauri.conf.json"), "utf8")) as { bundle: { linux: { deb: { depends: string[] } } } }).bundle;
+  // Under Wayland a window finds its picture only by an entry whose file has the program's name, and Tauri names it by the product's
+  const desktopTemplate = join(import.meta.dirname, "entry.desktop");
   const bundles = tauri(program, target, ["deb", "rpm"], {
-    resources, linux: { deb: { depends: [...own.linux.deb.depends, ...depends.deb] }, rpm: { depends: depends.rpm } },
-  });
+    resources, linux: { deb: { desktopTemplate, depends: [...own.linux.deb.depends, ...depends.deb] }, rpm: { desktopTemplate, depends: depends.rpm } },
+  }, { productName: config.mainBinaryName });
   const deb = only(join(bundles, "deb"), ".deb");
   copyFileSync(deb, join(out, `${name}.deb`));
   const files = join(deb.slice(0, -".deb".length), "data");
-  takesNothing(join(files, `usr/share/applications/${config.productName}.desktop`), [`Name=${config.productName}`, `Exec=${config.mainBinaryName}\n`], ["MimeType"]);
+  takesNothing(join(files, `usr/share/applications/${config.mainBinaryName}.desktop`), [`Name=${config.productName}`, `Exec=${config.mainBinaryName}\n`], ["MimeType"]);
   copyFileSync(only(join(bundles, "rpm"), ".rpm"), join(out, `${name}.rpm`));
   await appImage(files, machine, needs, work, join(out, `${name}.AppImage`));
 }

@@ -8,6 +8,7 @@ picture.next = The next picture (Right)
 picture.larger = Larger (+)
 picture.smaller = Smaller (−)
 picture.copy = Copy
+picture.edit = Edit
 picture.close = Close
 picture.pull = Pull to make it larger or smaller
 picture.removeAsk = Remove {name}?

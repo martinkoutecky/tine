@@ -3,6 +3,7 @@ import type { OnText } from "./command";
 import type { Command, CommandName } from "./command";
 import { moment } from "../players";
 import { chooseFiles } from "../files";
+import { insertDrawing } from "../drawings";
 
 /** Written at the cursor, which is in it then. */
 const insert = (name: CommandName, into: Chosen): Command => ({ name, keys: [], act: { what: at((spot) => ({ Complete: { at: spot, letters: { page: spot.page, block: spot.block, runs: [] }, into, with_blank: false } })) } });
@@ -27,6 +28,7 @@ export const inserting: readonly Command[] = [
   signs("editor/insert-block-link", "BlockLink"),
   insert("editor/insert-calculation", { Language: "calc" }),
   signs("editor/insert-code", "Code"),
+  { name: "editor/insert-drawing", keys: [], opens: insertDrawing },
   signs("editor/insert-embed-of-block", "EmbedBlock"),
   signs("editor/insert-embed-of-page", "EmbedPage"),
   { name: "editor/insert-file", keys: [], opens: chooseFiles },

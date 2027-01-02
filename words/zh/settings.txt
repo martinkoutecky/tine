@@ -142,6 +142,14 @@ setting.enter.page = 最匹配的已有页面
 setting.fileNames = 新附件命名方式
 # en: Files you add to your notes keep their name: <name>. With <date> and <time> in it, a new one is called by when it came.
 setting.fileNames.about = 加入笔记的文件默认保留原名：<name>。加入 <date> 和 <time> 可按加入时间命名。
+# en: Program for draw.io drawings
+setting.drawioProgram = 编辑 draw.io 绘图的程序
+# en: It opens when you edit a picture called .drawio.svg or .drawio.png. Empty: draw.io, if it is installed.
+setting.drawioProgram.about = 编辑名为 .drawio.svg 或 .drawio.png 的图片时打开。留空则使用已安装的 draw.io。
+# en: Program for Excalidraw drawings
+setting.excalidrawProgram = 编辑 Excalidraw 绘图的程序
+# en: It opens when you edit a picture called .excalidraw.svg or .excalidraw.png, for example VS Code with its extension for them. Excalidraw has no program of its own.
+setting.excalidrawProgram.about = 编辑名为 .excalidraw.svg 或 .excalidraw.png 的图片时打开，例如装有相应扩展的 VS Code。Excalidraw 没有自己的桌面程序。
 # en: What you choose often comes first
 setting.habits = 优先显示常用页面
 # en: Among page names that fit equally well. Switching it off also forgets what you chose.

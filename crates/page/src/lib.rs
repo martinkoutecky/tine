@@ -159,8 +159,8 @@ pub use settings::{NEW_SETTINGS, PropertyLinks, Publishing, Setting, Settings, c
 pub use sight::{Sight, Sighted, Sought, sight};
 pub use slots::file_type;
 pub use slots::{
-    Embed, Size, Slot, SlotKind, Source, attachment, embeds, has_more_under, picture_type, resized, slots,
-    without_picture,
+    DrawingKind, Embed, Size, Slot, SlotKind, Source, attachment, drawing_kind, embeds, has_more_under, picture_type,
+    resized, slots, without_picture,
 };
 pub use snapshot::Snapshot;
 pub use state::State;

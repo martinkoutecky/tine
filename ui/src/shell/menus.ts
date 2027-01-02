@@ -113,7 +113,7 @@ export const menus: Menus = {
   /** Of a query, from its head (chapter 08). */
   query: ["query/build", "line", "query/as-list", "query/as-table", "query/as-excerpts", "line", "query/sort", "query/group", "query/largest-first", "query/columns", "query/computed", "query/totals", "query/sample", "query/another-sample", "line", "query/pages", "query/ways", "query/fold-all", "query/unfold-all", "line", "query/copy", "query/export", "query/publish", "query/as-search"],
   /** Of a picture in a text (chapter 03). */
-  picture: ["picture/large", "picture/copy", "line", ...SIZES, "line", "picture/remove"],
+  picture: ["picture/large", "picture/edit", "picture/copy", "line", ...SIZES, "line", "picture/remove"],
   /** Of a reference to a block (chapter 04). */
   reference: ["reference/open", "reference/open-behind", "reference/open-beside", "reference/open-aside", "line", "reference/copy", "reference/label", "line", "editor/replace-block-reference-at-point", "reference/embed", "reference/remove"],
   /** Of one whose block is gone: all else would need the block. */

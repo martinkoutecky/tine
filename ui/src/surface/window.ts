@@ -116,6 +116,8 @@ export interface Around {
   /** Nothing on this computer has opened the address of a link. */
   noTheme(why: NoTheme): void;
   notOpened(address: string): void;
+  /** A drawing could not be opened in its editor (none set, or it failed to start). */
+  drawingNotOpened(file: string, kind: import("../channel").DrawingKind, program: string | null): void;
   /** The graph's attachments lie in this folder outside of it: he is to be asked whether that is right. null: no more. */
   attachments(outside: Outside | null): void;
   /** What of this window's acts the core holds back, whenever that changes (T17). */
@@ -738,6 +740,7 @@ export class Window {
     else if ("StylesWent" in message) this.around.stylesWent(...message.StylesWent);
     else if ("NoTheme" in message) this.around.noTheme(message.NoTheme);
     else if ("NotOpened" in message) this.around.notOpened(message.NotOpened);
+    else if ("DrawingNotOpened" in message) this.around.drawingNotOpened(message.DrawingNotOpened.file, message.DrawingNotOpened.kind, message.DrawingNotOpened.program);
     else if ("Attachments" in message) this.around.attachments(message.Attachments);
     else if ("Dropped" in message) this.dropped(message.Dropped.files, { clientX: message.Dropped.x, clientY: message.Dropped.y });
     else if ("NotAdded" in message) this.around.notAdded(...message.NotAdded);
@@ -975,12 +978,12 @@ export class Window {
   }
 
   /** The wish goes out at once and waits in the core for the files (T17): so Undo has it in its place, and no key waits. */
-  attach(files: readonly Incoming[], to: Omit<Attach, "files">, from: Column, section: number): void {
+  attach(files: readonly Incoming[], to: Omit<Attach, "files">, from: Column, section: number, after?: (file: string) => void): void {
     const all = files.map((file) => ({ name: file.name, ...this.core.bring(file) }));
     const what = { Attach: { ...to, files: all.map(({ name, number }) => ({ number, name, file: null })) } };
     if (this.columns.includes(from)) from.transfer.attached(what, section);
     else this.wish(what, "Nothing", null, null);
-    for (const file of all) void this.untilBrought(file);
+    for (const file of all) void this.untilBrought(file, after);
   }
 
   /** He knows that they don't come. */
@@ -992,13 +995,17 @@ export class Window {
     }
   }
 
-  private async untilBrought(file: Bringing & { readonly name: string }): Promise<void> {
+  private async untilBrought(file: Bringing & { readonly name: string }, after?: (file: string) => void): Promise<void> {
     this.bringing.add(file);
-    await file.end.catch((why: string | Error) => {
+    try {
+      const saved = await file.end;
+      if (saved && this.bringing.has(file)) after?.(saved);
+    } catch (why) {
       if (this.bringing.has(file)) this.around.notAdded(file.name, typeof why === "string" ? why : "");
-    });
-    this.bringing.delete(file);
-    this.isTakenIn();
+    } finally {
+      this.bringing.delete(file);
+      this.isTakenIn();
+    }
   }
 
   // --- what was not answered

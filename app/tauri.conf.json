@@ -24,7 +24,12 @@
     "macOS": { "minimumSystemVersion": "14.4" },
     "windows": {
       "webviewInstallMode": { "type": "downloadBootstrapper" },
-      "nsis": { "installMode": "currentUser" }
+      "nsis": {
+        "installMode": "currentUser",
+        "installerIcon": "icons/icon.ico",
+        "sidebarImage": "../tools/package/installer-side.bmp",
+        "headerImage": "../tools/package/installer-head.bmp"
+      }
     }
   }
 }

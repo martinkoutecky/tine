@@ -74,6 +74,14 @@ notice.notOpened = 无法打开此地址：
 notice.attachments = 此图谱的附件位于图谱之外的 {folder}。在你允许之前，Tine 不会显示也不会添加附件。
 # en: Allow this folder
 notice.allow = 允许此文件夹
+# en: draw.io is not found on this device. Choose the program for this drawing, or show the file in its folder.
+notice.drawingNotOpened.Drawio = 在此设备上未找到 draw.io。请选择用于编辑此绘图的程序，或在文件夹中显示该文件。
+# en: Which program edits Excalidraw drawings? Choose one, or show the file in its folder and open it from there in excalidraw.com.
+notice.drawingNotOpened.Excalidraw = 用哪个程序编辑 Excalidraw 绘图？请选择一个，或在文件夹中显示该文件，再从那里用 excalidraw.com 打开。
+# en: {program} could not be started for {name}. Choose another program, or show the file in its folder.
+notice.drawingNotOpened.failed = 无法启动 {program} 来打开 {name}。请选择其他程序，或在文件夹中显示该文件。
+# en: Choose the program…
+notice.chooseProgram = 选择程序…
 # en: Not on this device
 notice.notHere = 不在此设备上使用
 # en: {name} could not be put beside your notes, so nothing links to it: {why}

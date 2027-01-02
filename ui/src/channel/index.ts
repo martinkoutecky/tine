@@ -113,8 +113,8 @@ export interface Bringing {
   readonly number: number;
   /** The app copies it by itself, and goes on without this page. */
   readonly offered: number | null;
-  /** It stands there whole. Else it fails with the reason, a sentence of the system or nothing. */
-  readonly end: Promise<void>;
+  /** It stands there whole, with its path from the graph's folder. Else it fails with the reason, a sentence of the system or nothing. */
+  readonly end: Promise<string | undefined>;
   /** Nobody wants it any more: it fails at once, and nothing of it stays. */
   stop(): void;
 }
@@ -262,15 +262,15 @@ export async function connect(): Promise<Core> {
   const isSaid = (): Promise<void> => (underWay ? new Promise((go) => after.push(go)) : Promise.resolve());
   // one after the other: the core takes in one at a time, and the pieces of others would only wait there
   let before: Promise<void> = Promise.resolve();
-  const bring = async (file: Incoming, number: number, isOver: () => boolean): Promise<void> => {
-    if (!(file instanceof Blob)) return isOver() ? undefined : void (await invoke<string>("take", { offered: file.number, number }));
+  const bring = async (file: Incoming, number: number, isOver: () => boolean): Promise<string | undefined> => {
+    if (!(file instanceof Blob)) return isOver() ? undefined : await invoke<string>("take", { offered: file.number, number });
     try {
       for (let at = 0; ; at += PIECE) {
         if (isOver()) throw ""; // only here, between two pieces: the next would begin the file anew
         const isLast = at + PIECE >= file.size;
         const headers = { "tine-number": `${number}`, ...(at ? {} : { "tine-name": encodeURIComponent(file.name) }), ...(isLast ? { "tine-last": "1" } : {}) };
         const way = await invoke<string | null>("bring", await file.slice(at, at + PIECE).arrayBuffer(), { headers });
-        if (way !== null) return;
+        if (way !== null) return way;
       }
     } catch (why) {
       tell({ BringsNoMore: number });
@@ -394,7 +394,7 @@ export async function connect(): Promise<Core> {
       // the wish that names it is said before it, in this same moment
       const isBrought = Promise.all([before, Promise.resolve().then(isSaid)]).then(() => bring(file, number, () => isOver));
       const end = Promise.race([isBrought, stopped]);
-      before = (file instanceof Blob ? isBrought : end).catch(() => undefined);
+      before = (file instanceof Blob ? isBrought : end).then(() => undefined, () => undefined);
       return {
         number,
         offered: file instanceof Blob ? null : file.number,

@@ -852,6 +852,14 @@ offers_to_carry: boolean,
  */
 file_names: string, 
 /**
+ * What draw.io drawings are edited in (chapter 03); empty: draw.io, where its own packages put it.
+ */
+drawio_program: string, 
+/**
+ * The same for those of Excalidraw; empty: he is asked, as it has no program of its own.
+ */
+excalidraw_program: string, 
+/**
  * Of a nested name a link shows the shortest unmistakable ending (chapter 04).
  */
 short_names: boolean, 
@@ -887,7 +895,7 @@ size: number, };
 /**
  * One of them. In the file each stands in a line of its own: `{"Look":"Dark"}`.
  */
-export type DeviceSetting = { "Look": Look } | { "Colours": Theme } | { "Themes": Array<MadeTheme> } | { "Accent": number | null } | { "OwnAccent": string } | { "Style": Style | null } | { "TextFont": string | null } | { "TitleFont": string | null } | { "CodeFont": string | null } | { "Width": number } | { "WideWidth": number | null } | { "Wide": boolean } | { "OneGuide": boolean } | { "Thread": Thread } | { "ThreadWidth": number } | { "ThreadColour": ThreadColour } | { "EmbedsShaded": boolean } | { "EmbedSources": boolean } | { "WebLinks": WebLinks } | { "MissingLinks": MissingLinks } | { "Authors": AuthorMarks } | { "Language": Spoken } | { "OutlineFromRight": boolean | null } | { "Habits": boolean } | { "VideoPaste": boolean } | { "Pinyin": boolean } | { "Backups": number } | { "ClosesPairs": boolean } | { "OwnWordsFirst": boolean } | { "BlankBehindLink": boolean } | { "ReferenceZooms": boolean } | { "Arrows": Arrows } | { "WrapsCode": boolean } | { "PinsParents": boolean } | { "DocumentMode": boolean } | { "UndoesHere": boolean } | { "CarriesFrom": number } | { "CarriesOutline": boolean } | { "CarriesHeading": boolean } | { "OffersToCarry": boolean } | { "FileNames": string } | { "ShortNames": boolean } | { "CaptureEnterFiles": boolean } | { "CaptureReady": boolean } | { "CaptureKey": string } | { "PdfTone": PdfTone } | { "HelpButton": boolean } | { "Workspaces": boolean } | { "Size": number };
+export type DeviceSetting = { "Look": Look } | { "Colours": Theme } | { "Themes": Array<MadeTheme> } | { "Accent": number | null } | { "OwnAccent": string } | { "Style": Style | null } | { "TextFont": string | null } | { "TitleFont": string | null } | { "CodeFont": string | null } | { "Width": number } | { "WideWidth": number | null } | { "Wide": boolean } | { "OneGuide": boolean } | { "Thread": Thread } | { "ThreadWidth": number } | { "ThreadColour": ThreadColour } | { "EmbedsShaded": boolean } | { "EmbedSources": boolean } | { "WebLinks": WebLinks } | { "MissingLinks": MissingLinks } | { "Authors": AuthorMarks } | { "Language": Spoken } | { "OutlineFromRight": boolean | null } | { "Habits": boolean } | { "VideoPaste": boolean } | { "Pinyin": boolean } | { "Backups": number } | { "ClosesPairs": boolean } | { "OwnWordsFirst": boolean } | { "BlankBehindLink": boolean } | { "ReferenceZooms": boolean } | { "Arrows": Arrows } | { "WrapsCode": boolean } | { "PinsParents": boolean } | { "DocumentMode": boolean } | { "UndoesHere": boolean } | { "CarriesFrom": number } | { "CarriesOutline": boolean } | { "CarriesHeading": boolean } | { "OffersToCarry": boolean } | { "FileNames": string } | { "DrawioProgram": string } | { "ExcalidrawProgram": string } | { "ShortNames": boolean } | { "CaptureEnterFiles": boolean } | { "CaptureReady": boolean } | { "CaptureKey": string } | { "PdfTone": PdfTone } | { "HelpButton": boolean } | { "Workspaces": boolean } | { "Size": number };
 
 export type Direction = "LeftToRight" | "RightToLeft";
 
@@ -901,6 +909,11 @@ export type DraftLeft = {
  * What its row and its column were called.
  */
 row: string, field: string, text: string, };
+
+/**
+ * A picture whose file holds a drawing that can still be edited in its own program (chapter 03).
+ */
+export type DrawingKind = "Drawio" | "Excalidraw";
 
 /**
  * All that says how a window looks. One without a core has it, too: `app/src/wears.js` puts each on the page under its name here.
@@ -1089,7 +1102,7 @@ of: number | null,
 /**
  * The last of `News::Renamed` that it has followed.
  */
-renames: number, arrangement: Arrangement, } } | { "Workspace": WorkspaceWish } | { "IsAt": IsAt } | { "Visited": { of: number | null, page: PageName, } } | { "Deleted": PageName } | { "Chose": { typed: string, name: PageName, } } | { "OpenWindow": Show } | { "ShowInFront": Show } | { "Slip": string | null } | "OpenBox" | "HideBox" | { "SetDevice": DeviceSetting } | { "TakeTheme": string } | { "OwnStyles": { are_off: boolean, } } | { "OpenStyles": StylesOf } | { "TypedStyles": [StylesOf, StylesTyped] } | "LeavesTypedStyles" | { "StylesInOwnProgram": StylesOf } | { "Resize": number } | { "PlayFile": string } | { "PageFile": { page: PageName, shown: boolean, } } | { "PdfElsewhere": PdfFile } | { "OpenAddress": { address: string, 
+renames: number, arrangement: Arrangement, } } | { "Workspace": WorkspaceWish } | { "IsAt": IsAt } | { "Visited": { of: number | null, page: PageName, } } | { "Deleted": PageName } | { "Chose": { typed: string, name: PageName, } } | { "OpenWindow": Show } | { "ShowInFront": Show } | { "Slip": string | null } | "OpenBox" | "HideBox" | { "SetDevice": DeviceSetting } | { "TakeTheme": string } | { "OwnStyles": { are_off: boolean, } } | { "OpenStyles": StylesOf } | { "TypedStyles": [StylesOf, StylesTyped] } | "LeavesTypedStyles" | { "StylesInOwnProgram": StylesOf } | { "Resize": number } | { "PlayFile": string } | { "EditDrawing": string } | { "ShowAsset": string } | { "PageFile": { page: PageName, shown: boolean, } } | { "PdfElsewhere": PdfFile } | { "OpenAddress": { address: string, 
 /**
  * He has seen the whole address and said yes.
  */
@@ -2995,7 +3008,7 @@ export type Size = "Own" | { "Part": number } | { "Wide": number } | { "High": n
  */
 export type Slot = { from: number, to: number, what: SlotKind, };
 
-export type SlotKind = { "Picture": { file: string, name: string, size: Size, } } | { "Media": { file: string, video: boolean, size: Size, grip: boolean, } } | { "Player": { site: string, source: string, } } | { "Moment": number } | { "Formula": { tex: string, display: boolean, opens: number, closes: number, } } | { "Calculated": { line: number, beside: Beside, } } | { "Code": { asks_language: boolean, } } | { "Tree": PageName } | { "Upcoming": null } | { "Worked": Array<Worked> } | { "Reference": GivenId } | { "Referred": GivenId };
+export type SlotKind = { "Picture": { file: string, name: string, size: Size, drawing: DrawingKind | null, } } | { "Media": { file: string, video: boolean, size: Size, grip: boolean, } } | { "Player": { site: string, source: string, } } | { "Moment": number } | { "Formula": { tex: string, display: boolean, opens: number, closes: number, } } | { "Calculated": { line: number, beside: Beside, } } | { "Code": { asks_language: boolean, } } | { "Tree": PageName } | { "Upcoming": null } | { "Worked": Array<Worked> } | { "Reference": GivenId } | { "Referred": GivenId };
 
 /**
  * What stands directly under these blocks gets an order, each with everything under it. Which one, the window says by the
@@ -3238,7 +3251,7 @@ private: Array<string>, };
  */
 export type ToReader = { "Load": { address: string, name: string, outside: boolean, page: number | null, kept: string | null, search: string | null, tone: PdfTone, dress: Dress, language: InLanguage, size: number, } } | { "Jump": { page: number, } } | { "Dress": { tone: PdfTone, dress: Dress, language: InLanguage, size: number, } } | { "Command": ReaderCommand } | "Focus";
 
-export type ToWindow = { "Git": GitStatus } | "BoxShown" | { "CaptureKey": CaptureKey } | { "DeviceResult": { ticket: number, result: "Invalid" | "TooLarge" | { "Copy": { stable: boolean, text: string, } } | { "Differences": { here: boolean, there: boolean, only_here: Array<string>, only_there: Array<string>, different: Array<string>, } }, } } | { "Inspected": [number, string, boolean, boolean] | null } | { "Saved": boolean | null } | { "Printed": { ticket: number, outcome: PrintOutcome, } } | { "NearPage": { page: PageId, news: string, } } | { "Near": string } | { "News": News } | { "YourLast": { request: number, sign: number, } } | { "LastChanges": Array<[PageId, number | null]> } | "AllRead" | { "Workspaces": Workspaces } | { "Woken": Woken } | "NotWoken" | { "Recent": Array<PageName> } | { "WordsWent": Array<PageName> } | { "Device": Device } | { "OwnStyles": OwnStyles } | { "StylesHeld": StylesHeld } | { "StylesWent": [StylesOf, StylesWent] } | { "DeviceNotSet": string } | { "NoTheme": NoTheme } | { "AskFirst": string } | { "AskFirstPdf": { address: string, shown: string, how: OpenHow, } } | { "OpenPdf": { file: PdfFile, page: number | null, how: OpenHow, } } | { "OutsidePdf": { path: string, address: string | null, } } | { "NotOpened": string } | { "OpenedAsBefore": PageName } | { "NoFile": PageName } | { "Answer": { number: number, answer: Answer | null, } } | { "AnswersStand": number } | { "File": { file: string, version: string | null, } } | { "Dropped": { x: number, y: number, files: Array<Offered>, } } | { "Attachments": Outside | null } | { "CloseWithoutFiles": number } | { "NotAdded": [string, string] } | { "WaitsFor": Array<string> } | { "NeverCame": Array<NeverCame> } | { "Plugins": Array<PluginShown> } | { "PluginFailed": [string, PluginFailed] } | "CameBack" | "Gone" | { "Closing": number } | { "Go": [Show, BlockId | null] } | { "OfLink": { says: string, link: string | null, } } | { "StillUnsaved": { graph: string, pages: Array<string>, } };
+export type ToWindow = { "Git": GitStatus } | "BoxShown" | { "CaptureKey": CaptureKey } | { "DeviceResult": { ticket: number, result: "Invalid" | "TooLarge" | { "Copy": { stable: boolean, text: string, } } | { "Differences": { here: boolean, there: boolean, only_here: Array<string>, only_there: Array<string>, different: Array<string>, } }, } } | { "Inspected": [number, string, boolean, boolean] | null } | { "Saved": boolean | null } | { "Printed": { ticket: number, outcome: PrintOutcome, } } | { "NearPage": { page: PageId, news: string, } } | { "Near": string } | { "News": News } | { "YourLast": { request: number, sign: number, } } | { "LastChanges": Array<[PageId, number | null]> } | "AllRead" | { "Workspaces": Workspaces } | { "Woken": Woken } | "NotWoken" | { "Recent": Array<PageName> } | { "WordsWent": Array<PageName> } | { "Device": Device } | { "OwnStyles": OwnStyles } | { "StylesHeld": StylesHeld } | { "StylesWent": [StylesOf, StylesWent] } | { "DeviceNotSet": string } | { "NoTheme": NoTheme } | { "AskFirst": string } | { "AskFirstPdf": { address: string, shown: string, how: OpenHow, } } | { "OpenPdf": { file: PdfFile, page: number | null, how: OpenHow, } } | { "OutsidePdf": { path: string, address: string | null, } } | { "NotOpened": string } | { "DrawingNotOpened": { file: string, kind: DrawingKind, program: string | null, } } | { "OpenedAsBefore": PageName } | { "NoFile": PageName } | { "Answer": { number: number, answer: Answer | null, } } | { "AnswersStand": number } | { "File": { file: string, version: string | null, } } | { "Dropped": { x: number, y: number, files: Array<Offered>, } } | { "Attachments": Outside | null } | { "CloseWithoutFiles": number } | { "NotAdded": [string, string] } | { "WaitsFor": Array<string> } | { "NeverCame": Array<NeverCame> } | { "Plugins": Array<PluginShown> } | { "PluginFailed": [string, PluginFailed] } | "CameBack" | "Gone" | { "Closing": number } | { "Go": [Show, BlockId | null] } | { "OfLink": { says: string, link: string | null, } } | { "StillUnsaved": { graph: string, pages: Array<string>, } };
 
 export type TodaySection = { 
 /**

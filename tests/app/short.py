@@ -48,6 +48,7 @@ BY = {
     "crash": (CORE, ("test_s054_a_crash_just_after_a_save[both add]", "test_the_core_breaks_down_under_a_window")),
     "dates": ((SHELL + "calendar", SHELL + "days", SHELL + "priority"), ("test_a_date_by_key_and_one_undo", "test_a_click_on_the_date_changes_and_clears_it")),
     "delete": ((SHELL + "deleting",), ("test_a_page_goes_to_the_trash_and_undo_brings_it_back",)),
+    "drawings": ((SHELL + "drawings", SHELL + "slots", "crates/doors/src/windows"), ()),
     "embeds": ((GLASS + "copies", GLASS + "slots") + NEAR, ("test_it_is_written_in_like_the_page",)),
     "everyday": ((SHELL, GLASS), ("test_blocks_pasted_onto_an_empty_one_take_its_place", "test_end_after_a_click_is_the_end_one_saw")),
     "favourites": ((SHELL + "favourites", SHELL + "left"), ("test_a_page_becomes_a_favourite_and_the_home_page_and_no_more",)),

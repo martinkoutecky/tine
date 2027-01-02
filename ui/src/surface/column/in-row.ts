@@ -141,7 +141,7 @@ export class InRow implements OfGlass {
     return near.slots(section, block).flatMap(({ from, to, what }) => {
       if (!("Picture" in what)) return [];
       const part = near.part({ section, block, at: from }, to);
-      return [{ from, to, picture: part && { part, file: what.Picture.file } }];
+      return [{ from, to, picture: part && { part, file: what.Picture.file, drawing: what.Picture.drawing } }];
     });
   }
 }

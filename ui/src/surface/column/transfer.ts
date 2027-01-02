@@ -165,12 +165,12 @@ export class Transfer implements Transferring {
   }
 
   /** Puts files beside the notes and links to them there. Also when nothing was pressed: a dialog has answered. */
-  attach(files: readonly Incoming[], place: FilePlace): void {
-    this.glass().inTurn({ files, to: place });
+  attach(files: readonly Incoming[], place: FilePlace, after?: (file: string) => void): void {
+    this.glass().inTurn({ files, to: place, ...(after && { after }) });
   }
 
   /** It is their turn already: queued once more, they would come behind the keys that wait for them. */
-  attachTo(files: readonly Incoming[], place: FilePlace | null): void {
+  attachTo(files: readonly Incoming[], place: FilePlace | null, after?: (file: string) => void): void {
     if (!place) {
       this.window.around.notPasted("NoPlace");
       return this.window.leave(files);
@@ -181,7 +181,7 @@ export class Transfer implements Transferring {
     if (why) {
       for (const file of files) this.window.around.notAdded(file.name, whyReadOnly(why));
       this.window.leave(files);
-    } else if (files.length) this.window.attach(files, to, this.column, section);
+    } else if (files.length) this.window.attach(files, to, this.column, section, after);
   }
 
   /** The files are on their way; where the user is when they have come, he stays (`near`). */

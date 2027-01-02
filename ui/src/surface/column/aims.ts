@@ -159,9 +159,9 @@ export class Aims {
     return this.aimed(on, on);
   }
 
-  aimAtPicture({ at, to, file }: OnPicture): Aim | null {
+  aimAtPicture({ at, to, file, drawing }: OnPicture): Aim | null {
     const part = this.window.near.part(at, to);
-    return part && this.aimAt(at.section, [at.block], { picture: { part, file } });
+    return part && this.aimAt(at.section, [at.block], { picture: { part, file, drawing } });
   }
 
   /** For the bullet of a selected block all that are selected, else its own with everything under it. */

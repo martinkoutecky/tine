@@ -55,6 +55,10 @@ pub struct Device {
     pub offers_to_carry: bool,
     /// How new files beside the notes are called (chapter 03): `<name>` is their own name, `<date>` and `<time>` when they came.
     pub file_names: String,
+    /// What draw.io drawings are edited in (chapter 03); empty: draw.io, where its own packages put it.
+    pub drawio_program: String,
+    /// The same for those of Excalidraw; empty: he is asked, as it has no program of its own.
+    pub excalidraw_program: String,
     /// Of a nested name a link shows the shortest unmistakable ending (chapter 04).
     pub short_names: bool,
     /// In the box for captures Enter files at once instead of making a new block (chapter 15).
@@ -107,6 +111,8 @@ impl Default for Device {
             carries_heading: false,
             offers_to_carry: true,
             file_names: "<name>".into(),
+            drawio_program: String::new(),
+            excalidraw_program: String::new(),
             short_names: false,
             capture_enter_files: false,
             capture_ready: None,
@@ -205,6 +211,8 @@ pub enum DeviceSetting {
     CarriesHeading(bool),
     OffersToCarry(bool),
     FileNames(String),
+    DrawioProgram(String),
+    ExcalidrawProgram(String),
     ShortNames(bool),
     CaptureEnterFiles(bool),
     CaptureReady(bool),
@@ -485,6 +493,8 @@ impl Device {
                 self.file_names = Device::default().file_names
             }
             DeviceSetting::FileNames(pattern) => self.file_names = pattern.trim().to_owned(),
+            DeviceSetting::DrawioProgram(program) => self.drawio_program = program.trim().to_owned(),
+            DeviceSetting::ExcalidrawProgram(program) => self.excalidraw_program = program.trim().to_owned(),
             DeviceSetting::ShortNames(yes) => self.short_names = yes,
             DeviceSetting::CaptureEnterFiles(yes) => self.capture_enter_files = yes,
             DeviceSetting::CaptureReady(yes) => self.capture_ready = Some(yes),
@@ -944,5 +954,29 @@ mod tests {
         assert_eq!(device.with_what_is_wished().size, 100);
         assert_eq!(holds(&drawers_steps), "{\"Size\":");
         assert!(matches!(results.lock().unwrap().last(), Some(Told::NotKept(_))));
+    }
+
+    #[test]
+    fn drawing_program_settings_persist_and_trim() {
+        let drawers = folder("drawing-programs");
+        assert_eq!(
+            (Device::default().drawio_program.as_str(), Device::default().excalidraw_program.as_str()),
+            ("", "")
+        );
+        assert_eq!(
+            set(&drawers, &DeviceSetting::DrawioProgram("  /usr/bin/drawio  ".into())),
+            Ok(Device { drawio_program: "/usr/bin/drawio".into(), ..Device::default() })
+        );
+        assert_eq!(
+            set(&drawers, &DeviceSetting::ExcalidrawProgram(" code ".into())),
+            Ok(Device {
+                drawio_program: "/usr/bin/drawio".into(),
+                excalidraw_program: "code".into(),
+                ..Device::default()
+            })
+        );
+        assert_eq!(Device::of(&read(&drawers).unwrap()).drawio_program, "/usr/bin/drawio");
+        assert_eq!(Device::of(&read(&drawers).unwrap()).excalidraw_program, "code");
+        assert_eq!(set(&drawers, &DeviceSetting::DrawioProgram("   ".into())).unwrap().drawio_program, "");
     }
 }

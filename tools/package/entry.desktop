@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Tine Next
+Comment={{comment}}
+Categories={{categories}}
+Exec={{exec}}
+Icon={{icon}}
+StartupWMClass={{exec}}
+Terminal=false

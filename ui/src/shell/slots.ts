@@ -33,9 +33,27 @@ function grip(): readonly [HTMLElement, () => void] {
   return [grip, end];
 }
 
+/** Hover button on an editable drawing; ordinary pictures get none. */
+function editButton(onEdit: () => void): readonly [HTMLElement, () => void] {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "edit-drawing";
+  const end = createRoot((stop) => {
+    createEffect(() => {
+      button.textContent = say("picture.edit");
+      button.title = say("command.picture/edit");
+      button.setAttribute("aria-label", say("command.picture/edit"));
+    });
+    return stop;
+  });
+  button.addEventListener("mousedown", (e) => (e.preventDefault(), e.stopPropagation()));
+  button.addEventListener("click", (e) => (e.preventDefault(), e.stopPropagation(), onEdit()));
+  return [button, end];
+}
+
 /** `files`: where the web view gets a file of the graph from. */
-function drawPicture(files: Core["file"]): Drawer<SlotOf<"Picture">> {
-  return ({ file, name, size }, box) => {
+function drawPicture(files: Core["file"], editDrawing: (file: string) => void): Drawer<SlotOf<"Picture">> {
+  return ({ file, name, size, drawing }, box) => {
     const show = (element: HTMLElement, ...grip: readonly HTMLElement[]): void => {
       box.replaceChildren(element, ...grip); // until then what was drawn before stands there
       box.style.width = widthOf(size);
@@ -63,8 +81,15 @@ function drawPicture(files: Core["file"]): Drawer<SlotOf<"Picture">> {
         if (last !== address) return;
         follow();
         const [handle, stop] = grip();
-        follow = stop;
-        show(picture, handle);
+        // on a smaller one it would cover the picture: there it is in the menu, and when it is large
+        if (drawing !== null && picture.naturalWidth >= 80 && picture.naturalHeight >= 40) {
+          const [edit, stopEdit] = editButton(() => editDrawing(file));
+          follow = () => (stop(), stopEdit());
+          show(picture, handle, edit);
+        } else {
+          follow = stop;
+          show(picture, handle);
+        }
       };
       picture.onerror = () => void (last === address && showMissing());
       picture.src = address;
@@ -87,7 +112,7 @@ export function slots(core: Core, tree: Drawer<PageName>, upcoming: Drawer<null>
       const browse = (address: string): void => core.tell({ OpenAddress: { address, is_sure: false, how: "Here", from_pdf: false } });
       return stands(`${site} ${source}`, box, () => remote(site, source, box.dataset["source"] ?? source, browse))[1];
     },
-    Picture: drawPicture(core.file),
+    Picture: drawPicture(core.file, (file) => core.tell({ EditDrawing: file })),
     Media: ({ file, video, size, grip: canPull }, box) => {
       box.style.width = widthOf(size);
       const [player, leaves] = stands(`file ${file}`, box, () => recording(core, file, video));

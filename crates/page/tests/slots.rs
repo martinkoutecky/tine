@@ -1,5 +1,5 @@
 //! Which parts of a text are pictures, and of which file; which are formulas; and what is embedded.
-use page::{Beside, Kind, NoResult, Size, SlotKind, Source, embeds, slots};
+use page::{Beside, DrawingKind, Kind, NoResult, Size, SlotKind, Source, drawing_kind, embeds, slots};
 use rules::{Block, BlockId, Stamp};
 
 /// Each as it stands in the text, its file and its name.
@@ -330,4 +330,35 @@ fn a_reference_in_the_value_of_a_property() {
         let found: Vec<_> = slots(&block, Kind::Markdown).into_iter().map(|s| text[s.from..s.to].to_owned()).collect();
         assert_eq!(found, if is_one { vec![format!("(({id}))")] } else { vec![] }, "{text}");
     }
+}
+
+#[test]
+fn a_drawing_is_known_by_its_double_ending() {
+    for (file, want) in [
+        ("assets/plan.drawio.svg", Some(DrawingKind::Drawio)),
+        ("assets/in/PLAN.DRAWIO.PNG", Some(DrawingKind::Drawio)),
+        ("assets/v1.2.drawio.svg", Some(DrawingKind::Drawio)),
+        ("assets/sketch.excalidraw.svg", Some(DrawingKind::Excalidraw)),
+        ("assets/sketch.EXCALIDRAW.PNG", Some(DrawingKind::Excalidraw)),
+        ("assets/photo.png", None),
+        ("assets/icon.svg", None),
+        ("assets/drawio.svg", None),
+        ("assets/.drawio.svg", None),
+        ("assets/plan.drawio.jpg", None),
+        ("assets/plan.drawio.svg.bak", None),
+        ("assets/plan.drawio", None),
+        ("assets/sketch.excalidraw.webp", None),
+    ] {
+        assert_eq!(drawing_kind(file), want, "{file}");
+    }
+    let of = |text: &str, kind| {
+        let block = Block::new(BlockId(Stamp::new(1, 1)), 1, text.to_owned(), Stamp::new(1, 2));
+        match slots(&block, kind).remove(0).what {
+            SlotKind::Picture { drawing, .. } => drawing,
+            other => panic!("{other:?}"),
+        }
+    };
+    assert_eq!(of("![p](../assets/plan.drawio.svg)", Kind::Markdown), Some(DrawingKind::Drawio));
+    assert_eq!(of("[[../assets/sketch.excalidraw.png]]", Kind::Org), Some(DrawingKind::Excalidraw));
+    assert_eq!(of("![](../assets/photo.png)", Kind::Markdown), None);
 }

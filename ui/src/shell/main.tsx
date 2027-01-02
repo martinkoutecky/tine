@@ -47,6 +47,7 @@ import { hearEmptied, hearOldText, hearOldTexts } from "./older";
 import { askToOpen, askToOpenPdf, hasScheme } from "./outside";
 import { hearOutsidePdf, initPdfHost, syncOverlays } from "./pdf-host";
 import { takeOutside } from "./attachments";
+import { drawingNotOpened } from "./drawings";
 import { pressCode } from "./code";
 import { openWorked } from "./worked";
 import { recentPages } from "./recent";
@@ -202,6 +203,7 @@ const around: Around = {
   askFirst: (address) => void askToOpen(frame, address),
   noTheme: (why) => notices.put("theme", "NotOne" in why ? say("theme.notOne", { why: why.NotOne }) : "Newer" in why ? say("theme.newer", { why: why.Newer }) : say("theme.notAllowed", { why: why.NotAllowed })),
   notOpened: (address) => notices.put(`address ${address}`, say(hasScheme(address) ? "notice.notOpened" : "notice.notYetOpened"), { words: address }),
+  drawingNotOpened: (file, kind, program) => drawingNotOpened(file, kind, program, notices, core),
   attachments: (outside) => takeOutside(outside, notices, core),
   waiting: (acts) => void waits(acts),
   settings: (all) => {

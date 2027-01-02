@@ -5,7 +5,7 @@ commands.allow = [
   "apply_size",
   "asks",
   "bring",
-  "choose_folder",
+  "choose_path",
   "clipboard",
   "clipboard_lacks",
   "comes_again",
@@ -49,7 +49,7 @@ identifier = "choice"
 description = "Commands that the window may call in which a graph is chosen."
 commands.allow = [
   "choice",
-  "choose_folder",
+  "choose_path",
   "graphs_listed",
   "link_to",
   "make_graph",

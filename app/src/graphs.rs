@@ -275,24 +275,51 @@ pub(crate) fn place_for_graph(window: Webview) -> String {
 
 /// The system's own box for folders. `None`: nothing was chosen. The page says the words, as it knows the language.
 #[tauri::command]
-pub(crate) async fn choose_folder(window: Webview, title: String, choose: String, cancel: String) -> Option<String> {
+pub(crate) async fn choose_path(
+    window: Webview,
+    title: String,
+    choose: String,
+    cancel: String,
+    program: bool,
+) -> Option<String> {
     let (tell, hear) = std::sync::mpsc::channel();
     let own = window.clone();
     window
-        .run_on_main_thread(move || folder_box(&own, &title, &choose, &cancel, move |folder| drop(tell.send(folder))))
+        .run_on_main_thread(move || {
+            path_box(&own, &title, [&choose, &cancel], program, move |path| drop(tell.send(path)))
+        })
         .ok()?;
     let chosen = tauri::async_runtime::spawn_blocking(move || hear.recv().ok().flatten()).await.ok()?;
-    chosen.map(|folder: PathBuf| folder.display().to_string())
+    chosen.map(|path: PathBuf| path.display().to_string())
 }
 
+/// Where the box for a program begins.
+const PROGRAMS: &str = if cfg!(target_os = "macos") {
+    "/Applications"
+} else if cfg!(windows) {
+    r"C:\Program Files"
+} else {
+    "/usr/bin"
+};
+
 #[cfg(target_os = "linux")]
-fn folder_box(over: &Webview, title: &str, choose: &str, cancel: &str, chosen: impl Fn(Option<PathBuf>) + 'static) {
+fn path_box(
+    over: &Webview,
+    title: &str,
+    [choose, cancel]: [&str; 2],
+    program: bool,
+    chosen: impl Fn(Option<PathBuf>) + 'static,
+) {
     use gtk::prelude::{DialogExt, FileChooserExt, GtkWindowExt, WidgetExt};
     use gtk::{FileChooserAction, FileChooserDialog, ResponseType};
     let buttons = [(cancel, ResponseType::Cancel), (choose, ResponseType::Accept)];
     let over = over.window().gtk_window().ok();
-    let chooser =
-        FileChooserDialog::with_buttons(Some(title), over.as_ref(), FileChooserAction::SelectFolder, &buttons);
+    let what = if program { FileChooserAction::Open } else { FileChooserAction::SelectFolder };
+    let chooser = FileChooserDialog::with_buttons(Some(title), over.as_ref(), what, &buttons);
+    chooser.set_default_response(ResponseType::Accept);
+    if program {
+        chooser.set_current_folder(PROGRAMS);
+    }
     chooser.set_modal(true);
     chooser.set_destroy_with_parent(true);
     chooser.connect_response(move |chooser, response| {
@@ -302,11 +329,17 @@ fn folder_box(over: &Webview, title: &str, choose: &str, cancel: &str, chosen: i
     chooser.show();
 }
 #[cfg(not(target_os = "linux"))]
-fn folder_box(over: &Webview, title: &str, _: &str, _: &str, chosen: impl Fn(Option<PathBuf>) + Send + 'static) {
-    let asked = rfd::AsyncFileDialog::new().set_title(title).set_parent(&over.window()).pick_folder();
+fn path_box(
+    over: &Webview,
+    title: &str,
+    _: [&str; 2],
+    program: bool,
+    chosen: impl Fn(Option<PathBuf>) + Send + 'static,
+) {
+    let asks = rfd::AsyncFileDialog::new().set_title(title).set_parent(&over.window());
     tauri::async_runtime::spawn(async move {
-        let folder = asked.await;
-        chosen(folder.map(|folder| folder.path().to_path_buf()));
+        let path = if program { asks.set_directory(PROGRAMS).pick_file().await } else { asks.pick_folder().await };
+        chosen(path.map(|path| path.path().to_path_buf()));
     });
 }
 

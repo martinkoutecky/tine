@@ -185,7 +185,7 @@ const inRow: InRow = {
   },
   slots({ block }) {
     const text = writtenIn(block);
-    const picture = (m: RegExpMatchArray): Slot => ({ from: m.index!, to: m.index! + m[0].length, what: { Picture: { file: m[2]!, name: m[1]!, size: "Own" } } });
+    const picture = (m: RegExpMatchArray): Slot => ({ from: m.index!, to: m.index! + m[0].length, what: { Picture: { file: m[2]!, name: m[1]!, size: "Own", drawing: null } } });
     return [...text.slice(0, 20_000).matchAll(/!\[(\w*)\]\(([^)]+)\)/g)].map(picture);
   },
 };

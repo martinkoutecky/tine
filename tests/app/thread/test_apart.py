@@ -34,6 +34,7 @@ dconf: /etc/dconf /usr/share/dconf /usr/local/share/dconf /run/dconf {config}/dc
 Mesa: /dev/dri /etc/drirc /usr/share/drirc.d {home}/.drirc /etc/glvnd /usr/share/glvnd {cache}/mesa_shader_cache {cache}/mesa_shader_cache_db
 WebKit: /usr/lib/x86_64-linux-gnu/webkit2gtk-4.1 /usr/lib/x86_64-linux-gnu/libproxy /etc/gcrypt /usr/bin/ntlm_auth
     /etc/gnutls/config /etc/sysconfig/proxy
+GLib's and WebKit's log, whether the system keeps one: /run/systemd/journal/socket
 """
 WRITTEN = """
 dconf, a mark in memory that settings have changed: {run}/dconf

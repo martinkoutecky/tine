@@ -16,6 +16,8 @@ picture.larger = 放大（+）
 picture.smaller = 缩小（−）
 # en: Copy
 picture.copy = 复制
+# en: Edit
+picture.edit = 编辑
 # en: Close
 picture.close = 关闭
 # en: Pull to make it larger or smaller

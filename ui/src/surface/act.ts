@@ -12,7 +12,7 @@ export interface On {
   /** The letters that are selected in the row with the cursor. */
   readonly part: Part | null;
   /** The picture that a menu was opened for, or at whose link the cursor stands. */
-  readonly picture: { readonly part: Part; readonly file: string } | null;
+  readonly picture: { readonly part: Part; readonly file: string; readonly drawing: import("../channel").DrawingKind | null } | null;
   /** The code block that was pressed, or in which the cursor stands. */
   readonly code: CodeHere | null;
   /** The row drawn above or below the cursor's, in the same section. */

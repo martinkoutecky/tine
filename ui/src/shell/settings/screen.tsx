@@ -276,7 +276,8 @@ function ControlOf(props: { readonly frame: Frame; readonly line: Line; readonly
   }
   if ("text" in line) {
     const [unknown, setUnknown] = createSignal<string>();
-    const change = (text: string): void => void (setUnknown(unknownSign(text, true)) ?? props.want(line.to(text)));
+    const check = (text: string, isWhole: boolean): string | undefined => (line.hasSigns ? unknownSign(text, isWhole) : undefined);
+    const change = (text: string): void => void (setUnknown(check(text, true)) ?? props.want(line.to(text)));
     return (
       <div class="written">
         <TextField label={say(`setting.${line.name}`)}
@@ -287,7 +288,7 @@ function ControlOf(props: { readonly frame: Frame; readonly line: Line; readonly
           aria-describedby={`${id}-about ${id}-wrong`}
           aria-invalid={unknown() !== undefined}
           value={line.text(props.now)}
-          onInput={(e) => setUnknown(unknownSign(e.currentTarget.value, false))}
+          onInput={(e) => setUnknown(check(e.currentTarget.value, false))}
           onChange={(e) => change(e.currentTarget.value)}
         />
         <p class="wrong" id={`${id}-wrong`} role="status">

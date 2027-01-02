@@ -16,6 +16,8 @@ picture.larger = بزرگ‌نمایی (+)
 picture.smaller = کوچک‌نمایی (−)
 # en: Copy
 picture.copy = کپی
+# en: Edit
+picture.edit = ویرایش
 # en: Close
 picture.close = بستن
 # en: Pull to make it larger or smaller

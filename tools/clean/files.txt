@@ -9,6 +9,7 @@ tests
 fixtures
 sim
 tools
+LICENSE
 licences
 lsdoc/src
 lsdoc/Cargo.toml

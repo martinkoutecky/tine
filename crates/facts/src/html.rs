@@ -619,7 +619,7 @@ impl Html<'_> {
         let written = escape(&text[slot.from..slot.to], false);
         match (&slot.what, &mut self.paper) {
             (SlotKind::Picture { file, name, .. }, None) => self.picture(file, &picture_label(name, file), ""),
-            (SlotKind::Picture { file, name, size }, Some(_)) => {
+            (SlotKind::Picture { file, name, size, .. }, Some(_)) => {
                 let (around, own) = match size {
                     Size::Own => (String::new(), String::new()),
                     Size::Part(part) => (format!(" style=\"width:{part}%\""), " class=\"sized\"".into()),

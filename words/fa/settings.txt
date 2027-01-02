@@ -142,6 +142,14 @@ setting.enter.page = بهترین صفحهٔ موجود
 setting.fileNames = نام فایل‌های جدید
 # en: Files you add to your notes keep their name: <name>. With <date> and <time> in it, a new one is called by when it came.
 setting.fileNames.about = فایل‌هایی که می‌افزایید نام خود را نگه می‌دارند: ⁦<name>⁩. با ⁦<date>⁩ و ⁦<time>⁩، نام فایل بر پایهٔ زمان افزودن خواهد بود.
+# en: Program for draw.io drawings
+setting.drawioProgram = برنامهٔ طرح‌های ⁦draw.io⁩
+# en: It opens when you edit a picture called .drawio.svg or .drawio.png. Empty: draw.io, if it is installed.
+setting.drawioProgram.about = هنگام ویرایش تصویرهایی با پایان ⁦.drawio.svg⁩ یا ⁦.drawio.png⁩ باز می‌شود. اگر خالی باشد: ⁦draw.io⁩، اگر نصب باشد.
+# en: Program for Excalidraw drawings
+setting.excalidrawProgram = برنامهٔ طرح‌های Excalidraw
+# en: It opens when you edit a picture called .excalidraw.svg or .excalidraw.png, for example VS Code with its extension for them. Excalidraw has no program of its own.
+setting.excalidrawProgram.about = هنگام ویرایش تصویرهایی با پایان ⁦.excalidraw.svg⁩ یا ⁦.excalidraw.png⁩ باز می‌شود، مثلاً ⁦VS Code⁩ با افزونهٔ آن. Excalidraw برنامهٔ مستقلی ندارد.
 # en: What you choose often comes first
 setting.habits = انتخاب‌های پرتکرار اول بیایند
 # en: Among page names that fit equally well. Switching it off also forgets what you chose.

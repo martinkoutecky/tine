@@ -214,7 +214,7 @@ export class Do {
     if ("act" in c) return one(column, "now" in c ? (_, it) => c.now!(frame, it.aims.onFor(c.act, aim)) : undefined, (it) => it.act(c.act, aim));
     if ("move" in c) return one(column, undefined, (it) => c.move(it, aim));
     if ("result" in c) return one((aim ?? column?.aims.now())?.result, undefined, (text) => c.result(frame, text));
-    if ("opens" in c) return one(column, undefined, (it) => c.opens(it, aim ?? it.aims.now(), frame, this));
+    if ("opens" in c) return one(column, c.now ? (_, it) => c.now!(frame, (aim ?? it.aims.now()).on) : undefined, (it) => c.opens(it, aim ?? it.aims.now(), frame, this));
     if ("reference" in c) return one(target.reference ?? column?.aims.referenceHere(), undefined, (it) => c.reference(frame, column!, it, this));
     if ("clause" in c) return one(target.clause, c.now, (it) => c.clause(frame, it, this));
     if ("workspace" in c) return one(target.workspace, c.now, (it) => c.workspace(frame, it, this));

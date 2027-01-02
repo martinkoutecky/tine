@@ -535,6 +535,10 @@ links.menu = پیوندها در بخش انتخاب‌شده
 links.none = در بخش انتخاب‌شده پیوندی وجود ندارد.
 # en: Copy the picture
 command.picture/copy = کپی تصویر
+# en: Drawing
+command.editor/insert-drawing = طرح
+# en: Edit the drawing
+command.picture/edit = ویرایش طرح
 # en: See the picture large
 command.picture/large = نمایش بزرگ تصویر
 # en: Remove the picture and its file

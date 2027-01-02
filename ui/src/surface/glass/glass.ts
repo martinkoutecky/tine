@@ -11,7 +11,7 @@ import { Composing } from "./composing";
 import { Copies } from "./copies";
 import { cutsOf, TOO_LONG, withCuts } from "./cut";
 import { type Due, DueWord } from "./due";
-import { allOf, type Blocks, blocksBetween, chosenOf, focus, focusOf, type Focus, isChosen, isReadOnly, onlyReads, ours, type Section, sectionsOf, setFocus, setPressed, setSections, stretched, stretchedTo, withMore } from "./focus";
+import { allOf, type Blocks, blocksBetween, chosenOf, focus, focusOf, type Focus, isChosen, isReadOnly, leavesAll, looksAnew, onlyReads, ours, type Section, sectionsOf, setFocus, setPressed, setSections, stretched, stretchedTo, withMore } from "./focus";
 import { setOnlyCode, onlyCode, rowWithSigns } from "./only-code";
 import { withoutFences } from "./fences";
 import { coloursAnew, edgeInItsBox } from "./code";
@@ -260,7 +260,7 @@ export class Glass {
           EditorView.exceptionSink.of((why: Fault) => hands.fails(why)),
           EditorView.mouseSelectionStyle.of((_, e) => this.clickedAgain(e)),
           EditorView.updateListener.of((u) => (u.viewportChanged || u.geometryChanged || u.transactions.length) && this.fit?.look()),
-          EditorView.updateListener.of((u) => (u.viewportChanged || u.selectionSet || u.transactions.some((tr) => tr.effects.length)) && hands.seen()),
+          EditorView.updateListener.of((u) => looksAnew(u) && hands.seen()),
           EditorView.cursorScrollMargin.of({ x: 5, y: SOME_ROOM }),
           EditorView.editorAttributes.of((view) => ({ class: `focus-${typeof focusOf(view.state) === "string" ? focusOf(view.state) : "blocks"}` })),
           EditorView.domEventHandlers({
@@ -355,6 +355,12 @@ export class Glass {
       this.view.scrollDOM.scrollTop = 0;
     }
     this.leaveReadOnly();
+  }
+
+  /** No cursor is here any more, and other pages are to come: what stands here is left as it looks until then. */
+  leaves(): void {
+    readPending(this.view);
+    this.view.dispatch({ effects: leavesAll.of(null), annotations: ours.of(true) });
   }
 
   /** There is no cursor in a page that can only be read (T14); a word is composed to its end before it goes (W4). */
@@ -1263,11 +1269,11 @@ export class Glass {
     const { state } = this.view;
     const layout = layoutOf(state);
     const inTable = boxOfLines(box);
-    const { file, from, length } = pictureOfBox.get(box)!;
+    const { file, drawing, from, length } = pictureOfBox.get(box)!;
     const place = layout.place(state.doc, this.view.posAtDOM(inTable ?? box));
     if (!place) return null;
     const at = inTable ? from : place.at;
-    return { at: this.caretAt(layout, { ...place, at }), to: at + length, file };
+    return { at: this.caretAt(layout, { ...place, at }), to: at + length, file, drawing };
   }
 
   /** A click shows it large, wherever the cursor is; its grip pulls it larger or smaller. */

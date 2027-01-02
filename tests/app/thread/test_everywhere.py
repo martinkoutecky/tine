@@ -46,6 +46,7 @@ SOMETIMES = {name for source in (WORDS.parents[2] / "ui/src/shell/commands").glo
              for name, rest in re.findall(r'^\s*(?:\{ )?name: "([^"]+)"(.*?)(?=^\s*(?:\{ )?name: |\Z)', source.read_text(), re.M | re.S)
              if re.search(r"\bnow: ", rest)}
 ALSO_WRITES = {"command/toggle-favorite": "logseq/config.edn", "editor/toggle-favorite-block": "logseq/config.edn",
+               "editor/insert-drawing": "assets/drawing.drawio.svg",
                "editor/move-to-page": "pages/Target.md",  # out of the references, to the page they are of
                "go/arrange-today": "pages/With today.md"}  # made the first time (chapter 06)
 

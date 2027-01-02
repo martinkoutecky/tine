@@ -535,6 +535,10 @@ links.menu = 选中内容中的链接
 links.none = 选中内容中没有链接。
 # en: Copy the picture
 command.picture/copy = 复制图片
+# en: Drawing
+command.editor/insert-drawing = 绘图
+# en: Edit the drawing
+command.picture/edit = 编辑绘图
 # en: See the picture large
 command.picture/large = 查看大图
 # en: Remove the picture and its file

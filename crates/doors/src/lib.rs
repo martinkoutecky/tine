@@ -62,6 +62,7 @@ pub use git::{GitAction, GitStatus, GitStop};
 pub use graphs::{Choice, First, Graphs, Led, Listed, Opened, Stands};
 pub use holder::{Held, LastQuestion, Wanted, Wants};
 pub use links::TineLink;
+pub use page::DrawingKind;
 pub use pdf::{FromReader, OpenHow, PdfFile, PdfPlace, ReaderBounds, ReaderCommand, ReaderEvent, ToReader};
 pub use print::{
     PreparedPrint, PrintMargins, PrintOutcome, PrintPayload, PrintRefusal, PrintRequest, PrintSides, PrintSize,

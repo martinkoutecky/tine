@@ -57,9 +57,9 @@ export function submission(close: () => void = () => {}): (does: (place: AbortSi
   const place = lifetime();
   return (does, accepted) => {
     const finish = (ok: boolean): void => void (ok && (accepted?.(), close()));
+    const goesOn = typedBehind(); // before it begins: a box that it opens has its keys for itself
     const result = press(close, undefined, () => does(place), place);
-    if (typeof result === "boolean") return finish(result);
-    const goesOn = typedBehind();
+    if (typeof result === "boolean") return goesOn(false), finish(result);
     void result.then((ok) => (finish(ok), goesOn(ok)));
   };
 }

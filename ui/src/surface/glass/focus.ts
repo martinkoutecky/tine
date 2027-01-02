@@ -1,6 +1,7 @@
 // What a letter or a command goes to: a cursor, a selection of blocks, or nothing (W2). CodeMirror always has a selection of
 // its own; it counts only while this says "cursor".
 import { Annotation, type ChangeDesc, EditorSelection, EditorState, type Extension, StateEffect, StateField, Transaction, type TransactionSpec } from "@codemirror/state";
+import type { ViewUpdate } from "@codemirror/view";
 import type { BlockId, PageId } from "../../channel";
 import type { DrawBox } from "./slots";
 import { drawn, layoutField, layoutOf, type Layout, type Group, whole, withinRows } from "./layout";
@@ -108,10 +109,18 @@ function remaining(before: Focus, layout: Layout): Focus {
   return blocks.length ? { ...focus, blocks, anchor: end(focus.anchor), head: end(focus.head) } : "nothing";
 }
 
+/** The cursor goes, and so does the page: no row is drawn anew for it. */
+export const leavesAll: ReturnType<typeof StateEffect.define<null>> = StateEffect.define<null>();
+/** Something else than the heights may look otherwise by this. */
+export const looksAnew = (u: ViewUpdate): boolean => u.docChanged || u.selectionSet || u.viewportChanged || u.transactions.some((tr) => tr.effects.some((e) => !e.is(leavesAll)));
+
 export const focusField: StateField<Focus> = StateField.define<Focus>({
   create: () => "nothing",
   update(before, tr) {
-    for (const e of tr.effects) if (e.is(setFocus)) return e.value;
+    for (const e of tr.effects) {
+      if (e.is(setFocus)) return e.value;
+      if (e.is(leavesAll)) return "nothing";
+    }
     if (tr.effects.some((e) => e.is(drawn))) return remaining(before, tr.state.field(layoutField));
     return before;
   },

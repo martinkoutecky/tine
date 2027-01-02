@@ -157,7 +157,10 @@ export class Column implements Hands, Ground {
     this.where.forgets();
     if (focus) this.takesKeys();
     if (focus) this.glass.focus(); // now, not when the pages are there: the user may be in a box by then
-    if (this.glass.target.section !== null) this.draw(this.caret(null, null), "stays"); // else it is in another column, and stays there
+    if (this.glass.target.section !== null) { // else it is in another column, and stays there
+      this.caret(null, null);
+      this.draws(() => this.glass.leaves());
+    }
     this.stand.release();
     this.held.forgets();
     this.tells.forgets();
@@ -327,6 +330,10 @@ export class Column implements Hands, Ground {
   }
   /** What of these changes is drawn now; the rest waits. */
   private drawable(rows: readonly Rows[]): Rows[] {
+    if (this.visit.isBefore) { // he sees those there for a moment only
+      this.held.holds(rows.map((r) => r.section));
+      return [];
+    }
     const { whole, changed } = this.held.take(rows);
     return [...whole.map((section) => ({ section, at: 0, gone: this.glass.countOf(section), rows: this.window.rows(section) })), ...changed];
   }
@@ -356,7 +363,7 @@ export class Column implements Hands, Ground {
     this.waits.ends();
     alone(() => this.glass.tellAll());
     alone(() => this.glass.settle());
-    if (this.glass.target.section !== null) this.draw(this.caret(null, null), "stays"); // leaving a block is a wish too (P4)
+    if (this.glass.target.section !== null) this.caret(null, null); // leaving a block is a wish too (P4)
     this.stand.ends();
     alone(() => this.glass.destroy());
     this.window.without(this);
@@ -717,7 +724,7 @@ export class Column implements Hands, Ground {
       this.offers(this.glass.takeWaiting(0, this.glass.nextPlace()));
     } else if ("underAll" in one) this.underAll(one.underAll);
     else if ("menuAt" in one) around.menuInText(this, one.menuAt);
-    else if ("files" in one) this.transfer.attachTo(one.files, one.to ?? this.transfer.placeForFiles());
+    else if ("files" in one) this.transfer.attachTo(one.files, one.to ?? this.transfer.placeForFiles(), one.after);
     else if ("paste" in one) this.transfer.paste(one.paste);
     else if ("puts" in one) this.transfer.put(one);
     else if ("cuts" in one) {
@@ -921,13 +928,21 @@ export class Column implements Hands, Ground {
   private endsWait(): void {
     this.offersBack();
     this.waits.givesUp();
+    const { isBefore } = this.visit;
     this.visit.stops();
+    if (isBefore) this.staysForNow();
     if (this.waits.forAnswer) this.draw(this.part(this.window.looked(this.window.near.waits_no_longer(), this)), "stays");
     if (this.isAside) return this.close();
     this.window.givesBack();
     this.waits.ends();
     this.feetAfterPaint();
     this.keysWait();
+  }
+  /** What he was leaving is drawn again, as it is by now: the next pages come when they come. */
+  private staysForNow(): void {
+    this.drawHeads();
+    this.seesBehind();
+    this.draws(() => this.glass.anew());
   }
   leads(keys: readonly Turn[]): void {
     this.window.leads(keys);

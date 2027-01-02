@@ -9,7 +9,7 @@ import { type Answer, answerOf, answerWith } from "./answers";
 import { Codes, coloursAnew, edgeKeys, isCode, placeOfCode, seenInItsBox } from "./code";
 import { howMany } from "./cut";
 import { coloursOf, type Dress, dressOf, groundOf, hasFromRight, Instead, instead, isOfLines, isPressed, type LineLook, readApart, type Way, wayOf } from "./dress";
-import { areSameOffers, focusField, focusOf, isChosen, isPutUnder, type Offer, pressedField, type Section, sectionsField, sectionsOf, writtenAt, writtenRow } from "./focus";
+import { areSameOffers, focusField, focusOf, isChosen, isPutUnder, looksAnew, type Offer, pressedField, type Section, sectionsField, sectionsOf, writtenAt, writtenRow } from "./focus";
 import { lookOfFound, setFound } from "./found";
 import { type Group, type Layout, layoutField, layoutOf, withinRows } from "./layout";
 import { lengthOf } from "./sheet";
@@ -579,7 +579,7 @@ class Look {
   }
 
   update(u: ViewUpdate): void {
-    if (!u.docChanged && !u.selectionSet && !u.viewportChanged && !u.transactions.some((t) => t.effects.length)) return;
+    if (!looksAnew(u)) return;
     this.wrappers = this.wrappers.map(u.changes);
     const rows = u.transactions.some((t) => t.effects.some((e) => e.is(boxesAnew) || e.is(coloursAnew) || e.is(setFound))) ? null : changedRows(u, this.shown);
     this.decorations = rows ? this.buildRows(u, rows) : this.build(u.view);

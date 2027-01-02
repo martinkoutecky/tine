@@ -74,6 +74,14 @@ notice.notOpened = این نشانی باز نشد:
 notice.attachments = پیوست‌های این گراف بیرون از آن در {folder} قرار دارند. تا اجازه ندهید، Tine هیچ پیوستی نمایش نمی‌دهد و نمی‌افزاید.
 # en: Allow this folder
 notice.allow = اجازه به این پوشه
+# en: draw.io is not found on this device. Choose the program for this drawing, or show the file in its folder.
+notice.drawingNotOpened.Drawio = ⁦draw.io⁩ روی این دستگاه پیدا نشد. برنامهٔ این طرح را انتخاب کنید یا فایل را در پوشه‌اش ببینید.
+# en: Which program edits Excalidraw drawings? Choose one, or show the file in its folder and open it from there in excalidraw.com.
+notice.drawingNotOpened.Excalidraw = طرح‌های Excalidraw با کدام برنامه ویرایش شوند؟ یکی را انتخاب کنید، یا فایل را در پوشه‌اش ببینید و از آنجا در ⁦excalidraw.com⁩ باز کنید.
+# en: {program} could not be started for {name}. Choose another program, or show the file in its folder.
+notice.drawingNotOpened.failed = {program} برای {name} اجرا نشد. برنامهٔ دیگری انتخاب کنید یا فایل را در پوشه‌اش ببینید.
+# en: Choose the program…
+notice.chooseProgram = انتخاب برنامه…
 # en: Not on this device
 notice.notHere = نه در این دستگاه
 # en: {name} could not be put beside your notes, so nothing links to it: {why}

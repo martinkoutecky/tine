@@ -158,6 +158,8 @@ const pdfAssets: Plugin = {
     for (const folder of ["wasm", "cmaps", "standard_fonts", "iccs"]) {
       cpSync(resolve(pkg, folder), resolve(out, folder), { recursive: true });
     }
+    // pdf.js brings Liberation Sans 1, which is under the GPL 2 alone and so can't go with Tine; this is version 2.1.5, under the OFL
+    cpSync(resolve(import.meta.dirname, "pdf-fonts"), resolve(out, "standard_fonts"), { recursive: true });
     const worker = readFileSync(resolve(pkg, "legacy/build/pdf.worker.mjs"), "utf8");
     writeFileSync(resolve(out, "pdf.worker.sparse.mjs"), sparseWorker(worker));
   },

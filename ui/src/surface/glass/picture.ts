@@ -1,6 +1,6 @@
 // A picture among the words of a row: which one the mouse is on, and pulling it larger or smaller by the grip that stands at its
 // corner (chapter 03).
-import type { Caret, SlotKind } from "../../channel";
+import type { Caret, DrawingKind, SlotKind } from "../../channel";
 
 /** A picture that stands in a text: its link, with all that belongs to it, from `at` to `to`. */
 export interface OnPicture {
@@ -8,14 +8,15 @@ export interface OnPicture {
   readonly to: number;
   /** Its way from the graph's folder. */
   readonly file: string;
+  readonly drawing: DrawingKind | null;
 }
 
 /** What a box shows, and where its text begins in that of the row, as it was when the box was made. */
-export const pictureOfBox: WeakMap<Element, { readonly file: string; readonly from: number; readonly length: number }> = new WeakMap();
+export const pictureOfBox: WeakMap<Element, { readonly file: string; readonly drawing: DrawingKind | null; readonly from: number; readonly length: number }> = new WeakMap();
 
 export function holdsPicture(box: HTMLElement, what: SlotKind, from: number, source: string): void {
-  if ("Picture" in what) pictureOfBox.set(box, { file: what.Picture.file, from, length: source.length });
-  else if ("Media" in what && what.Media.grip) pictureOfBox.set(box, { file: what.Media.file, from, length: source.length });
+  if ("Picture" in what) pictureOfBox.set(box, { file: what.Picture.file, drawing: what.Picture.drawing, from, length: source.length });
+  else if ("Media" in what && what.Media.grip) pictureOfBox.set(box, { file: what.Media.file, drawing: null, from, length: source.length });
   else pictureOfBox.delete(box);
 }
 

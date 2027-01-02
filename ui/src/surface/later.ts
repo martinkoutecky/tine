@@ -40,7 +40,7 @@ export type Later =
   /** The menu in a text, at this place of the screen. */
   | { readonly menuAt: Point }
   /** null: where the cursor is by then. */
-  | { readonly files: readonly Incoming[]; readonly to: FilePlace | null }
+  | { readonly files: readonly Incoming[]; readonly to: FilePlace | null; readonly after?: (file: string) => void }
   | { readonly paste: PasteAs }
   | Pasted
   /** The clipboard has it, so it goes. */

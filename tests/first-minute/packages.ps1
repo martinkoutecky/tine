@@ -1,9 +1,15 @@
 # What somebody does who downloads Tine Next for Windows: packs the program TINE_BIN, installs it by its installer, starts it by its entry
-# in the start menu, opens a folder, types a line, closes; installs once more over it, starts, uninstalls; then the folder from the .zip.
+# in the start menu, opens a folder, types a line, closes; installs once more over it, starts, uninstalls; then the folder from the .zip;
+# then without a window (/S).
 # Says at the end what has stayed behind. PICTURES: a folder for what the screen showed. The exit code: how much was wrong.
 # Buttons are pressed by their names, as a screen reader does it; letters come by real keys.
 # Not seen here: what SmartScreen says of a file from the net, and a computer that lacks WebView2.
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing, UIAutomationClient, UIAutomationTypes
+Add-Type -Namespace Hand -Name Mouse -MemberDefinition @'
+[DllImport("user32")] public static extern void mouse_event(uint what, uint x, uint y, uint data, System.UIntPtr extra);
+[DllImport("user32")] public static extern bool PostMessage(System.IntPtr window, uint what, System.IntPtr one, System.IntPtr two);
+'@
+$ErrorActionPreference = 'Continue' # GitHub stops at the first thing that isn't there; here the rest is looked at all the same
 if (-not $env:TINE_BIN) { throw 'TINE_BIN: the program' }
 $program = (Resolve-Path $env:TINE_BIN).Path
 $work = Join-Path ([IO.Path]::GetTempPath()) ('packages ' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
@@ -57,18 +63,21 @@ function Through($title, $name) {
     $window = (Shown $title)[0]
     if (-not $window) { Right "$name`: went through its $page pages"; return }
     try {
-      $texts = @($window.FindAll([Windows.Automation.TreeScope]::Descendants, [Windows.Automation.Condition]::TrueCondition) | ForEach-Object { $_.Current.Name } | Where-Object { $_ })
-      $now = ($texts | Select-Object -Unique) -join ' | '
-      $button = foreach ($b in 'Next >', 'Install', 'Uninstall', 'Finish', 'Close', 'OK') { $part = Part $window $b; if ($part -and $part.Current.IsEnabled -and $part.Current.ControlType -eq [Windows.Automation.ControlType]::Button) { $part; break } }
+      $parts = @($window.FindAll([Windows.Automation.TreeScope]::Descendants, [Windows.Automation.Condition]::TrueCondition))
+      $now = ($parts | ForEach-Object { $_.Current.Name } | Where-Object { $_ } | Select-Object -Unique) -join ' | '
+      # an installer's buttons are Windows' old ones, of which a screen reader is told the class and the name only
+      $buttons = $parts | Where-Object { $_.Current.ClassName -eq 'Button' -and $_.Current.IsEnabled }
+      $button = $null
+      foreach ($b in 'Next >', 'Install', 'Uninstall', 'Finish', 'Close', 'OK') { if (-not $button) { $button = $buttons | Where-Object { $_.Current.Name.Replace('&', '') -eq $b } | Select-Object -First 1 } }
       if ($button -and $now -ne $last) {
         $page++; $last = $now; Picture "$name-$page"
         "$name, page $page`: $($now.Substring(0, [Math]::Min(500, $now.Length)))"; "  pressed: $($button.Current.Name)"
-        Push $button
+        $null = [Hand.Mouse]::PostMessage([IntPtr]$button.Current.NativeWindowHandle, 0xF5, [IntPtr]::Zero, [IntPtr]::Zero) # BM_CLICK
       }
     } catch { "  ($_)" } # the page went away meanwhile
     Start-Sleep -Milliseconds 500
   }
-  Picture "$name-stuck"; Bad "$name`: still there after two minutes"
+  Picture "$name-stuck"; Bad "$name`: still there after two minutes. Last seen: $now"; $parts | ForEach-Object { "  $($_.Current.ClassName) '$($_.Current.Name)'" }
 }
 function Ours { @(Get-Process tine-next -ErrorAction SilentlyContinue) }
 function Opened($what, $name) {
@@ -86,7 +95,6 @@ function Types($words, $name) {
   $window.SetFocus(); Start-Sleep 1
   $at = $window.Current.BoundingRectangle
   [Windows.Forms.Cursor]::Position = New-Object Drawing.Point ([int]($at.X + $at.Width / 2)), ([int]($at.Y + $at.Height * 0.7))
-  Add-Type -Namespace Hand -Name Mouse -MemberDefinition '[DllImport("user32")] public static extern void mouse_event(uint what, uint x, uint y, uint data, System.UIntPtr extra);' -ErrorAction SilentlyContinue
   [Hand.Mouse]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); [Hand.Mouse]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep 1
   [Windows.Forms.SendKeys]::SendWait($words)
   $is = Within 15 { Stands $words }
@@ -142,9 +150,8 @@ Types 'Third3 line' 'typed-after-the-second'
 Closes 'the third time'
 New-Places 'installed'
 
-$how = (Get-ItemProperty $uninstall).UninstallString.Trim('"')
-Start-Process $how
-Through '*Tine Next*Uninstall*' 'uninstall'
+$how = if (Test-Path $uninstall) { (Get-ItemProperty $uninstall).UninstallString.Trim('"') } else { "$env:LOCALAPPDATA\Tine Next\uninstall.exe" }
+if (Test-Path $how) { Start-Process $how; Through '*Tine Next*Uninstall*' 'uninstall' }
 $null = Within 20 { -not (Test-Path (Split-Path $how)) }
 if (Test-Path (Split-Path $how)) { Bad "its folder is still there:"; Get-ChildItem -Recurse (Split-Path $how) | ForEach-Object FullName } else { Right 'its folder is gone' }
 if ((Test-Path $entry) -or (Test-Path $uninstall)) { Bad 'its entry is still there' } else { Right 'its entries are gone' }
@@ -156,4 +163,13 @@ Expand-Archive $zip (Join-Path $work 'unpacked')
 Start-Process explorer.exe "`"$(Join-Path $work 'unpacked\Tine Next\tine-next.exe')`""
 Opened 'from the .zip it starts as it is' 'from-the-zip'
 Closes 'from the .zip'
+
+# as administrators do it, without a window
+$silent = Start-Process $setup '/S' -PassThru -Wait
+if ($silent.ExitCode -eq 0 -and (Test-Path $entry) -and (Test-Path $uninstall) -and -not (Ours).Count) { Right 'installed with /S: there, and not started' } else { Picture 'silent'; Bad "installed with /S: ended with $($silent.ExitCode), running: $((Ours).Count)" }
+if (Test-Path $uninstall) {
+  $how = (Get-ItemProperty $uninstall).UninstallString.Trim('"')
+  Start-Process $how '/S'
+  if (Within 30 { -not (Test-Path (Split-Path $how)) -and -not (Test-Path $entry) -and -not (Test-Path $uninstall) }) { Right 'uninstalled with /S' } else { Bad 'uninstalled with /S: something is still there' }
+}
 exit $script:wrong

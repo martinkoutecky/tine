@@ -109,6 +109,23 @@ fn said(app: AppHandle, window: Webview, windows: Own, messages: Vec<FromWindow>
                 });
                 Ok(())
             }
+            ForTheApp::EditDrawing(file) => {
+                let (windows, name) = (windows.0.clone(), window.label().to_owned());
+                std::thread::spawn(move || {
+                    let Some((path, kind, program)) = windows.drawing(&file) else {
+                        return windows.not_opened(&name, file);
+                    };
+                    let programs = match (&program, kind) {
+                        (Some(own), _) => vec![own.into()],
+                        (None, doors::DrawingKind::Drawio) => places_of_drawio(),
+                        (None, doors::DrawingKind::Excalidraw) => vec![], // it has none of its own for a computer
+                    };
+                    if !programs.iter().any(|program| starts_with(program, &path)) {
+                        windows.drawing_not_opened(&name, file, kind, program);
+                    }
+                });
+                Ok(())
+            }
             ForTheApp::OpenFile(file) => {
                 let (windows, name) = (windows.0.clone(), window.label().to_owned());
                 std::thread::spawn(move || {
@@ -235,6 +252,32 @@ fn choose_save(
         let file = asked.await;
         finish(&own, file.map(|file| file.path().to_path_buf()));
     });
+}
+
+/// Where draw.io lies if he has not said it: as its own packages put it there (github.com/jgraph/drawio-desktop, and Flathub).
+fn places_of_drawio() -> Vec<std::path::PathBuf> {
+    if cfg!(target_os = "macos") {
+        return vec!["draw.io".into()]; // the name of an app: the system knows where
+    }
+    if cfg!(target_os = "windows") {
+        let under = |folder: &str, rest: &str| std::env::var_os(folder).map(|at| Path::new(&at).join(rest));
+        let all = [
+            under("ProgramFiles", r"draw.io\draw.io.exe"),
+            under("LOCALAPPDATA", r"Programs\draw.io\draw.io.exe"),
+            Some("draw.io.exe".into()),
+        ];
+        return all.into_iter().flatten().collect();
+    }
+    vec!["drawio".into(), "/var/lib/flatpak/exports/bin/com.jgraph.drawio.desktop".into()]
+}
+
+/// Starts this program with this file, without a shell. `false`: there is no such program.
+fn starts_with(program: &Path, file: &Path) -> bool {
+    // `open` would hand both to `cmd` there, to which % and & in a name mean something
+    #[cfg(windows)]
+    return std::process::Command::new(program).arg(file).spawn().is_ok();
+    #[cfg(not(windows))]
+    open::with_detached(file, program.to_string_lossy()).is_ok()
 }
 
 /// `false`: nobody here can do that; then its folder has to be enough.
@@ -1051,7 +1094,7 @@ fn main() -> ExitCode {
             copy_picture,
             fell,
             graphs::choice,
-            graphs::choose_folder,
+            graphs::choose_path,
             graphs::graphs_listed,
             looks::fonts,
             graphs::open_guide,

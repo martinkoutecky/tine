@@ -68,7 +68,8 @@ export function notices(target: string): string {
   const texts = new Map<string, string[]>();
   const without: string[] = [];
   for (const { name, folder, licence } of libraries) {
-    const found = noticesIn(folder);
+    // the letters that this one speaks of are not those of pdf.js here (ui/pdf-fonts), and their own notice stands in licences/fonts.txt
+    const found = noticesIn(folder).filter((path) => !path.endsWith("LICENSE_LIBERATION"));
     if (!found.length) without.push(`${name} (${licence})`);
     for (const path of found) {
       const text = readFileSync(join(folder, path), "utf8").replaceAll("\r\n", "\n").trim();

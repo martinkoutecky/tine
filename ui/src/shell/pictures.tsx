@@ -1,5 +1,6 @@
 // A picture seen large, the others of its page beside it; copying one; and removing one with its file (chapter 03).
 import { createEffect, createSignal, type JSX, onCleanup, onMount, Show } from "solid-js";
+import type { DrawingKind } from "../channel";
 import { isMirrored, say } from "../speech";
 import { type Aim, type Column, nameOf } from "../surface";
 import type { Do } from "./do";
@@ -31,8 +32,8 @@ export async function removePicture(column: Column, aim: Aim): Promise<boolean> 
 export function openLarge(column: Column, { on }: Aim, frame: Frame, commands: Do): boolean {
   if (!on?.picture) return false;
   const { all, at } = column.inRow.picturesAround(on);
-  const files = all.map((one) => one.file);
-  const close = open({ kind: "small", label: say("picture.large"), givesWay: true, view: () => <Large commands={commands} files={files} at={at} frame={frame} close={() => close()} /> });
+  const items = all.map(({ file, drawing }) => ({ file, drawing }));
+  const close = open({ kind: "small", label: say("picture.large"), givesWay: true, view: () => <Large commands={commands} items={items} at={at} frame={frame} close={() => close()} /> });
   return true;
 }
 
@@ -46,18 +47,19 @@ interface Lies {
 }
 const FITS: Lies = { times: 1, x: 0, y: 0 };
 
-function Large(props: { readonly commands: Do; readonly files: readonly string[]; readonly at: number; readonly frame: Frame; readonly close: () => void }): JSX.Element {
+function Large(props: { readonly commands: Do; readonly items: readonly { readonly file: string; readonly drawing: DrawingKind | null }[]; readonly at: number; readonly frame: Frame; readonly close: () => void }): JSX.Element {
   let stage!: HTMLDivElement;
   let picture: HTMLImageElement | undefined;
   const [at, setAt] = createSignal(props.at);
   const [lies, setLies] = createSignal(FITS);
   const [address, setAddress] = createSignal<string | null>();
-  const file = (): string => props.files[at()]!;
+  const item = () => props.items[at()]!;
+  const file = (): string => item().file;
   createEffect(() => onCleanup(props.frame.core.file(file(), setAddress)));
 
   const goes = (by: number): void => {
     const next = at() + by;
-    if (next < 0 || next >= props.files.length) return;
+    if (next < 0 || next >= props.items.length) return;
     setLies(FITS);
     setAddress(undefined);
     setAt(next);
@@ -76,13 +78,16 @@ function Large(props: { readonly commands: Do; readonly files: readonly string[]
 
   const submit = submission();
   const copy = (): void => submit(() => copies(file(), props.frame));
+  const edit = (): void => {
+    if (item().drawing) props.frame.core.tell({ EditDrawing: file() });
+  };
   const keys: Readonly<Record<string, () => void>> = {
     left: () => goes(isMirrored() ? 1 : -1),
     right: () => goes(isMirrored() ? -1 : 1),
     pageup: () => goes(-1),
     pagedown: () => goes(1),
     home: () => goes(-at()),
-    end: () => goes(props.files.length - 1 - at()),
+    end: () => goes(props.items.length - 1 - at()),
     "+": () => zooms(STEP),
     "=": () => zooms(STEP),
     "shift++": () => zooms(STEP),
@@ -90,6 +95,7 @@ function Large(props: { readonly commands: Do; readonly files: readonly string[]
     "0": () => void setLies(FITS),
     "editor/copy": copy,
     "picture/copy": copy,
+    "picture/edit": edit,
   };
   const onKey = (e: KeyboardEvent): void => {
     const key = nameOf(e);
@@ -144,14 +150,19 @@ function Large(props: { readonly commands: Do; readonly files: readonly string[]
       </div>
       {/* what is no button here takes no key away from the picture */}
       <div class="about" onMouseDown={(e) => e.preventDefault()}>
-        <Show when={props.files.length > 1}>
+        <Show when={props.items.length > 1}>
           {button(say("picture.before"), "‹", () => goes(-1), at() === 0)}
-          <span class="nth">{say("picture.nth", { n: at() + 1, of: props.files.length })}</span>
-          {button(say("picture.next"), "›", () => goes(1), at() === props.files.length - 1)}
+          <span class="nth">{say("picture.nth", { n: at() + 1, of: props.items.length })}</span>
+          {button(say("picture.next"), "›", () => goes(1), at() === props.items.length - 1)}
         </Show>
         <span class="name">{nameOfFile(file())}</span>
         {button(say("picture.smaller"), "−", () => zooms(1 / STEP), lies().times === 1)}
         {button(say("picture.larger"), "+", () => zooms(STEP))}
+        <Show when={item().drawing}>
+          <button type="button" onClick={() => (edit(), stage.focus())}>
+            {say("picture.edit")}
+          </button>
+        </Show>
         <button type="button" onClick={() => (copy(), stage.focus())}>
           {say("picture.copy")}
         </button>

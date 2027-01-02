@@ -95,7 +95,8 @@ export interface OnHidden extends For<Frame> {
   readonly unlessHidden: (frame: Frame) => Answer;
 }
 /** It opens a small window that asks for more, and acts on `aim` when that is answered (W2); false: there is nothing to act on. */
-export interface Opens extends Named {
+export interface Opens extends For<On | null> {
+  readonly name: OfBlocks | OfPictures | Of<"code">;
   readonly opens: (column: Column, aim: Aim, frame: Frame, all: Do) => boolean | Promise<boolean>;
 }
 /** On the reference that was pressed for a menu, or that at the cursor. */

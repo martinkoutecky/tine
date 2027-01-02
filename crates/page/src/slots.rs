@@ -44,6 +44,7 @@ pub enum SlotKind {
         file: String,
         name: String,
         size: Size,
+        drawing: Option<DrawingKind>,
     },
     Media {
         file: String,
@@ -136,6 +137,33 @@ const PICTURES: [(&str, &str); 8] = [
 /// What a browser calls a picture of this name; `None` if it is none that is shown.
 pub fn picture_type(file: &str) -> Option<&'static str> {
     among(&PICTURES, file)
+}
+
+/// A picture whose file holds a drawing that can still be edited in its own program (chapter 03).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub enum DrawingKind {
+    Drawio,
+    Excalidraw,
+}
+
+/// Which drawing program this file belongs to, by its double ending (`*.drawio.{svg,png}`, `*.excalidraw.{svg,png}`).
+pub fn drawing_kind(file: &str) -> Option<DrawingKind> {
+    let name = file.rsplit('/').next()?;
+    let (stem, ending) = name.rsplit_once('.')?;
+    if !(ending.eq_ignore_ascii_case("svg") || ending.eq_ignore_ascii_case("png")) {
+        return None;
+    }
+    let (before, kind) = stem.rsplit_once('.')?;
+    if before.is_empty() {
+        return None;
+    }
+    if kind.eq_ignore_ascii_case("drawio") {
+        Some(DrawingKind::Drawio)
+    } else if kind.eq_ignore_ascii_case("excalidraw") {
+        Some(DrawingKind::Excalidraw)
+    } else {
+        None
+    }
 }
 
 /// What else a window may read of the graph, by its ending: sound, film and PDF.
@@ -382,7 +410,12 @@ pub(crate) fn picture(inline: &Inline, kind: Kind) -> Option<Slot> {
     }
     let part = own(*span);
     let name = if is_bare { String::new() } else { name };
-    Some(Slot { from: part.start, to: part.end, what: SlotKind::Picture { file, name, size: Size::of(metadata) } })
+    let drawing = drawing_kind(&file);
+    Some(Slot {
+        from: part.start,
+        to: part.end,
+        what: SlotKind::Picture { file, name, size: Size::of(metadata), drawing },
+    })
 }
 
 /// The size of the picture whose link, with all that belongs to it, is this part of the text: this many hundredths of the room

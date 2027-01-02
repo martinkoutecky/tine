@@ -262,6 +262,12 @@ pub enum ToWindow {
     },
     /// No program took this address, or it is none that Tine gives away.
     NotOpened(String),
+    /// A drawing could not be opened in its editor (none set, or the program failed to start).
+    DrawingNotOpened {
+        file: String,
+        kind: page::DrawingKind,
+        program: Option<String>,
+    },
     /// This page's file was opened in another program before what was typed last was in it.
     OpenedAsBefore(#[ts(as = "page::PageName")] String),
     /// This page has no file yet.
@@ -489,6 +495,10 @@ pub enum FromWindow {
     /// Everything so many steps larger, or smaller; 0: as at first. Answered as `SetDevice` is.
     Resize(i8),
     PlayFile(String),
+    /// Open an editable drawing in `assets/` with its configured program (or default draw.io).
+    EditDrawing(String),
+    /// Show a file of `assets/` in its folder.
+    ShowAsset(String),
     /// The file of this page is to be shown in its folder, or opened in the program that this computer has for it. Answered by
     /// `ToWindow::NoFile` if it has none.
     PageFile {
@@ -552,6 +562,7 @@ pub enum ForTheApp {
     /// A file, in the program that this computer has for it, as soon as it holds what was typed (`until_saved`).
     OpenFile(PathBuf),
     PlayFile(String),
+    EditDrawing(String),
     SaveReport {
         ticket: u32,
         save: String,
@@ -1081,9 +1092,15 @@ impl Windows {
 
     /// The window has the keyboard now.
     pub fn focused(&self, name: &str) {
-        let mut open = self.open();
-        if let Some(number) = open.by_name.get(name).map(|window| window.number) {
+        let sender = {
+            let mut open = self.open();
+            let Some(window) = open.by_name.get(name) else { return };
+            let (number, sender) = (window.number, window.line.as_ref().map(|(sender, _)| *sender));
             open.in_front = number;
+            sender
+        };
+        if let Some(sender) = sender {
+            self.graph.in_front(sender, true);
         }
     }
 
@@ -1424,6 +1441,11 @@ impl Windows {
                 FromWindow::OwnStyles { are_off } => wanted.push(ForTheApp::OwnStyles { are_off }),
                 FromWindow::Resize(steps) => self.device.resize(steps),
                 FromWindow::PlayFile(file) => wanted.push(ForTheApp::PlayFile(file)),
+                FromWindow::EditDrawing(file) => wanted.push(ForTheApp::EditDrawing(file)),
+                FromWindow::ShowAsset(file) => match self.asset(&file) {
+                    Some(path) => wanted.push(ForTheApp::ShowFile(path)),
+                    None => drop(to_window.send(ToWindow::NotOpened(file))),
+                },
                 FromWindow::PageFile { page, shown } => match self.file_of(&page) {
                     Some(file) if shown => wanted.push(ForTheApp::ShowFile(file)),
                     Some(file) => wanted.push(ForTheApp::OpenFile(file)),
@@ -1528,14 +1550,38 @@ impl Windows {
         Some(self.folder.join(file)).filter(|file| file.exists())
     }
 
+    /// A regular file of `assets/` that this graph may show (approved if `assets/` is a link, never a symlinked file).
+    pub fn asset(&self, file: &str) -> Option<PathBuf> {
+        page::file_type(file)?;
+        self.graph.part(file, 0, 0)?;
+        let path = store::outside::file_in(&self.folder, file)?;
+        Some(std::path::absolute(&path).unwrap_or(path))
+    }
+
+    /// A drawing in `assets/`, which kind it is, and any program configured for it on this device.
+    pub fn drawing(&self, file: &str) -> Option<(PathBuf, page::DrawingKind, Option<String>)> {
+        let kind = page::drawing_kind(file)?;
+        let path = self.asset(file)?;
+        let device = self.device.with_what_is_wished();
+        let configured = match kind {
+            page::DrawingKind::Drawio => device.drawio_program,
+            page::DrawingKind::Excalidraw => device.excalidraw_program,
+        };
+        Some((path, kind, (!configured.is_empty()).then_some(configured)))
+    }
+
+    /// A drawing could not be opened in its editor (none set, or it failed to start).
+    pub fn drawing_not_opened(&self, name: &str, file: String, kind: page::DrawingKind, program: Option<String>) {
+        self.tell(name, ToWindow::DrawingNotOpened { file, kind, program });
+    }
+
     /// The same approval and regular file check as the player in the page, on the opener's own thread.
     pub fn media(&self, file: &str) -> Option<PathBuf> {
         let kind = page::file_type(file)?;
         if !kind.starts_with("audio/") && !kind.starts_with("video/") {
             return None;
         }
-        self.graph.part(file, 0, 0)?;
-        store::outside::file_in(&self.folder, file)
+        self.asset(file)
     }
 
     /// A picture of the graph, by its way from the graph's folder, and what it is to a browser: to be copied.
