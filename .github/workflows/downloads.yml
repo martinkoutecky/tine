@@ -1,0 +1,147 @@
+# The files that people download, built from one commit: each system builds its own, without any key; the Mac's app is then signed
+# and notarised by a job of its own, which runs nothing but Apple's tools on the finished app.
+name: downloads
+on:
+  push:
+    branches: [downloads]
+permissions:
+  contents: read
+concurrency:
+  group: downloads
+  cancel-in-progress: true
+env:
+  CARGO_TERM_COLOR: never
+  CARGO_INCREMENTAL: 0
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-22.04, name: linux-x86_64, more: "" }
+          - { os: windows-latest, name: windows-x86_64, more: "" }
+          - { os: windows-11-arm, name: windows-arm64, more: "" }
+          - { os: macos-latest, name: macos-universal, more: "--target universal-apple-darwin" }
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    defaults: { run: { shell: bash } }
+    steps:
+      - run: git config --global core.autocrlf false && git config --global core.symlinks true
+      - uses: actions/checkout@v5
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v5
+        with: { node-version: 24 }
+      - name: what Linux needs to build
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev patchelf rpm file desktop-file-utils > /dev/null
+      - name: build and pack
+        env: { TINE_BUILD: "${{ vars.TINE_BUILD }}" }
+        run: |
+          [ -n "$TINE_BUILD" ] || unset TINE_BUILD
+          node tools/clean/build.ts --packages ${{ matrix.more }}
+      - name: gather
+        run: |
+          mkdir out; p=$(find target -type d -name packages -path '*release*' | head -1); ls -la "$p"
+          if [ "$RUNNER_OS" = macOS ]; then
+            ditto -c -k --keepParent "$p/Tine Next.app" out/app.zip; cp "$p"/*-entitlements.plist out/entitlements.plist; cp "$p"/*-programs.txt out/programs.txt
+            basename "$p"/*-programs.txt -programs.txt > out/name.txt
+          else find "$p" -maxdepth 1 -type f ! -name '.*' -exec cp {} out/ \; ; fi
+          ls -la out
+      - uses: actions/upload-artifact@v4
+        with: { name: "${{ runner.os == 'macOS' && 'unsigned-mac' || matrix.name }}", path: out, if-no-files-found: error, retention-days: 14 }
+  started:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { image: "ubuntu:22.04", kind: deb }
+          - { image: "ubuntu:24.04", kind: deb }
+          - { image: "debian:12", kind: deb }
+          - { image: "debian:13", kind: deb }
+          - { image: "ubuntu:24.04", kind: AppImage }
+          - { image: "fedora:latest", kind: rpm }
+          - { image: "opensuse/tumbleweed", kind: rpm }
+    name: started-${{ matrix.kind }}-${{ matrix.image }}
+    needs: build
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@v4
+        with: { name: linux-x86_64, path: in }
+      - name: installed, started, used
+        run: |
+          f=$(ls in/*.${{ matrix.kind }}); mkdir -p pictures; pdf=$(git ls-files fixtures tests | grep -i '\.pdf$' | head -1)
+          docker run --rm --shm-size=1g -v "$PWD:/w" -w /w ${{ matrix.image }} bash .github/started.sh "$f" /w/pictures "$pdf"
+      - if: ${{ !cancelled() }}
+        run: echo "N=started-${{ matrix.kind }}-$(tr ':/' '--' <<< '${{ matrix.image }}')" >> "$GITHUB_ENV"
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with: { name: "${{ env.N }}", path: pictures, if-no-files-found: ignore, retention-days: 5 }
+  sign:
+    name: macos-signed
+    needs: build
+    if: ${{ !cancelled() }}
+    runs-on: macos-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: unsigned-mac, path: in }
+      - name: sign, have it notarised, pack
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          APPLE_API_PRIVATE_KEY: ${{ secrets.APPLE_API_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail; umask 077
+          for n in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_TEAM_ID APPLE_API_KEY APPLE_API_ISSUER APPLE_API_PRIVATE_KEY; do [ -n "${!n:-}" ] || { echo "::error::$n is missing"; exit 1; }; done
+          keychain="$RUNNER_TEMP/signing.keychain-db"; p12="$RUNNER_TEMP/id.p12"; key="$RUNNER_TEMP/key.p8"; pass="$(openssl rand -hex 32)"
+          trap 'security delete-keychain "$keychain" || true; rm -f "$p12" "$key"' EXIT
+          printf %s "$APPLE_CERTIFICATE" | base64 --decode > "$p12"; printf %s "$APPLE_API_PRIVATE_KEY" > "$key"
+          security create-keychain -p "$pass" "$keychain"; security set-keychain-settings -lut 21600 "$keychain"; security unlock-keychain -p "$pass" "$keychain"
+          security import "$p12" -P "$APPLE_CERTIFICATE_PASSWORD" -A -t cert -f pkcs12 -k "$keychain"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$pass" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" login.keychain-db
+          security find-identity -v -p codesigning "$keychain" | grep -Fq "$APPLE_SIGNING_IDENTITY"
+
+          ditto -x -k in/app.zip work; app="work/Tine Next.app"; name="$(cat in/name.txt)"; mkdir out
+          plutil -convert xml1 -o "$RUNNER_TEMP/entitlements.plist" in/entitlements.plist  # without its comments, which codesign may not read
+          sign() { codesign --force --options runtime --timestamp --keychain "$keychain" --sign "$APPLE_SIGNING_IDENTITY" "$@"; }
+          # what lies in the app first, the app itself last
+          main="$(plutil -extract CFBundleExecutable raw "$app/Contents/Info.plist")"
+          while IFS= read -r one; do [ -z "$one" ] || [ "$one" = "Tine Next.app/Contents/MacOS/$main" ] || sign "work/$one"; done < in/programs.txt
+          sign --entitlements "$RUNNER_TEMP/entitlements.plist" "$app"
+          codesign --verify --deep --strict --verbose=2 "$app"
+
+          notarise() {
+            local said id; said="$(xcrun notarytool submit "$1" --key "$key" --key-id "$APPLE_API_KEY" --issuer "$APPLE_API_ISSUER" --wait --timeout 80m --output-format json)" || true
+            echo "$said"; id="$(plutil -extract id raw -o - - <<< "$said")"
+            [ "$(plutil -extract status raw -o - - <<< "$said")" = Accepted ] || { xcrun notarytool log "$id" --key "$key" --key-id "$APPLE_API_KEY" --issuer "$APPLE_API_ISSUER"; return 1; }
+          }
+          ditto -c -k --keepParent "$app" "$RUNNER_TEMP/app.zip"; notarise "$RUNNER_TEMP/app.zip"; xcrun stapler staple "$app"
+          mkdir disk; ditto "$app" "disk/Tine Next.app"; ln -s /Applications disk/Applications
+          dmg="out/$name.dmg"; hdiutil create -volname "Tine Next" -srcfolder disk -fs HFS+ -format UDZO -ov "$dmg"
+          codesign --timestamp --keychain "$keychain" --sign "$APPLE_SIGNING_IDENTITY" "$dmg"; notarise "$dmg"; xcrun stapler staple "$dmg"; chmod 644 "$dmg"
+      - name: as somebody who downloads it
+        env: { APPLE_TEAM_ID: "${{ secrets.APPLE_TEAM_ID }}" }
+        run: |
+          set -euo pipefail
+          dmg="$(ls out/*.dmg)"; xattr -w com.apple.quarantine "0083;00000000;Safari;" "$dmg"; spctl --assess --type open --context context:primary-signature --verbose=2 "$dmg"
+          mkdir mount; hdiutil attach "$dmg" -mountpoint mount -nobrowse -readonly; app="mount/Tine Next.app"
+          codesign --verify --deep --strict --verbose=2 "$app"; codesign -dv --verbose=4 "$app" 2> said.txt; grep -F 'Authority=Developer ID Application:' said.txt > /dev/null; grep -Fq "TeamIdentifier=$APPLE_TEAM_ID" said.txt
+          xcrun stapler validate "$app"; spctl --assess --type execute --verbose=2 "$app"; lipo -archs "$app/Contents/MacOS/"*
+          ditto "$app" "/Applications/Tine Next.app"; hdiutil detach mount
+          "/Applications/Tine Next.app/Contents/MacOS/"* --version
+          open "/Applications/Tine Next.app"; sleep 25; screencapture -x out-picture.png || true; pgrep -f '^/Applications/Tine Next.app/Contents/MacOS/'
+      - uses: actions/upload-artifact@v4
+        with: { name: macos-universal, path: out, if-no-files-found: error, retention-days: 14 }
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with: { name: mac-picture, path: out-picture.png, if-no-files-found: ignore, retention-days: 5 }

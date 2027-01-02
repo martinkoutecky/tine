@@ -1,6 +1,7 @@
 """What one is to read stands out from its ground, 4.5 to 1, in each theme, light and dark, with each accent. Weaker is only what the
 look of the original has so (spec/22): each such thing is named here, and nothing of ours is to be added. In the other themes that,
-too, has 3 to 1, and the chips of tasks all of it."""
+too, has 3 to 1, and the chips of open tasks all of it. The chip of a finished one is at half strength everywhere: it says nothing that the
+line through the words doesn't."""
 import datetime
 import json
 
@@ -74,7 +75,7 @@ WEAK = """((allowed, least) => {
     const chain = [];
     for (let a = e; a; a = a.parentElement) chain.push(...(a.matches('.row.ground') ? [getComputedStyle(a, '::after')] : []), getComputedStyle(a)); // a block's own ground is a box behind its letters
     const clear = chain.reduce((all, s) => all * s.opacity, 1);
-    if (!clear) continue; // seen only where one points
+    if (!clear || e.closest('.over')) continue; // seen only where one points; the chip of a finished task
     const ground = chain.reverse().reduce((under, s) => over(colour(s.backgroundColor), under), [255, 255, 255]);
     const [r, g, b, a] = colour(style.color);
     const [dark, bright] = [light(over([r, g, b, a * clear], ground)), light(ground)].sort((x, y) => x - y);

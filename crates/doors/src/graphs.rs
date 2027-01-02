@@ -1,6 +1,6 @@
 //! The graphs that this process has open, each with an authority of its own (N16), and those that are listed to be opened.
 use crate::commands::desk::until_read;
-use crate::device::{DeviceSettings, Dress, InLanguage, Set, listed_graphs};
+use crate::device::{DeviceSettings, Dress, InLanguage, Told, listed_graphs};
 use crate::holder::{self, Held, PATIENCE, Wanted, Wants, drawers, name_of};
 use crate::links::{TineLink, graph_id};
 use crate::plugins::{Engine, TheEngine};
@@ -141,9 +141,9 @@ impl Graphs {
     fn new(drawers: PathBuf, debug: bool) -> Self {
         let open: Arc<Open> = Arc::default();
         let all = open.clone();
-        let device = DeviceSettings::of(drawers.clone(), move |set: Set| {
+        let device = DeviceSettings::of(drawers.clone(), move |told: Told| {
             let all = lock(&all).clone();
-            all.iter().for_each(|held| held.windows.device_is(&set));
+            all.iter().for_each(|held| held.windows.device_is(&told));
         });
         let (want, wanted) = mpsc::channel();
         let socket = Socket::of_the_app(&drawers);

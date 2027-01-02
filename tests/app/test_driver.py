@@ -275,3 +275,12 @@ def test_a_start_without_a_window_keeps_where_it_waits(apps, tmp_path, monkeypat
         apps.start({"cmd": ["sleep", "60"]})
     apps.apps[0].evidence(tmp_path / "e")
     assert " sleep: S, hrtimer_nanosleep" in (tmp_path / "e/whereabouts.txt").read_text()
+
+
+def test_a_run_has_four_apps_open_at_most(apps):
+    begin = lambda: apps.start({"cmd": ["sleep", "60"]}, ready=False)
+    first = [begin() for _ in range(4)][0]
+    with pytest.raises(RuntimeError, match="it may have 4.*Close one"):
+        begin()
+    first.kill()
+    begin()

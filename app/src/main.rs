@@ -502,9 +502,16 @@ fn made(builder: WebviewWindowBuilder<'_, tauri::Wry, AppHandle>) -> tauri::Resu
     // `TINE_TEST_FALLS=1`: the core of a window falls when a test has asked for it there.
     let may_fall = cfg!(debug_assertions) && std::env::var_os("TINE_TEST_FALLS").is_some();
     let builder = if may_fall { builder.initialization_script(FALLS) } else { builder };
+    // The page begins below the title bar. By Tauri's default it lies under the bar too, and only WebKit moves what is drawn in it
+    // down: a PDF reader or a film, which is placed by the page's own measures, lay too high by the bar's height.
+    #[cfg(target_os = "macos")]
+    let builder = builder.title_bar_style(tauri::TitleBarStyle::Transparent);
     let window = builder.build()?;
     #[cfg(target_os = "macos")]
-    mac::pages_hear_keys_first();
+    {
+        mac::pages_hear_keys_first();
+        window.run_on_main_thread(mac::title_bars_look_as_usual)?;
+    }
     let webview = window.as_ref();
     sizes(webview);
     compose_in_the_page(webview)?;

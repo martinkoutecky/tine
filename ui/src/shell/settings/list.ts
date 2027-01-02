@@ -80,7 +80,7 @@ const aFont = (name: SettingName, isFixed: boolean, font: Is<string | null>, to:
 const aText = (category: Category, name: SettingName, text: Is<string>, to: (text: string) => Wanted, under?: Under): Line => ({ category, name, lives: lives(to("")), text, to, under });
 
 const looks = [["AsTheSystem", "setting.look.AsTheSystem"], ["Light", "setting.look.Light"], ["Dark", "setting.look.Dark"]] as const;
-const sizes = [70, 80, 90, 100, 110, 120, 130, 140, 150, 160, 170, 180, 190, 200].map((n) => [n, () => `${sayNumber(n)}%`] as const);
+const sizes = [50, 60, 70, 80, 90, 100, 110, 120, 130, 140, 150, 160, 170, 180, 190, 200, 220, 240, 260, 280, 300].map((n) => [n, () => `${sayNumber(n)}%`] as const);
 const themes: readonly (readonly [Theme, Choice["words"]])[] = (["Tine", "Nord", "Solarized", "Gruvbox", "Soft"] as const).map((name) => [name, `setting.colours.${name}`]);
 /** Hues, in degrees: how light they are follows from the theme, so each can be read. */
 const accents = [

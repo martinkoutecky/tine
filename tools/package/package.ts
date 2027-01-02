@@ -1,13 +1,14 @@
 // Makes of the built program the files that somebody downloads. Called by `node tools/clean/build.ts --packages`; compiles nothing.
 //   Linux     one file that starts as it is (AppImage), .deb, .rpm
 //   Windows   an installer that needs no administrator, and the same as a folder to unpack (.zip)
-//   macOS     the finished app, not signed, with the list of its programs and its entitlements: whoever has the keys signs it
+//   macOS     the finished app, not signed, and beside it the list of its programs and its entitlements: whoever has the keys signs it and
+//             makes the .dmg
 // What those who download read is DOWNLOAD.md and, for Windows, WINDOWS.md. They lie in `packages` beside the program. What the packages say of Tine stands in app/tauri.conf.json, "bundle"; packing itself is
 // Tauri's. The sizes of the icon: npx tauri icon app/icons/icon.svg -o SOME-FOLDER, and from there the six that the settings name.
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { chmodSync, closeSync, copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, readSync, symlinkSync, writeFileSync } from "node:fs";
-import { basename, dirname, join, relative } from "node:path";
+import { basename, dirname, join, relative, resolve } from "node:path";
 import { notices } from "./notices.ts";
 
 const top = join(import.meta.dirname, "../..");
@@ -42,9 +43,10 @@ function glibc(program: string): string {
 function tauri(program: string, target: string, kinds: readonly string[], bundle: object): string {
   const isOfTarget = basename(dirname(dirname(program))) === target;
   const settings = JSON.stringify({ bundle: { active: true, ...bundle } });
+  const isDebug = basename(dirname(program)) === "debug"; // for a trial: it is there much sooner than a release
   const how = ["--ci", "--no-sign", "--no-binary-patching", "--bundles", kinds.join(","), "--config", settings];
   const env = { ...process.env, CARGO_TARGET_DIR: dirname(dirname(isOfTarget ? dirname(program) : program)) };
-  run(process.execPath, [join(top, "node_modules/@tauri-apps/cli/tauri.js"), "bundle", ...how, ...(isOfTarget ? ["--target", target] : [])], { env });
+  run(process.execPath, [join(top, "node_modules/@tauri-apps/cli/tauri.js"), "bundle", ...how, ...(isDebug ? ["--debug"] : []), ...(isOfTarget ? ["--target", target] : [])], { env });
   return join(dirname(program), "bundle");
 }
 
@@ -141,7 +143,7 @@ function mac(program: string, target: string, out: string, name: string, resourc
   const programs = files.map((file) => join(file.parentPath, file.name)).filter(isProgram);
   writeFileSync(join(out, `${name}-programs.txt`), `${programs.map((path) => relative(dirname(app), path)).join("\n")}\n`);
   copyFileSync(join(top, "app/entitlements.plist"), join(out, `${name}-entitlements.plist`));
-  run("ditto", ["-c", "-k", "--keepParent", app, join(out, `${name}-unsigned.app.zip`)]);
+  run("ditto", [app, join(out, basename(app))]);
 }
 
 /** `target`: the compiler's name for the system; universal-apple-darwin for both kinds of Mac. */
@@ -152,19 +154,20 @@ export async function pack({ program, target }: { program: string; target: strin
   const work = mkdtempSync(join(out, ".work-"));
   const third = join(work, "THIRD-PARTY.txt");
   writeFileSync(third, notices(target));
-  const resources = { [join(top, "licences")]: "licences", [third]: "licences/THIRD-PARTY.txt" };
+  const resources = { [join(top, "LICENSE")]: "licences/LICENSE", [join(top, "licences")]: "licences", [third]: "licences/THIRD-PARTY.txt" };
   const [machine, system] = [target.split("-")[0]!, /linux|windows|darwin/.exec(target)?.[0]];
   const name = `${config.mainBinaryName}-${version()}-${system === "darwin" ? "macos" : system}-${machine.replace("aarch64", "arm64")}`;
   if (system === "linux") await linux(program, target, out, name, work, resources);
   else if (system === "windows") windows(program, target, out, name, work, resources);
   else if (system === "darwin") mac(program, target, out, name, resources);
   else throw new Error(`no packages for ${target}`);
-  console.log(`package: ${version()} for ${target}, in ${out}:`);
-  for (const file of readdirSync(out).filter((file) => file.startsWith(name))) console.log(`  ${file}`);
+  for (const file of readdirSync(out).filter((file) => !file.startsWith("."))) console.log(`package: ${file}`);
+  console.log(`the packages: ${out}`);
 }
 
 if (import.meta.main) {
-  const [program, target] = process.argv.slice(2);
+  const [given, target] = process.argv.slice(2);
+  const program = given && resolve(given);
   if (!program || !target || !existsSync(program)) throw new Error("package.ts PROGRAM TARGET (a release; else: node tools/clean/build.ts --packages)");
   await pack({ program, target });
 }

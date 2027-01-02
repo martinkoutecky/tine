@@ -97,6 +97,13 @@ pub fn pages_hear_keys_first() {
         let hears: extern "C-unwind" fn(&NSView, Sel, &NSEvent) -> Bool = hears_first;
         // SAFETY: the function takes and gives what the method does, and wry's own class is the only one that has this method.
         unsafe { method.set_implementation(std::mem::transmute::<_, Imp>(hears)) };
+        let around = AnyClass::get(c"TaoView").and_then(|class| class.instance_method(sel!(doCommandBySelector:)));
+        let Some(method) = around else {
+            return eprintln!("tine: the menu bar gets no key that a page leaves: tao's view isn't found");
+        };
+        let passes: extern "C-unwind" fn(&NSView, Sel, Sel) = passes_on;
+        // SAFETY: as above; the method is tao's own, which does nothing.
+        unsafe { method.set_implementation(std::mem::transmute::<_, Imp>(passes)) };
     });
 }
 
@@ -113,6 +120,23 @@ extern "C-unwind" fn hears_first(view: &NSView, _: Sel, key: &NSEvent) -> Bool {
     }
     let menu = NSApplication::sharedApplication(main_thread()).mainMenu();
     Bool::new(menu.is_some_and(|menu| menu.performKeyEquivalent(key)))
+}
+
+/// With a key that means nothing to the system's text, as most with Cmd, WebKit asks the views above whether one of them takes it
+/// (`noop:`), and sends the key again only when nobody does (`WebViewImpl::executeSavedCommandBySelector`). tao's view, in which ours
+/// lie, hears every such question and answers none, so that the key was lost. This one is passed on, as a view does by itself.
+extern "C-unwind" fn passes_on(view: &NSView, _: Sel, command: Sel) {
+    if command == sel!(noop:) {
+        // SAFETY: it is a view, and that class has this method.
+        unsafe { msg_send![super(view, NSView::class()), doCommandBySelector: command] }
+    }
+}
+
+/// Tauri has the page begin below the title bar only together with a bar that shows the window's own ground. On the main thread.
+pub fn title_bars_look_as_usual() {
+    for window in &NSApplication::sharedApplication(main_thread()).windows() {
+        window.setTitlebarAppearsTransparent(false);
+    }
 }
 
 /// The web view takes over from the system that `--` and `"` become other signs and that words are corrected while one types. In notes,

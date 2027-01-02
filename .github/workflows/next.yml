@@ -15,10 +15,10 @@ env:
   CARGO_PROFILE_DEV_DEBUG: 0
 jobs:
   mac:
-    if: ${{ github.ref_name != 'try-windows' }}
+    if: ${{ github.ref_name != 'try-windows' && github.ref_name != 'try-package-win' }}
     strategy:
       fail-fast: false
-      matrix: { what: "${{ fromJSON(github.ref_name == 'try-package' && '[\"program\"]' || '[\"program\",\"tests\"]') }}" }  # side by side, so that the program's errors are there early
+      matrix: { what: "${{ fromJSON(startsWith(github.ref_name, 'try-package') && '[\"program\"]' || '[\"program\",\"tests\"]') }}" }  # side by side, so that the program's errors are there early
     runs-on: macos-latest
     timeout-minutes: 90
     steps:
@@ -62,7 +62,7 @@ jobs:
     if: ${{ !startsWith(github.ref_name, 'try-mac') }}
     strategy:
       fail-fast: false
-      matrix: { os: [windows-latest, windows-11-arm], what: "${{ fromJSON(github.ref_name == 'try-package' && '[\"program\"]' || '[\"program\",\"tests\"]') }}" }
+      matrix: { os: [windows-latest, windows-11-arm], what: "${{ fromJSON(startsWith(github.ref_name, 'try-package') && '[\"program\"]' || '[\"program\",\"tests\"]') }}" }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     defaults: { run: { shell: bash } }

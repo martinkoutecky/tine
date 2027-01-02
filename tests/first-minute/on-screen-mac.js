@@ -14,14 +14,18 @@ const text = (element, name) => {
   const js = value && ObjC.unwrap(value);
   return typeof js === "string" ? js : "";
 };
+let heard = [];
 /** Breadth first; the deepest is the last found, so a word wins over the page around it. */
 function find(app, name) {
   let row = [app];
   let found = null;
+  heard = [];
   for (let depth = 0; row.length && depth < 60; depth++) {
     const next = [];
     for (const one of row) {
-      if (["AXTitle", "AXDescription", "AXValue"].some((a) => text(one, a).includes(name))) found = one;
+      const names = ["AXTitle", "AXDescription", "AXValue"].map((a) => text(one, a)).filter(Boolean);
+      if (names.some((a) => a.includes(name))) found = one;
+      heard.push([depth, text(one, "AXRole"), ...names].join(" "));
       const inner = asked(one, "AXChildren");
       if (inner && text(one, "AXRole") !== "AXMenuBar") for (let i = 0; i < inner.count; i++) next.push(inner.objectAtIndex(i));
     }
@@ -45,7 +49,7 @@ function run([pid, name, how]) {
       if (how) {
         for (const kind of [$.kCGEventMouseMoved, $.kCGEventLeftMouseDown, $.kCGEventLeftMouseUp]) {
           const event = $.CGEventCreateMouseEvent($(), kind, at, $.kCGMouseButtonLeft);
-          if (how === "cmd") $.CGEventSetFlags(event, $.kCGEventFlagMaskCommand);
+          $.CGEventSetFlags(event, how === "cmd" ? $.kCGEventFlagMaskCommand : 0); // else one may still hold what the last one held
           $.CGEventPost($.kCGHIDEventTap, event);
           delay(0.1);
         }
@@ -54,5 +58,5 @@ function run([pid, name, how]) {
     }
     delay(1);
   }
-  throw new Error(`nothing on the screen is called ${name}`);
+  throw new Error(`nothing on the screen is called ${name}, only: ${heard.join("; ")}`);
 }

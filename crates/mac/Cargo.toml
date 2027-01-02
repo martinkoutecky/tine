@@ -8,7 +8,7 @@ publish.workspace = true
 dispatch2.workspace = true
 objc2.workspace = true
 objc2-app-kit = { workspace = true, features = ["NSApplication", "NSEvent", "NSMenu", "NSResponder", "NSView", "NSWindow"] }
-objc2-foundation = { workspace = true, features = ["NSAppleEventDescriptor", "NSAppleEventManager", "NSDictionary", "NSString", "NSUserDefaults", "NSValue"] }
+objc2-foundation = { workspace = true, features = ["NSAppleEventDescriptor", "NSAppleEventManager", "NSArray", "NSDictionary", "NSString", "NSUserDefaults", "NSValue"] }
 objc2-web-kit.workspace = true
 
 # Not the lints of the workspace: this crate alone may call Cocoa by itself.

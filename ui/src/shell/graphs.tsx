@@ -134,7 +134,7 @@ function FolderForm(props: {
     <div class="graph-form">
       <p class="quiet">{props.about}</p>
       {props.children}
-      <label>
+      <div class="labelled">
         <span>{props.folderIs}</span>
         <span class="folder">
           <TextField label={props.folderIs} class="wide" name="folder" autofocus={!props.children} autocomplete="off" spellcheck={false} value={props.folder} onInput={(e) => props.setFolder(e.currentTarget.value)} />
@@ -142,7 +142,7 @@ function FolderForm(props: {
             {say("graphs.browse")}
           </Action>
         </span>
-      </label>
+      </div>
       {props.foot}
       <Show when={props.asking.hasGraph}>
         <label>

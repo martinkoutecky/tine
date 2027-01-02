@@ -5,7 +5,7 @@ use crate::attachments::{Attachments, Outside};
 use crate::bringing::{Bringing, Given, Offered, Offers};
 use crate::changes::LastChanges;
 use crate::coming::{Coming, NeverCame};
-use crate::device::{Device, DeviceSetting, DeviceSettings, Dress, InLanguage, Set, Theme, system_language};
+use crate::device::{Device, DeviceSetting, DeviceSettings, Dress, InLanguage, Theme, Told, system_language};
 use crate::diagnostics::{Activity, Diagnostics, Inspection};
 use crate::files::{self, Looks};
 use crate::links::{TineLink, graph_id, is_tine_link};
@@ -868,17 +868,17 @@ impl Windows {
     }
 
     /// A setting of the device was wished for, from a window of whatever graph.
-    pub(crate) fn device_is(&self, set: &Set) {
-        if let Ok(device) = set {
-            self.graph.keep_backups(device.backups as usize);
-            if !device.habits {
-                self.arrangements.forget_habits();
+    pub(crate) fn device_is(&self, told: &Told) {
+        match told {
+            Told::Holds(device) => self.open().all_hear(|| ToWindow::Device(device.clone())),
+            Told::Kept(device) => {
+                self.graph.keep_backups(device.backups as usize);
+                if !device.habits {
+                    self.arrangements.forget_habits();
+                }
             }
+            Told::NotKept(why) => self.open().all_hear(|| ToWindow::DeviceNotSet(why.clone())),
         }
-        self.open().all_hear(|| match set {
-            Ok(device) => ToWindow::Device(device.clone()),
-            Err(why) => ToWindow::DeviceNotSet(why.clone()),
-        });
     }
 
     pub fn has(&self, name: &str) -> bool {

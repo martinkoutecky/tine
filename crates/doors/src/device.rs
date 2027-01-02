@@ -550,8 +550,15 @@ fn listed(lines: &[Line]) -> Vec<String> {
     lines.iter().find_map(of).unwrap_or_default()
 }
 
-/// What came of a wish to set something.
-pub(crate) type Set = Result<Device, String>;
+/// What is told of a wish to set something.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Told {
+    /// This holds from now on, for whoever looks; the drive may not have it yet.
+    Holds(Device),
+    /// The drive has it. What can't be taken back (fewer backups are kept, habits are forgotten) waits for this.
+    Kept(Device),
+    NotKept(String),
+}
 
 pub(crate) struct DeviceSettings {
     now: Arc<Mutex<Device>>,
@@ -566,6 +573,13 @@ enum Asked {
     Set(DeviceSetting),
     /// So many steps larger; 0: as at first.
     Resize(i8),
+    AtTheDrive(AtTheDrive),
+}
+
+/// One after the other, each as long as the drive takes.
+enum AtTheDrive {
+    Set(DeviceSetting),
+    /// Once all that was asked for before is written.
     Now(mpsc::Sender<Device>),
     /// This graph stands first in the list; unless it `is_opened`, only if it stands there.
     Used {
@@ -578,34 +592,85 @@ enum Asked {
     },
 }
 
+/// What holds: at once what was wished for, and when nothing more is to be written what stands in the file.
+struct Holding<Tell> {
+    now: Arc<Mutex<Device>>,
+    /// So many wishes are still to be written. Who tells something holds this, so that everybody hears everything in its order.
+    unwritten: Mutex<usize>,
+    tell: Tell,
+}
+
+impl<Tell: Fn(Told)> Holding<Tell> {
+    fn now(&self) -> Device {
+        self.now.lock().unwrap_or_else(PoisonError::into_inner).clone()
+    }
+    fn holds(&self, device: Device) {
+        *self.now.lock().unwrap_or_else(PoisonError::into_inner) = device.clone();
+        (self.tell)(Told::Holds(device));
+    }
+    fn is_wished(&self, setting: DeviceSetting) {
+        let mut unwritten = self.unwritten.lock().unwrap_or_else(PoisonError::into_inner);
+        *unwritten += 1;
+        self.holds(self.now().with(setting));
+    }
+    /// `in_file`: as it stands there now, whatever came of the wish.
+    fn is_written(&self, in_file: &Device, why_not: Option<String>) {
+        let mut unwritten = self.unwritten.lock().unwrap_or_else(PoisonError::into_inner);
+        *unwritten -= 1;
+        if *unwritten == 0 && self.now() != *in_file {
+            self.holds(in_file.clone());
+        }
+        (self.tell)(why_not.map_or_else(|| Told::Kept(in_file.clone()), Told::NotKept));
+    }
+}
+
 impl DeviceSettings {
-    /// `heard` is told of each wish, one after the other: writing may take long, and no window waits for it.
-    pub(crate) fn of(drawers: PathBuf, heard: impl Fn(Set) + Send + 'static) -> Self {
+    /// `tell` hears of each wish before it is written, in their order: a drive may take long, and nobody waits for it to see what he
+    /// has chosen. What can't be written is taken back.
+    pub(crate) fn of(drawers: PathBuf, tell: impl Fn(Told) + Send + Sync + 'static) -> Self {
         let (device, unread) = match read(&drawers) {
             Ok(file) => (Device::of(&file), None),
             Err(why) => (Device::default(), Some(why)),
         };
-        let now = Arc::new(Mutex::new(device));
+        let now = Arc::new(Mutex::new(device.clone()));
         let (wishes, wished) = mpsc::channel();
-        let known = now.clone();
+        let (write, to_write) = mpsc::channel();
+        let holding = Arc::new(Holding { now: now.clone(), unwritten: Mutex::new(0), tell });
+        let at_once = holding.clone();
         thread::spawn(move || {
             for asked in wished {
                 let setting = match asked {
                     Asked::Set(setting) => setting,
                     Asked::Resize(steps) => {
                         // reckoned here, so that of many at once none is lost
-                        let size = known.lock().unwrap_or_else(PoisonError::into_inner).size;
+                        let size = at_once.now().size;
                         let wanted = resized(size, steps);
                         if wanted == size {
                             continue;
                         }
                         DeviceSetting::Size(wanted)
                     }
-                    Asked::Now(tell) => {
-                        let _ = tell.send(known.lock().unwrap_or_else(PoisonError::into_inner).clone());
+                    Asked::AtTheDrive(asked) => {
+                        let _ = write.send(asked);
                         continue;
                     }
-                    Asked::Used { drawer, is_opened } => {
+                };
+                at_once.is_wished(setting.clone());
+                let _ = write.send(AtTheDrive::Set(setting));
+            }
+        });
+        thread::spawn(move || {
+            let mut in_file = device;
+            for asked in to_write {
+                match asked {
+                    AtTheDrive::Set(setting) => {
+                        let why_not = set(&drawers, &setting).map(|device| in_file = device).err();
+                        holding.is_written(&in_file, why_not);
+                    }
+                    AtTheDrive::Now(tell) => {
+                        let _ = tell.send(holding.now());
+                    }
+                    AtTheDrive::Used { drawer, is_opened } => {
                         crate::trial::last_graph_waits();
                         // nobody has set this, so nobody is told if it can't be written
                         let stands =
@@ -616,18 +681,11 @@ impl DeviceSettings {
                         {
                             let _ = list(&drawers, drawer, true);
                         }
-                        continue;
                     }
-                    Asked::Unlist { drawer, came } => {
+                    AtTheDrive::Unlist { drawer, came } => {
                         let _ = came.send(list(&drawers, drawer, false));
-                        continue;
                     }
-                };
-                let set = set(&drawers, &setting);
-                if let Ok(device) = &set {
-                    *known.lock().unwrap_or_else(PoisonError::into_inner) = device.clone();
                 }
-                heard(set);
             }
         });
         DeviceSettings { now, unread, wishes, key: Mutex::new(CaptureKey::None) }
@@ -660,20 +718,20 @@ impl DeviceSettings {
 
     /// He is in this graph now, or opens it. No window waits until that is written.
     pub(crate) fn is_used(&self, drawer: String, is_opened: bool) {
-        let _ = self.wishes.send(Asked::Used { drawer, is_opened });
+        let _ = self.wishes.send(Asked::AtTheDrive(AtTheDrive::Used { drawer, is_opened }));
     }
 
     /// Takes as long as the drive does.
     pub(crate) fn unlist(&self, drawer: String) -> Result<(), String> {
         let (came, comes) = mpsc::channel();
-        let _ = self.wishes.send(Asked::Unlist { drawer, came });
+        let _ = self.wishes.send(Asked::AtTheDrive(AtTheDrive::Unlist { drawer, came }));
         comes.recv().unwrap_or(Ok(()))
     }
 
     /// With all that has been wished for until now, for what follows from it. Takes as long as the drive does.
     pub(crate) fn with_what_is_wished(&self) -> Device {
         let (tell, hear) = mpsc::channel();
-        let _ = self.wishes.send(Asked::Now(tell));
+        let _ = self.wishes.send(Asked::AtTheDrive(AtTheDrive::Now(tell)));
         hear.recv().unwrap_or_else(|_| self.now())
     }
 }
@@ -691,7 +749,7 @@ fn read(drawers: &Path) -> Result<Vec<Line>, String> {
 }
 
 /// Into the file as it is now: another Tine of this account may have written there. One that can't be read is left alone.
-fn set(drawers: &Path, setting: &DeviceSetting) -> Set {
+fn set(drawers: &Path, setting: &DeviceSetting) -> Result<Device, String> {
     put(drawers, read(drawers)?, setting).map(|lines| Device::of(&lines))
 }
 
@@ -775,6 +833,32 @@ mod tests {
         }
     }
 
+    /// Many clicks while the drive is slow: each is told at once, in its order, and so they are written.
+    #[test]
+    fn what_was_wished_last_holds_and_stands_in_the_file() {
+        let drawers = folder("order");
+        let told: Arc<Mutex<Vec<Told>>> = Arc::default();
+        let (hears, file) = (told.clone(), drawers.clone());
+        let (seen_before_written, seen) = mpsc::channel();
+        let device = DeviceSettings::of(drawers.clone(), move |told| {
+            if matches!(told, Told::Holds(_)) {
+                let _ = seen_before_written.send(outside::device_settings(&file).unwrap().is_none());
+            }
+            hears.lock().unwrap().push(told);
+        });
+        let widths: Vec<u16> = (0..50).map(|n| 600 + n).collect();
+        widths.iter().for_each(|width| device.wish(DeviceSetting::Width(*width)));
+        assert_eq!(device.with_what_is_wished().dress.width, 649);
+        assert!(seen.recv().unwrap(), "the first is told before anything is written");
+        assert_eq!(holds(&drawers), "{\"Width\":649}\n");
+        let told = told.lock().unwrap();
+        let held: Vec<u16> =
+            told.iter().filter_map(|t| if let Told::Holds(d) = t { Some(d.dress.width) } else { None }).collect();
+        let kept: Vec<u16> =
+            told.iter().filter_map(|t| if let Told::Kept(d) = t { Some(d.dress.width) } else { None }).collect();
+        assert_eq!((&held, &kept), (&widths, &widths));
+    }
+
     #[test]
     fn a_broken_file_is_named_and_never_written_over() {
         let drawers = folder("broken");
@@ -839,7 +923,7 @@ mod tests {
 
         // Rapid serialized steps never drop updates
         let drawers_steps = folder("size-steps");
-        let results: Arc<Mutex<Vec<Set>>> = Arc::default();
+        let results: Arc<Mutex<Vec<Told>>> = Arc::default();
         let heard = results.clone();
         let device = DeviceSettings::of(drawers_steps.clone(), move |s| {
             heard.lock().unwrap().push(s);
@@ -859,6 +943,6 @@ mod tests {
         device.resize(1);
         assert_eq!(device.with_what_is_wished().size, 100);
         assert_eq!(holds(&drawers_steps), "{\"Size\":");
-        assert!(results.lock().unwrap().last().unwrap().is_err());
+        assert!(matches!(results.lock().unwrap().last(), Some(Told::NotKept(_))));
     }
 }

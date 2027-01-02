@@ -6,7 +6,8 @@
 .graph > .folder { display: block; font-size: var(--fine); color: var(--quiet); }
 .graph .harm, .graph-form .harm, .choosing .harm { color: var(--harm); }
 
-.graph-form label { display: block; margin-bottom: 10px; font-size: var(--small); }
+/* `.labelled` holds a button too, and a label would give it its words as a name */
+.graph-form :is(label, .labelled) { display: block; margin-bottom: 10px; font-size: var(--small); }
 .graph-form span.folder { display: flex; gap: 6px; align-items: center; }
 .graph-form input.wide { flex: 1; margin: 4px 0; }
 .graph-form .whole { min-height: 1.4em; overflow-wrap: anywhere; }
