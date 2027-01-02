@@ -209,8 +209,6 @@ styles.cutOffAll = سبک‌های شما (logseq/custom.css) وسط یک قاع
 styles.new = این گراف سبک‌های خودتان را دارد (logseq/custom.css) و برقرارند. اگر مزاحم شدند، Shift+F1 آن‌ها را خاموش و روشن می‌کند.
 # en: This graph has no styles of your own (logseq/custom.css).
 styles.none = این گراف سبکی از خودتان ندارد (logseq/custom.css).
-# en: its letters are not saved as UTF-8. Save it again as UTF-8 in the program you wrote it with.
-styles.notUtf8 = نوشته‌های آن به صورت UTF-8 ذخیره نشده است. آن را در برنامه‌ای که با آن نوشته‌اید دوباره به صورت UTF-8 ذخیره کنید.
 # en: Your own styles are off in all windows until you start Tine again. The same key switches them back on.
 styles.off = سبک‌های خودتان در همهٔ پنجره‌ها تا شروع دوبارهٔ Tine خاموش‌اند. همان کلید دوباره روشنشان می‌کند.
 # en: Your own styles are on again.

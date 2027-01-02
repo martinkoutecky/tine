@@ -152,7 +152,7 @@ $null = [Win]::SetForegroundWindow([Win]::Of($script:tine.Id)[0]); [Win]::Click(
 
 [Win]::Held(0x11, 0x4E) # Ctrl+N
 Windows 2 'Ctrl+N opens a second window' 'second-window'
-Closes 1 'Alt+F4 closes one of them' 'one-window' { Keys '%{F4}' } $true
+Closes 1 'Alt+F4 closes one of them' 'one-window' { Keys '%{F4}' }
 $second = Start-Process $program "open `"$graph`"" -PassThru
 Windows 2 'started once more, it opens a window in the Tine that runs' 'started-twice'
 if ($second.WaitForExit(5000)) { Right 'the second start has ended' } else { Bad 'the second start still runs'; $second.Kill() }
@@ -175,8 +175,22 @@ Stands 'a page whose process has died comes back' 'page-again' '- Alive1'
 Ended 'Ctrl+Q' 'quit'
 if ((Text) -cmatch 'Last1 words' -and (Text) -cmatch 'Last2 words') { Right 'the words of both times are in the file' } else { Bad 'words are lost' }
 
+Add-Content -Encoding ascii (Join-Path $env:LOCALAPPDATA 'net.tine.next\settings.jsonl') '{"CaptureKey": "Ctrl+Alt+N"}'
 Start-Tine $null 'without-a-name' $false # its page has to have the keys by itself
 $null = [Win]::SetWindowPos([Win]::Of($script:tine.Id)[0], [IntPtr]::Zero, 10, 10, 1000, 330, 0x40); Start-Sleep 1; Picture 'low' # both halves scroll: their bars
+[Win]::Click(1017, 600); Start-Sleep 1; Keys '^%n' # another program is in front
+Windows 2 'the key for a capture opens its box from any program' 'capture'
+Keys '{ESC}'; Windows 1 'Escape closes the box' 'capture-left'
+# a Tine of another account's folder wants the same key
+$first = $script:tine; $account = $env:LOCALAPPDATA; $env:LOCALAPPDATA = Join-Path $work 'account'
+$null = New-Item -ItemType Directory -Force (Join-Path $env:LOCALAPPDATA 'net.tine.next'); Copy-Item -Recurse $graph (Join-Path $work 'other')
+Add-Content -Encoding ascii (Join-Path $env:LOCALAPPDATA 'net.tine.next\settings.jsonl') '{"CaptureKey": "Ctrl+Alt+N"}'
+$script:tine = Start-Process $program "open `"$(Join-Path $work 'other')`"" -PassThru -RedirectStandardError (Join-Path $work 'said.txt'); $null = $script:tine.Handle
+Windows 1 'a second Tine for another account' 'second-account'; Start-Sleep 10
+$null = [Win]::SetForegroundWindow([Win]::Of($script:tine.Id)[0]); Start-Sleep 1; Keys '^,'; Start-Sleep 2; Keys 'capture'; Start-Sleep 2; Picture 'key-is-taken'
+if ((Get-Content -Raw (Join-Path $work 'said.txt')) -match 'no key for captures') { Right 'a key that another program holds is not taken for ours' } else { Bad 'it says nothing of a key that another program holds' }
+$script:tine.Kill(); $script:tine = $first; $env:LOCALAPPDATA = $account
+$null = [Win]::SetForegroundWindow([Win]::Of($script:tine.Id)[0]); [Win]::Click(450, 200); Start-Sleep 1
 Keys '%{F4}'
 Ended 'started without a name, and closed' 'closed-again'
 'the file at the end:'; Text

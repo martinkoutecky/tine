@@ -1,18 +1,74 @@
 //! The key that opens the box for captures from any program (chapter 15). On Linux the desktop gives it, if it has the portal
-//! `org.freedesktop.portal.GlobalShortcuts`; elsewhere and else the settings say which command to bind to a key.
-#[cfg(target_os = "linux")]
-use crate::graphs::goes_on;
-use crate::graphs::graphs;
-use doors::CaptureKey;
-#[cfg(target_os = "linux")]
-use doors::Wants;
+//! `org.freedesktop.portal.GlobalShortcuts`; else the settings say which command to bind to a key. Windows and macOS give it to
+//! whoever asks first.
+use crate::graphs::{goes_on, graphs};
+use doors::{CaptureKey, Wants};
+#[cfg(not(target_os = "linux"))]
+use global_hotkey::{
+    GlobalHotKeyEvent, GlobalHotKeyManager, HotKeyState,
+    hotkey::{Code, HotKey, Modifiers},
+};
 use tauri::AppHandle;
 
+/// The one that is set, from now on, if no other program has it.
 #[cfg(not(target_os = "linux"))]
 pub(crate) fn holds(app: &AppHandle) {
-    let graphs = graphs(app);
-    let is_wanted = graphs.capture_key().is_some();
-    graphs.capture_key_is(if is_wanted { CaptureKey::Not(None) } else { CaptureKey::None });
+    let wanted = graphs(app).capture_key();
+    let own = app.clone();
+    // both systems give it to the thread of the windows alone
+    let _ = app.run_on_main_thread(move || {
+        HELD.set(None); // before it may be asked for anew
+        let now = wanted.map_or(CaptureKey::None, |(key, _)| of_system(&own, &key));
+        graphs(&own).capture_key_is(now);
+    });
+}
+
+#[cfg(not(target_os = "linux"))]
+thread_local! {
+    /// The key holds as long as this does.
+    static HELD: std::cell::Cell<Option<GlobalHotKeyManager>> = const { std::cell::Cell::new(None) };
+}
+
+#[cfg(not(target_os = "linux"))]
+fn of_system(app: &AppHandle, key: &str) -> CaptureKey {
+    let named: Vec<&str> =
+        key.split('+').map(|part| if part.trim().eq_ignore_ascii_case("win") { "Super" } else { part }).collect();
+    let Ok(key) = named.join("+").parse::<HotKey>() else { return CaptureKey::Unread };
+    // else no program could write this letter any more
+    if !key.mods.intersects(Modifiers::CONTROL | Modifiers::ALT | Modifiers::META) && !is_f_key(key.key) {
+        return CaptureKey::Unread;
+    }
+    let own = app.clone();
+    // the first one given stays for good
+    GlobalHotKeyEvent::set_event_handler(Some(move |event: GlobalHotKeyEvent| {
+        if event.state == HotKeyState::Pressed {
+            opens_the_box(&own);
+        }
+    }));
+    match GlobalHotKeyManager::new().and_then(|all| all.register(key).map(|()| all)) {
+        Ok(all) => {
+            HELD.set(Some(all));
+            CaptureKey::Holds
+        }
+        Err(why) => {
+            eprintln!("tine: no key for captures: {why}");
+            CaptureKey::Taken
+        }
+    }
+}
+
+#[cfg(not(target_os = "linux"))]
+fn is_f_key(code: Code) -> bool {
+    code.to_string().strip_prefix('F').is_some_and(|number| number.parse::<u8>().is_ok())
+}
+
+fn opens_the_box(app: &AppHandle) {
+    let app = app.clone();
+    std::thread::spawn(move || {
+        if let Err(why) = goes_on(&app, Wants::Box) {
+            eprintln!("tine: no box for captures: {why}");
+        }
+    });
 }
 
 /// The one that is set, from now on. The desktop may ask the user first.
@@ -25,14 +81,7 @@ pub(crate) fn holds(app: &AppHandle) {
         let graphs = graphs(&app);
         let Some((key, says)) = graphs.capture_key() else { return graphs.capture_key_is(CaptureKey::None) };
         let own = app.clone();
-        let pressed = move || {
-            let app = own.clone();
-            std::thread::spawn(move || {
-                if let Err(why) = goes_on(&app, Wants::Box) {
-                    eprintln!("tine: no box for captures: {why}");
-                }
-            });
-        };
+        let pressed = move || opens_the_box(&own);
         graphs.capture_key_is(linux::asks_for(&key, &says, pressed).unwrap_or_else(CaptureKey::Not));
     });
 }

@@ -8,8 +8,6 @@ from test_frame import begin
 pytestmark = pytest.mark.needs("window")
 
 CSS = "logseq/custom.css"
-CHAPTER = pathlib.Path(__file__).parents[3] / "spec/17-plugins-and-looks.md"
-by_the_chapter = pytest.mark.skipif(not CHAPTER.exists(), reason="the public copy has no specification")
 TEXT = """- first
 - words [[Ferry]] [[Nowhere]] #Ferry ==bright== `code` [web](https://example.org)
   kind:: thing
@@ -85,9 +83,8 @@ def seen(w, where):
     return w.js(f"{style}.getPropertyValue({json.dumps(what)}).trim()" if what.startswith("--") else f"{style}[{json.dumps(what)}]")
 
 
-@by_the_chapter
 def test_every_name_of_the_chapter_is_here_or_said_to_be_missing():
-    chapter = CHAPTER.read_text()
+    chapter = pathlib.Path(__file__).parents[3].joinpath("spec/17-plugins-and-looks.md").read_text()
     told = next(line for line in chapter.splitlines() if "Names a stylesheet may set" in line) + next(line for line in chapter.splitlines() if "Logseq's colour variables" in line)
     names = {name for name in re.findall(r"`(--[a-z0-9-]+)`", told)}
     for of in ("--guide-hue-", "--guide-level-"):
@@ -190,19 +187,19 @@ def test_parts_of_a_note_go_by_what_they_are_on_the_web(apps):
 
 
 def test_the_hooks_of_the_chapter(apps):
-    app = begin(apps, "- TODO task\n- TODO other\n- see [[Ferry/North]] and #Ferry and [web](https://example.org)\n  more\n- hers\n  tine.author:: Ada\n- hers too\n  tine.author:: Ada\n- \u0634\u0646\u0628\u0647\n")
+    app = begin(apps, "- TODO task\n- see [[Ferry/North]] and #Ferry and [web](https://example.org)\n  more\n- hers\n  tine.author:: Ada\n- hers too\n  tine.author:: Ada\n- \u0634\u0646\u0628\u0647\n")
     w = app.main
     there = lambda selector: w.js(f"document.querySelectorAll({json.dumps(selector)}).length")
     for selector in (".page-ref[data-ref='ferry/north']", ".tag[data-ref='ferry']", ".external-link", ".ls-block .block-task-checkbox", ".ls-block .block-marker", ".ls-block[dir=rtl]"):
         app.wait(lambda: there(f".cm-content {selector}"), selector)
-    assert there(".cm-content .row.ls-block") == 6, "a block once, however many lines it has"
+    assert there(".cm-content .row.ls-block") == 5, "a block once, however many lines it has"
     assert w.js("document.documentElement.dataset.theme") in ("light", "dark")
     w.click(".tick")
     app.wait(lambda: there(".block-task-checkbox.just-toggled") and there(".block-marker.just-toggled"), "ticked by himself", 3)
     app.wait(lambda: not there(".just-toggled"), "for a moment")
-    app.wait(lambda: "DONE task" in app.read(JOURNAL), "saved")
-    write(app.graph, JOURNAL, app.read(JOURNAL).replace("TODO other", "DONE other"))
-    app.wait(lambda: there(".tick[aria-checked=true]") == 2, "one is ticked elsewhere")
+    app.wait(lambda: "DONE" in app.read(JOURNAL), "saved")
+    write(app.graph, JOURNAL, app.read(JOURNAL).replace("DONE task", "TODO another task"))
+    app.wait(lambda: there(".tick[aria-checked=false]"), "taken back elsewhere")
     assert not there(".just-toggled"), "not by himself"
     assert there(".authored[data-author=Ada]") == 2 and w.js("getComputedStyle(document.querySelector('.authored')).getPropertyValue('--author-color')")
     assert not there("html.tine-author-marks-off"), "only who has switched them off"
@@ -213,10 +210,9 @@ def test_the_hooks_of_the_chapter(apps):
 HOOKS_NOT_YET = {"author-tinted", "author-chip", "agent", *(f"comment-{of}" for of in "group card in-thread quote quote-anchor header date composer popup-content".split())}
 
 
-@by_the_chapter
 def test_every_hook_of_the_chapter_is_tried_or_said_to_be_missing():
     here = pathlib.Path(__file__)
-    chapter = CHAPTER.read_text()
+    chapter = here.parents[3].joinpath("spec/17-plugins-and-looks.md").read_text()
     told = next(line for line in chapter.splitlines() if "Hooks a stylesheet may select" in line)
     hooks = {c for words in re.findall(r"`([^`]+)`", told) for c in re.findall(r"\.([a-z][a-z-]+)", words)}
     tried = here.read_text().split("def test_the_hooks_of_the_chapter")[1]

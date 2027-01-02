@@ -535,7 +535,7 @@ to: string, };
 /**
  * The key that opens the box for captures from any program.
  */
-export type CaptureKey = "None" | "Holds" | { "Not": string | null };
+export type CaptureKey = "None" | "Holds" | { "Not": string | null } | "Taken" | "Unread";
 
 export type Captures = { 
 /**
@@ -1556,10 +1556,6 @@ has_serifs: boolean,
  * Days larger, today in the middle, without the calendar sign.
  */
 has_large_days: boolean, 
-/**
- * Under today, how many of its tasks are open and how many in progress.
- */
-has_task_line: boolean, 
 /**
  * Names of fonts, the best first.
  */
@@ -3175,7 +3171,7 @@ export type StylesOf = "Graph" | "Device";
 /**
  * Why the file is not in force as it stands now.
  */
-export type StylesTrouble = { "Unread": string } | "NotUtf8" | "CutOff";
+export type StylesTrouble = { "Unread": string } | "CutOff";
 
 /**
  * What is typed: in the place of `from` the file is to hold `to`. `null`: there is no file.

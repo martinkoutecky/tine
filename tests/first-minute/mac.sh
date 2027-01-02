@@ -208,6 +208,25 @@ for _ in $(seq 20); do grep -q 'Awake1' "$today" && break; sleep 0.5; done; pict
 if grep -q 'Awake1' "$today"; then right "after the screen has slept one can write on"; else bad "after the screen has slept nothing is written"; fi
 keys 'keystroke "q" using command down'; has_ended "Cmd+Q on the first evening" quit-evening
 
+# the key for a capture, while another program is in front
+echo '{"CaptureKey": "Ctrl+Alt+N"}' >> "$work/home2/Library/Application Support/net.tine.next/settings.jsonl"
+HOME="$work/home2" "$program" >> "$work/said.txt" 2>&1 &
+pid=$!
+for _ in $(seq 60); do [ "$(tell 'count windows')" = 1 ] && break; sleep 1; done
+sleep 5; osascript -e 'tell application "Finder" to activate' > /dev/null; sleep 1
+keys 'key code 45 using {control down, option down}'; sleep 5; picture capture
+if [ "$(tell 'count windows')" = 2 ]; then right "the key for a capture opens its box from any program"; else bad "no box for a capture: $(tell 'name of every window')"; fi
+keys 'keystroke "Captured1"'; keys 'key code 53'; sleep 1
+# a Tine of another home wants the same key
+first=$pid; ours="Library/Application Support/net.tine.next"; mkdir -p "$work/home4/$ours"; echo '{"CaptureKey": "Ctrl+Alt+N"}' > "$work/home4/$ours/settings.jsonl"
+HOME="$work/home4" "$program" -g "$work/graph" >> "$work/said.txt" 2>&1 &
+pid=$!
+for _ in $(seq 60); do [ "$(tell 'count windows')" = 1 ] && break; sleep 1; done
+sleep 5; tell 'set frontmost to true' > /dev/null; keys 'keystroke "," using command down'; sleep 2; keys 'keystroke "capture"'; sleep 2; picture key-is-taken
+if press "has this key already" > /dev/null; then right "a key that another program holds is told"; else bad "nothing is said of a key that another program holds"; fi
+kill "$pid"; pid=$first
+tell 'set frontmost to true' > /dev/null; keys 'keystroke "q" using command down'; has_ended "Cmd+Q after a capture" quit-capture
+
 # a user whose system speaks Chinese
 mkdir -p "$work/home3"; defaults write "$(basename "$program")" AppleLanguages -array zh-Hans-CN
 HOME="$work/home3" "$program" >> "$work/said.txt" 2>&1 &
