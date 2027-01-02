@@ -15,7 +15,7 @@ env:
   CARGO_PROFILE_DEV_DEBUG: 0
 jobs:
   mac:
-    if: ${{ github.ref_name != 'try-windows' && github.ref_name != 'try-package-win' }}
+    if: ${{ !startsWith(github.ref_name, 'try-windows') && github.ref_name != 'try-package-win' }}
     strategy:
       fail-fast: false
       matrix: { what: "${{ fromJSON(startsWith(github.ref_name, 'try-package') && '[\"program\"]' || '[\"program\",\"tests\"]') }}" }  # side by side, so that the program's errors are there early
@@ -93,6 +93,9 @@ jobs:
         timeout-minutes: 15
         env: { PICTURES: "${{ runner.temp }}/pictures" }
         run: |
+          # on ARM, Windows asks a new user about privacy over the whole screen, and nobody is here to answer
+          New-Item -Force HKLM:\SOFTWARE\Policies\Microsoft\Windows\OOBE > $null; Set-ItemProperty HKLM:\SOFTWARE\Policies\Microsoft\Windows\OOBE DisablePrivacyExperience 1 -Type DWord
+          Get-Process WWAHost, CloudExperienceHost*, UserOOBEBroker -ErrorAction SilentlyContinue | ForEach-Object { "ended: $($_.ProcessName)"; Stop-Process $_ -Force }; Start-Sleep 3
           New-Item -ItemType Directory -Force $env:PICTURES > $null; if (Test-Path tests/first-minute/windows.ps1) { $env:TINE_BIN = "$pwd\target\debug\tine-next.exe"; ./tests/first-minute/windows.ps1 }
       - if: ${{ !cancelled() && matrix.what == 'program' }}
         uses: actions/upload-artifact@v4
