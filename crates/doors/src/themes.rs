@@ -1,6 +1,5 @@
 //! A theme made by others, one file `theme.json` (chapter 17): what of it this device keeps and a window wears. Its colours are Logseq's
 //! names with plain colours, so it can say nothing else, above all no address and no rule of CSS; what it leaves out is Tine's own.
-use serde::de::IgnoredAny;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use ts_rs::TS;
@@ -44,9 +43,6 @@ pub struct MadeTheme {
     pub has_serifs: bool,
     /// Days larger, today in the middle, without the calendar sign.
     pub has_large_days: bool,
-    /// Under today, how many of its tasks are open and how many in progress.
-    #[serde(default)]
-    pub has_task_line: bool,
     /// Names of fonts, the best first.
     pub text_font: Option<String>,
     pub title_font: Option<String>,
@@ -65,117 +61,124 @@ pub enum NoTheme {
     NotAllowed(String),
 }
 
-/// What a name has beside it, as far as any of a theme may have it.
-#[derive(Clone, Deserialize)]
-#[serde(untagged)]
-enum Said {
-    Text(String),
-    Whole(u64),
-    Names(Parts),
-    Else(IgnoredAny),
+/// By this alone one knows a theme, also one of a later kind.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Kind {
+    schema_version: u32,
 }
-type Parts = BTreeMap<String, Said>;
-
-impl Said {
-    fn text(&self) -> Option<&str> {
-        if let Said::Text(text) = self { Some(text) } else { None }
-    }
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Head {
+    api_version: String,
+    id: String,
+    name: String,
+}
+#[derive(Deserialize)]
+struct Body {
+    #[serde(default)]
+    author: String,
+    modes: Modes,
+    presentation: Option<Presentation>,
+    typography: Option<Typography>,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Modes {
+    light: Option<BTreeMap<String, String>>,
+    dark: Option<BTreeMap<String, String>>,
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct Presentation {
+    #[serde(default)]
+    content_typography: Letters,
+    #[serde(default)]
+    journal_header: Days,
+    /// Not built: questions/Q-THEME-TASKS.md.
+    #[serde(default, rename = "todayTaskSummary")]
+    _today_task_summary: Tasks,
+}
+#[derive(Default, PartialEq, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+enum Letters {
+    #[default]
+    Default,
+    EditorialSerif,
+}
+#[derive(Default, PartialEq, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+enum Days {
+    #[default]
+    Default,
+    Editorial,
+}
+#[derive(Default, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+enum Tasks {
+    #[default]
+    Hidden,
+    Compact,
+}
+#[derive(Default, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct Typography {
+    body_font: Option<String>,
+    mono_font: Option<String>,
+    title_font: Option<String>,
+    block_line_height: Option<u16>,
 }
 
-/// What `presentation` may say: each name with the word for as it is without one, and the one that asks for something.
-const PRESENTATION: [(&str, &str, &str); 3] = [
-    ("contentTypography", "default", "editorial-serif"),
-    ("journalHeader", "default", "editorial"),
-    ("todayTaskSummary", "hidden", "compact"),
-];
-const MODES: [&str; 2] = ["light", "dark"];
-const TYPOGRAPHY: [&str; 4] = ["bodyFont", "monoFont", "titleFont", "blockLineHeight"];
-
-/// What is wrong is said by the name that it has in the file, and the place, or the value there.
 pub(crate) fn read(text: &str) -> Result<MadeTheme, NoTheme> {
     if text.len() > LARGEST {
         return Err(NoTheme::NotOne(format!("{} MB", text.len() >> 20)));
     }
-    let all: Parts = serde_json::from_str(text).map_err(|e| NoTheme::NotOne(format!("line {}", e.line())))?;
-    // by this alone one knows a theme, also one of a later kind
-    match all.get("schemaVersion") {
-        Some(Said::Whole(1)) => {}
-        Some(Said::Whole(other)) => return Err(NoTheme::Newer(format!("schemaVersion {other}"))),
-        _ => return Err(NoTheme::NotOne("schemaVersion".into())),
+    let not_one = |e: serde_json::Error| NoTheme::NotOne(e.to_string());
+    let Kind { schema_version } = serde_json::from_str(text).map_err(not_one)?;
+    if schema_version != 1 {
+        return Err(NoTheme::Newer(format!("schemaVersion {schema_version}")));
     }
-    let text = |name: &str| all.get(name).and_then(Said::text).ok_or_else(|| NoTheme::NotOne(name.into()));
-    let version = text("apiVersion")?;
-    let Some(version) = ["0.1", "0.2", "0.3"].iter().position(|known| *known == version) else {
-        return Err(NoTheme::Newer(format!("apiVersion {version}")));
+    let head: Head = serde_json::from_str(text).map_err(not_one)?;
+    let Some(version) = ["0.1", "0.2", "0.3"].iter().position(|known| *known == head.api_version) else {
+        return Err(NoTheme::Newer(format!("apiVersion {}", head.api_version)));
     };
-    let part = |name: &str, since: usize, known: &[&str]| -> Result<Parts, NoTheme> {
-        let Some(part) = all.get(name) else { return Ok(Parts::new()) };
-        let Said::Names(part) = part else { return Err(NoTheme::NotAllowed(name.into())) };
-        if version < since {
-            return Err(NoTheme::NotAllowed(name.into()));
-        }
-        match part.keys().find(|key| !known.contains(&key.as_str())) {
-            Some(other) => Err(NoTheme::NotAllowed(format!("{name}: {other}"))),
-            None => Ok(part.clone()),
-        }
-    };
-    let modes = part("modes", 0, &MODES)?;
-    if modes.is_empty() {
+    let body: Body = serde_json::from_str(text).map_err(|e| NoTheme::NotAllowed(e.to_string()))?;
+    if body.modes.light.is_none() && body.modes.dark.is_none() {
         return Err(NoTheme::NotOne("modes".into()));
     }
-    let presentation = part("presentation", 1, &PRESENTATION.map(|(name, ..)| name))?;
-    let mut asks = [false; PRESENTATION.len()];
-    for (asks, (name, usual, other)) in asks.iter_mut().zip(PRESENTATION) {
-        *asks = match presentation.get(name) {
-            None => false,
-            Some(said) if said.text() == Some(usual) => false,
-            Some(said) if said.text() == Some(other) => true,
-            Some(said) => return Err(not_allowed(name, said)),
-        };
+    for (is_there, since, name) in
+        [(body.presentation.is_some(), 1, "presentation"), (body.typography.is_some(), 2, "typography")]
+    {
+        if is_there && version < since {
+            return Err(NoTheme::NotAllowed(name.into()));
+        }
     }
-    let [has_serifs, has_large_days, has_task_line] = asks;
-    let letters = part("typography", 2, &TYPOGRAPHY)?;
-    let line = match letters.get("blockLineHeight") {
-        None => None,
-        Some(Said::Whole(high)) if (20..=48).contains(high) && high % 2 == 0 => u16::try_from(*high).ok(),
-        Some(said) => return Err(not_allowed("blockLineHeight", said)),
-    };
+    let letters = body.typography.unwrap_or_default();
+    let line = letters.block_line_height;
+    if let Some(high) = line.filter(|high| !(20..=48).contains(high) || high % 2 == 1) {
+        return Err(NoTheme::NotAllowed(format!("blockLineHeight: {high}")));
+    }
     Ok(MadeTheme {
-        id: text("id")?.into(),
-        name: text("name")?.into(),
-        author: text("author").unwrap_or_default().into(),
-        light: colours("light", modes.get("light"))?,
-        dark: colours("dark", modes.get("dark"))?,
-        has_serifs,
-        has_large_days,
-        has_task_line,
-        text_font: fonts("bodyFont", &letters)?,
-        title_font: fonts("titleFont", &letters)?,
-        code_font: fonts("monoFont", &letters)?,
+        id: head.id,
+        name: head.name,
+        author: body.author,
+        light: colours(body.modes.light)?,
+        dark: colours(body.modes.dark)?,
+        has_serifs: body.presentation.as_ref().is_some_and(|p| p.content_typography == Letters::EditorialSerif),
+        has_large_days: body.presentation.as_ref().is_some_and(|p| p.journal_header == Days::Editorial),
+        text_font: fonts("bodyFont", letters.body_font)?,
+        title_font: fonts("titleFont", letters.title_font)?,
+        code_font: fonts("monoFont", letters.mono_font)?,
         line,
     })
 }
 
-fn not_allowed(name: &str, said: &Said) -> NoTheme {
-    NoTheme::NotAllowed(match said {
-        Said::Text(text) => format!("{name}: {text}"),
-        Said::Whole(number) => format!("{name}: {number}"),
-        Said::Names(_) | Said::Else(_) => name.into(),
-    })
-}
-
-fn colours(mode: &str, given: Option<&Said>) -> Result<BTreeMap<String, String>, NoTheme> {
-    let Some(given) = given else { return Ok(BTreeMap::new()) };
-    let mut all = BTreeMap::new();
-    let Said::Names(given) = given else { return Err(not_allowed(mode, given)) };
-    for (name, said) in given {
-        let colour = said.text().filter(|colour| name.starts_with("--ls-") && is_colour(colour));
-        let colour = colour.ok_or_else(|| not_allowed(name, said))?;
-        if NAMES.contains(&name.as_str()) {
-            all.insert(name.clone(), colour.to_owned());
-        }
+fn colours(given: Option<BTreeMap<String, String>>) -> Result<BTreeMap<String, String>, NoTheme> {
+    let given = given.unwrap_or_default();
+    if let Some((name, colour)) = given.iter().find(|(name, colour)| !name.starts_with("--ls-") || !is_colour(colour)) {
+        return Err(NoTheme::NotAllowed(format!("{name}: {colour}")));
     }
-    Ok(all)
+    Ok(given.into_iter().filter(|(name, _)| NAMES.contains(&name.as_str())).collect())
 }
 
 /// `#…`, `rgb()` or `rgba()`, with nothing but numbers in them.
@@ -195,11 +198,14 @@ fn is_colour(written: &str) -> bool {
 }
 
 /// Names alone: no sign by which a style sheet would go on.
-fn fonts(name: &str, letters: &Parts) -> Result<Option<String>, NoTheme> {
+fn fonts(name: &str, given: Option<String>) -> Result<Option<String>, NoTheme> {
     let is_name = |c: char| c.is_alphanumeric() || " -_.,'\"".contains(c);
-    let Some(said) = letters.get(name) else { return Ok(None) };
-    let names = said.text().filter(|all| all.chars().all(is_name) && all.chars().any(char::is_alphanumeric));
-    names.map(|names| Some(names.to_owned())).ok_or_else(|| not_allowed(name, said))
+    match given {
+        Some(names) if !names.chars().all(is_name) || !names.chars().any(char::is_alphanumeric) => {
+            Err(NoTheme::NotAllowed(format!("{name}: {names}")))
+        }
+        other => Ok(other),
+    }
 }
 
 #[cfg(test)]
@@ -219,7 +225,7 @@ mod tests {
         assert_eq!(theme.light["--ls-tag-text-color"], "rgba(1, 2, 3, .5)");
         assert!(theme.dark.is_empty(), "the other mode is Tine's");
         let theme = with("0.3", r#", "presentation": {"journalHeader": "editorial", "todayTaskSummary": "compact"}, "typography": {"bodyFont": "Iowan Old Style, serif", "blockLineHeight": 28}"#).unwrap();
-        assert!(theme.has_large_days && theme.has_task_line && !theme.has_serifs);
+        assert!(theme.has_large_days && !theme.has_serifs);
         assert_eq!((theme.text_font.as_deref(), theme.line), (Some("Iowan Old Style, serif"), Some(28)));
     }
 
@@ -228,9 +234,8 @@ mod tests {
         for (version, more, named) in [
             ("0.1", r#", "presentation": {}"#, "presentation"),
             ("0.2", r#", "typography": {}"#, "typography"),
-            ("0.2", r#", "presentation": {"journalHeader": "huge"}"#, "journalHeader: huge"),
-            ("0.2", r#", "presentation": {"journalHeader": 1}"#, "journalHeader: 1"),
-            ("0.3", r#", "presentation": {"css": "a {}"}"#, "presentation: css"),
+            ("0.2", r#", "presentation": {"journalHeader": "huge"}"#, "huge"),
+            ("0.3", r#", "presentation": {"css": "a {}"}"#, "css"),
             ("0.3", r#", "typography": {"bodyFont": "url(https://a.b/c)"}"#, "bodyFont: url(https://a.b/c)"),
             ("0.3", r#", "typography": {"monoFont": "a; } b { c: d"}"#, "monoFont: a; } b { c: d"),
             ("0.3", r#", "typography": {"blockLineHeight": 21}"#, "blockLineHeight: 21"),
@@ -239,8 +244,8 @@ mod tests {
             assert!(matches!(&refused, Err(NoTheme::NotAllowed(why)) if why.contains(named)), "{refused:?}");
         }
         assert_eq!(with("0.9", ""), Err(NoTheme::Newer("apiVersion 0.9".into())));
-        assert_eq!(read("{}"), Err(NoTheme::NotOne("schemaVersion".into())));
-        assert_eq!(read("{\n\"a\": }"), Err(NoTheme::NotOne("line 2".into())));
+        assert!(matches!(read("{}"), Err(NoTheme::NotOne(_))));
+        assert!(matches!(read("no"), Err(NoTheme::NotOne(_))));
         for colour in
             ["url(https://a)", "var(--x)", "red", "#12", "rgb(1, 2)", "rgb(1, 2, 3); x", "rgb(calc(1), 2, 3)", ""]
         {

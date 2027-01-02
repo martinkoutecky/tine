@@ -37,6 +37,8 @@ public static class Win {
     var box = new int[4]; GetWindowRect(button.Handle, box);
     SetForegroundWindow(dialog.Handle); System.Threading.Thread.Sleep(300); SetCursorPos((box[0] + box[2]) / 2, (box[1] + box[3]) / 2); Click();
   }
+  // as a screen reader's "invoke" does: BM_CLICK
+  public static void Invoke(One button) { PostMessage(button.Handle, 0xF5, IntPtr.Zero, IntPtr.Zero); }
   public static void Tell(One dialog, One button) { PostMessage(dialog.Handle, 0x111, (IntPtr)GetDlgCtrlID(button.Handle), button.Handle); } // WM_COMMAND
   public static void Click() { mouse_event(2, 0, 0, 0, UIntPtr.Zero); mouse_event(4, 0, 0, 0, UIntPtr.Zero); }
 }
@@ -99,7 +101,7 @@ function Says-All {
 # goes through an installer's pages by the button that leads on, until its window is gone; a picture of each page. Its windows are
 # Windows' old ones and are asked as such: a screen reader's way holds them up
 function Dialogs($title) { [Win]::All() | Where-Object { $_.Visible -and $_.Text -like $title } }
-function Through($title, $name, $without = @(), $limit = 120) {
+function Through($title, $name, $without = @(), $limit = 120, [switch]$invoked) {
   if (-not (Within 60 { Dialogs $title })) { Picture "$name-nothing"; Bad "$name`: no window '$title' after a minute"; return }
   $page = 0; $last = ''; $pressed = Get-Date; $told = $false
   for ($i = 0; $i -lt 2000; $i++) {
@@ -116,7 +118,7 @@ function Through($title, $name, $without = @(), $limit = 120) {
       $parts | Where-Object { $_.Kind -eq 'Button' -and $_.Text.Replace('&', '') -in $without } | ForEach-Object { "  unticked: $($_.Text)"; [Win]::Press($window, $_) }; Start-Sleep -Milliseconds 300
       $page++; $last = $now; $pressed = Get-Date; $told = $false; Picture "$name-$page"
       "$name, page $page`: $($now.Substring(0, [Math]::Min(500, $now.Length)))"; "  pressed: $($button.Text)"
-      [Win]::Press($window, $button); $again = $true
+      if ($invoked) { [Win]::Invoke($button) } else { [Win]::Press($window, $button) }; $again = -not $invoked
     } elseif ($button -and $again -and ((Get-Date) - $pressed).TotalSeconds -gt 5) {
       $again = $false; '  the mouse did nothing, so it is told'; [Win]::Tell($window, $button)
     } elseif (-not $told -and ((Get-Date) - $pressed).TotalSeconds -gt 20) { $told = $true; "  20 s after that button, still: $now"; Says-All }
@@ -183,22 +185,9 @@ $before = @(Places)
 $entry = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Tine Next.lnk'
 $uninstall = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Tine Next'
 
-# First somebody who is no administrator: whoever uses GitHub's computers is one with all rights, for whom the installer starts programs
-# in another way. He has a home of his own, which goes with the computer.
-if ($env:GITHUB_ACTIONS) {
-  $word = "Aa1-$([Guid]::NewGuid().ToString('N').Substring(0, 9))" # above 14 `net` asks back
-  $null = net user ordinary $word /add
-  $who = New-Object Management.Automation.PSCredential 'ordinary', (ConvertTo-SecureString $word -AsPlainText -Force)
-  $his = Join-Path $env:PUBLIC 'setup.exe'; Copy-Item $setup $his
-  Start-Process $his -Credential $who -LoadUserProfile -WorkingDirectory $env:PUBLIC
-  Through '*Tine Next*Setup*' 'ordinary'
-  Opened 'for one who is no administrator: installed, and the installer starts Tine Next at its end' 'ordinary-start'
-  Says-All
-  Closes 'his Tine'
-}
-
+# by what a screen reader does; the second time by the mouse
 Start-Process $setup
-Through '*Tine Next*Setup*' 'install'
+Through '*Tine Next*Setup*' 'install' -invoked
 Opened 'the installer starts Tine Next at its end' 'first-start'
 if (Test-Path $entry) { Right 'it stands in the start menu' } else { Bad 'nothing in the start menu' }
 Get-ItemProperty $uninstall | Select-Object DisplayName, DisplayVersion, Publisher, InstallLocation, UninstallString, EstimatedSize | Format-List

@@ -3,6 +3,15 @@
 ; A file that can't be written is tried again or ends it: a program of two versions helps nobody
 AllowSkipFiles off
 
+; Without the account's own folder there is no place to propose, and "Next" would do nothing
+!define MUI_CUSTOMFUNCTION_GUIINIT TineHasAPlace
+Function TineHasAPlace
+  ${If} $LOCALAPPDATA == ""
+    MessageBox MB_OK|MB_ICONSTOP "Windows names no folder for programs of this account (Local AppData), so Tine Next can't be installed here. Sign in to Windows as yourself and start this again."
+    Quit
+  ${EndIf}
+FunctionEnd
+
 ; Nothing can be written over a program that runs. Tauri would let Windows end it, by force if it takes long or has a
 ; question open. So its windows are asked to close, as by their cross, after which Tine saves and ends; it is never killed.
 !macro TineIsClosed
@@ -93,4 +102,10 @@ AllowSkipFiles off
     DeleteRegKey HKCU "${MANUPRODUCTKEY}"
     DeleteRegKey /ifempty HKCU "${MANUKEY}"
   ${EndIf}
+!macroend
+
+; The last page comes by itself. Reached by a press of "Next" through accessibility, it would run inside that press, and
+; Windows drops a second one on the same button meanwhile: "Finish" would be dead for a screen reader
+!macro NSIS_HOOK_PREFINISHPAGE
+  !undef MUI_FINISHPAGE_NOAUTOCLOSE
 !macroend

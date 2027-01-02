@@ -1557,10 +1557,6 @@ has_serifs: boolean,
  */
 has_large_days: boolean, 
 /**
- * Under today, how many of its tasks are open and how many in progress.
- */
-has_task_line: boolean, 
-/**
  * Names of fonts, the best first.
  */
 text_font: string | null, title_font: string | null, code_font: string | null, 
@@ -3175,7 +3171,7 @@ export type StylesOf = "Graph" | "Device";
 /**
  * Why the file is not in force as it stands now.
  */
-export type StylesTrouble = { "Unread": string } | "NotUtf8" | "CutOff";
+export type StylesTrouble = { "Unread": string } | "CutOff";
 
 /**
  * What is typed: in the place of `from` the file is to hold `to`. `null`: there is no file.

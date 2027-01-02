@@ -228,7 +228,7 @@ def test_fonts_and_styles(apps):
     w.js("document.querySelector('.cm-scroller').scrollTop = 3000")
     app.wait(lambda: eye(w)[0] > 10, "further down")
     show(app, w)
-    font = lambda window, of: window.js(f"getComputedStyle(document.querySelector({of!r})).fontFamily.replace(/^(\"?Twemoji\"?, )+/, '').split(',')[0]")  # emoji have theirs before any
+    font = lambda window, of: window.js(f"getComputedStyle(document.querySelector({of!r})).fontFamily.split(',')[0]")
     before = eye(w)
     w.click(".settings aside button", text="Themes")
     app.wait(lambda: w.js("document.querySelectorAll('.setting select')[0].options.length") > 2, "the fonts of this device")
@@ -238,7 +238,7 @@ def test_fonts_and_styles(apps):
     expect(app, lambda: eye(w)[0], before[0], "what he looked at")
     assert "DejaVu" not in font(w, ".side.left") and "DejaVu" not in font(w, ".settings"), "the frame keeps its own"
     # a row is held for a moment after each change, which a wheel would end, and this doesn't: so again until the title is there
-    title = lambda of="fontFamily": other.js(f"document.querySelector('.cm-scroller').scrollTop = 0, (e => e && getComputedStyle(e).{of}.replace(/^(\"?Twemoji\"?, )+/, '').split(',')[0])(document.querySelector('.title.day'))") or ""
+    title = lambda of="fontFamily": other.js(f"document.querySelector('.cm-scroller').scrollTop = 0, (e => e && getComputedStyle(e).{of}.split(',')[0])(document.querySelector('.title.day'))") or ""
     app.wait(lambda: "DejaVu Serif" in title(), "titles follow the text")
     set_by(w, "Themes", Style="Book", Titles_and_headings="DejaVu Sans")
     app.wait(lambda: "DejaVu Sans" in title(), "but need not")

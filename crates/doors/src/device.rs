@@ -536,10 +536,6 @@ impl Device {
             DeviceSetting::Workspaces(yes) => self.workspaces = yes,
             DeviceSetting::Size(size) => self.size = size.clamp(*SIZES.start(), *SIZES.end()),
         }
-        self.dress.made = match &self.dress.colours {
-            Theme::Made(id) => self.themes.iter().find(|one| one.id == *id).cloned(),
-            _ => None,
-        };
         self
     }
 
@@ -547,8 +543,11 @@ impl Device {
     fn of(lines: &[Line]) -> Self {
         let settings = lines.iter().filter_map(|line| serde_json::from_str(&line.text).ok());
         let mut device = settings.fold(Device::default(), Device::with);
-        if matches!(device.dress.colours, Theme::Made(_)) && device.dress.made.is_none() {
-            device.dress.colours = Theme::default(); // it is not there any more
+        if let Theme::Made(id) = &device.dress.colours {
+            device.dress.made = device.themes.iter().find(|one| one.id == *id).cloned();
+            if device.dress.made.is_none() {
+                device.dress.colours = Theme::default();
+            }
         }
         device
     }

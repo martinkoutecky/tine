@@ -37,8 +37,6 @@ pub struct OwnStyles {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
 pub enum StylesTrouble {
     Unread(String),
-    /// Its letters are not written as UTF-8, as Tine and Logseq have them.
-    NotUtf8,
     /// It ends in the middle of a rule: another program is still writing it, or a bracket is missing.
     CutOff,
 }
@@ -153,12 +151,14 @@ impl Styles {
                 known.is_read = false; // it changes just now, so it is heard of again
                 return is_other_here;
             }
-            Ok(Some(Some(bytes))) => match String::from_utf8(bytes.to_vec()) {
-                Err(_) => Err(StylesTrouble::NotUtf8),
-                Ok(text) if !is_whole(&text) => Err(StylesTrouble::CutOff),
-                Ok(text) if without_comments(&text).trim().is_empty() => Ok(None), // it says nothing, so nobody has to do without
-                Ok(text) => Ok(Some(text)),
-            },
+            Ok(Some(Some(bytes))) => {
+                let text = String::from_utf8_lossy(&bytes).into_owned();
+                match is_whole(&text) {
+                    false => Err(StylesTrouble::CutOff),
+                    true if without_comments(&text).trim().is_empty() => Ok(None), // it says nothing, so nobody has to do without
+                    true => Ok(Some(text)),
+                }
+            }
             // a folder that is away takes no styles with it
             Ok(Some(None)) if !self.graph.is_there() => return is_other_here,
             Ok(Some(None)) => Ok(None),

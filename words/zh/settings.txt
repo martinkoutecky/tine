@@ -496,16 +496,12 @@ setting.titleFont.also = 字体 标题
 setting.codeFont.also = 字体 等宽
 # en: indent guides rainbow color
 setting.guideColours.also = 缩进 参考线 颜色
-# en: The theme you have chosen gives these lines a colour, and that one shows.
-setting.guideColours.given = 你选择的主题为这些线指定了颜色，显示的是该颜色。
 # en: thread threading indent guides path active
 setting.thread.also = 缩进 参考线 路径 当前
 # en: missing empty pages color
 setting.missingLinks.also = 缺少 空白 页面
 # en: Remove the theme {name}
 theme.goes = 移除主题 {name}
-# en: This theme asks for fonts that are not on this device, so others are used: {names}
-theme.fonts = 此主题需要的字体不在此设备上，已改用其他字体：{names}
 # en: Load a theme from a file
 theme.load = 从文件载入主题
 # en: This theme is made for a newer Tine, so it is not loaded: {why}

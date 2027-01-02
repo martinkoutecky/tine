@@ -41,13 +41,6 @@ function inTheNotes(selectors: string): string {
   return isSaid ? said : said + IN_THE_NOTES;
 }
 
-const NO_FONTS: readonly string[] = ["", "inherit", "initial", "unset", "revert", "revert-layer"];
-/** He names fonts for letters; emoji are drawn by Tine's pictures before them, as everywhere (`ui/public-names.ts`). */
-function keepsEmoji(style: CSSStyleDeclaration): void {
-  const fonts = style.fontFamily;
-  if (!NO_FONTS.includes(fonts)) style.setProperty("font-family", `"Twemoji", ${fonts}`, style.getPropertyPriority("font-family"));
-}
-
 function staysInTheNotes(held: CSSStyleSheet | CSSGroupingRule | CSSStyleRule): void {
   for (let n = held.cssRules.length - 1; n >= 0; n--) {
     const rule = held.cssRules[n];
@@ -55,7 +48,6 @@ function staysInTheNotes(held: CSSStyleSheet | CSSGroupingRule | CSSStyleRule): 
       rule.selectorText = inTheNotes(rule.selectorText);
       if (!rule.selectorText.includes(":where(html")) held.deleteRule(n); // it wasn't understood
     }
-    if (rule instanceof CSSStyleRule) keepsEmoji(rule.style);
     if (rule instanceof CSSStyleRule || rule instanceof CSSGroupingRule) staysInTheNotes(rule);
   }
 }
@@ -84,7 +76,7 @@ export function wearsOwn(styles: OwnStyles, window: Window, notices: Notices, op
   }
   const { trouble } = styles;
   if (trouble === null) notices.away("styles");
-  else notices.put("styles", trouble === "CutOff" ? say(styles.text === null ? "styles.cutOffAll" : "styles.cutOff") : say(styles.text === null ? "styles.unreadAll" : "styles.unread", { why: trouble === "NotUtf8" ? say("styles.notUtf8") : trouble.Unread }), { kind: "CannotRead" });
+  else notices.put("styles", trouble === "CutOff" ? say(styles.text === null ? "styles.cutOffAll" : "styles.cutOff") : say(styles.text === null ? "styles.unreadAll" : "styles.unread", { why: trouble.Unread }), { kind: "CannotRead" });
   if (styles.lies_typed) notices.put("styles-typed", say("styles.typed"), { button: { says: say("styles.write.look"), does: opensThem } });
   if (styles.are_new) notices.put("styles-new", say("styles.new"));
   if (styles.name_the_web) notices.put("styles-web", say("styles.web"));

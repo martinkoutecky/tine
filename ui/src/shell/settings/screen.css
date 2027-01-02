@@ -78,7 +78,7 @@ html[dir=rtl] .setting select { background-position: left 9px center; }
 .theme-cards [role="radio"][aria-checked="true"] { outline: 2px solid var(--accent); }
 .theme-cards > .made { position: relative; }
 .theme-cards > .made > .picture:of(parts/icon) { position: absolute; top: 2px; inset-inline-end: 2px; }
-.theme-cards > .takes { min-height: 60px; padding: 0 12px; border: 1px dashed var(--line); border-radius: var(--round-box); color: var(--press); }
+.theme-cards > .takes { min-height: 60px; padding: 0 12px; border: 1px dashed var(--line); border-radius: var(--round-box); color: var(--accent); }
 /* an accent: a dot as it will be in the theme that holds; the first one is the theme's own */
 .hues { display: flex; flex-wrap: wrap; gap: 8px; }
 .hues > button { width: 22px; height: 22px; border-radius: var(--round-full); border: 1px solid var(--line); background: var(--accent); }
