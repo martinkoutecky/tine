@@ -22,6 +22,8 @@ export interface Between {
   isUnderAll(section: number, next: number | null): boolean;
   /** … and goes on writing on this page there; null: nowhere. */
   pageUnder(section: number, next: number | null): PageId | null;
+  /** Where this row stands in the column, the same whenever it stands there (`InSlot.place`). */
+  placeOf(row: Holding): string;
 }
 
 export interface Says {

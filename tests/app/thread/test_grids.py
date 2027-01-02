@@ -222,3 +222,27 @@ def test_a_command_from_the_list_leaves_him_in_his_cell(apps):
     w.press("End")
     w.type("!")
     says(app, PLAN.replace("oats", "LATER oats!"))
+
+
+def test_without_any_cell_the_rest_of_the_page_is_there(apps):
+    app, w = begin(apps, f"- plan\n{VIEW}- after\n- more\n", [])
+    expect(app, lambda: own_rows(w), ["plan", "after", "more"], "the rows")
+    picture(app, "empty")
+
+
+def test_a_word_composed_in_a_cell(apps):
+    """by a real input method, behind the words of a cell, and in the text after it"""
+    from test_composition import LANGS, accept, compose, engine, keyboard
+
+    for lang in LANGS:
+        app, word, text = keyboard(apps, {JOURNAL: PLAN}), LANGS[lang]["word"], PLAN
+        w = app.main
+        is_grid(app, w)
+        for where, was in ((".grid-cell", "oats"), (".cm-line", "after")):
+            w.click(where, text=was)
+            w.press("End")
+            compose(app, lang, w)
+            accept(app, lang)
+            engine(app, "xkb:us::eng")
+            text = text.replace(was, was + word)
+            expect(app, lambda: app.read(JOURNAL).replace(f"{word} ", word), text, "the file")

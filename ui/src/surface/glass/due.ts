@@ -5,7 +5,7 @@
 // an `insertText` like that of a key, but after a key that the input method has taken (2.54, `didDispatchInputMethodKeydown`).
 import { type ChangeSet, MapMode } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
-import { readPending } from "./input";
+import { hearsOwn, readPending } from "./input";
 import { withItsRow } from "./layout";
 
 /** A word that is still to come. */
@@ -41,10 +41,9 @@ export class DueWord {
     put: (due: Due, word: string) => boolean,
     comes: (word: string) => void,
   ) {
-    const { contentDOM } = view;
-    contentDOM.addEventListener("keydown", (e) => void (this.isItsKey = e.keyCode === 229), true);
-    contentDOM.addEventListener("compositionstart", () => (this.due = this.clicked = this.ended = null)); // the one before was given up
-    contentDOM.addEventListener("input", (e) => {
+    hearsOwn(view, "keydown", (e) => void (this.isItsKey = e.keyCode === 229), true);
+    hearsOwn(view, "compositionstart", () => (this.due = this.clicked = this.ended = null)); // the one before was given up
+    hearsOwn(view, "input", (e) => {
       const { inputType } = e as InputEvent;
       if (inputType !== "deleteCompositionText" && !this.isWritten) return;
       this.isWritten = false;
@@ -53,7 +52,7 @@ export class DueWord {
       if (inputType === "deleteCompositionText") this.due = { place: view.state.selection.main.head, number: number() };
       else if (this.clicked) this.goesBack(view, this.clicked);
     });
-    contentDOM.addEventListener("beforeinput", (e) => {
+    hearsOwn(view, "beforeinput", (e) => {
       const isBehindTheEnd = e.inputType === "insertText" && this.isItsKey;
       this.isWritten = isBehindTheEnd || e.inputType === "insertFromComposition";
       if (!this.isWritten) return;

@@ -74,7 +74,7 @@ pub use styles_written::{StylesHeld, StylesOf, StylesTyped, StylesWent};
 pub use turns::Turns;
 pub use windows::{
     About, Begin, CaptureKey, Closing, Died, ForTheApp, FromWindow, IsAt, LinkTo, NotYet, Opening, Planned, Show,
-    ToWindow, Windows, Zoomed, leads_to_no_file,
+    ToWindow, Tray, Windows, Zoomed, leads_to_no_file,
 };
 
 pub use workspaces::{Woken, Workspace, WorkspaceWish, Workspaces};

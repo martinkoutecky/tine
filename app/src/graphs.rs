@@ -1,7 +1,7 @@
 //! Several graphs in one process (N16): which graph a window is of, what the list of graphs asks for, and what follows when a
 //! graph has no window any more.
 use crate::ask::{self, Answer, Means, Question, has_windows};
-use crate::{close, inspectable, leaves, open, open_box, stays_for_the_copied};
+use crate::{Comes, close, inspectable, leaves, open, open_box, stays_for_the_copied, tray};
 use doors::{Choice, Failure, First, Graphs, Held, LastQuestion, Listed, Opened, Wanted, Wants, Windows};
 #[cfg(target_os = "linux")]
 use gdkwayland::WaylandDisplay;
@@ -16,7 +16,7 @@ use tauri::ipc::{CommandArg, CommandItem, InvokeError};
 use tauri::{AppHandle, Manager, State, Webview, WebviewUrl, WebviewWindowBuilder, Window, Wry};
 
 /// The window in which he chooses a graph: it has none.
-const CHOICE: &str = "choice";
+pub(crate) const CHOICE: &str = "choice";
 
 pub(crate) fn graphs(app: &impl Manager<Wry>) -> Arc<Graphs> {
     app.state::<Arc<Graphs>>().inner().clone()
@@ -56,7 +56,7 @@ fn shows(
     let is_there = planned.is_empty();
     let mut made = None;
     for plan in planned {
-        match open(app, &windows, plan, false) {
+        match open(app, &windows, plan, Comes::Behind) {
             Ok(window) => made = Some(window),
             Err(e) if made.is_none() => return Err(e.to_string()),
             Err(e) => eprintln!("tine: a window can't be made: {e}"),
@@ -71,6 +71,7 @@ fn shows(
     }
     let made: Option<&Webview> = made.as_ref().map(AsRef::as_ref);
     if let Some(window) = made.map(Webview::window).or_else(|| app.get_window(&windows.front_name()?)) {
+        tray::shows_all(app, Some(window.label()));
         comes_forward(&window);
     }
     let _ = made.map(Webview::set_focus); // one that was made behind another hasn't got it in its own window
@@ -91,6 +92,7 @@ fn is_ready(app: &AppHandle, windows: &Windows) {
 }
 
 pub(crate) fn comes_forward(window: &Window) {
+    tray::unhides(window);
     let _ = window.unminimize();
     let _ = window.set_focusable(true); // one that was made behind another takes no focus on Linux until it is drawn
     let _ = window.set_focus();
@@ -100,6 +102,7 @@ pub(crate) fn comes_forward(window: &Window) {
 #[cfg(target_os = "macos")]
 pub(crate) fn front_comes(app: &AppHandle) {
     let front = graphs(app).front().and_then(|windows| app.get_window(&windows.front_name()?));
+    tray::shows_all(app, front.as_ref().map(|window| window.label()));
     front.or_else(|| app.get_window(CHOICE)).iter().for_each(comes_forward);
 }
 
@@ -115,9 +118,10 @@ fn asks_about_styles(app: &AppHandle, windows: &Windows) {
 
 pub(crate) fn begins(app: &AppHandle, first: First) -> tauri::Result<()> {
     match first {
-        First::Graph(Opened { windows, is_box: true, .. }) => open_box(app, &windows, true),
-        First::Graph(Opened { windows, planned, .. }) => {
-            planned.into_iter().try_for_each(|plan| open(app, &windows, plan, true).map(drop))?;
+        First::Graph { opened: Opened { windows, is_box: true, .. }, .. } => open_box(app, &windows, true),
+        First::Graph { opened: Opened { windows, planned, .. }, in_tray } => {
+            let comes = if in_tray { Comes::Hidden } else { Comes::InFront };
+            planned.into_iter().try_for_each(|plan| open(app, &windows, plan, comes).map(drop))?;
             let app = app.clone();
             std::thread::spawn(move || {
                 asks_about_styles(&app, &windows);
@@ -139,7 +143,7 @@ pub(crate) fn begins(app: &AppHandle, first: First) -> tauri::Result<()> {
 
 /// The next window that is brought forward may come, for this token. On X each may, and hears nothing of tokens.
 #[cfg(target_os = "linux")]
-fn may_come_forward(token: &str) {
+pub(crate) fn may_come_forward(token: &str) {
     if let Some(Ok(display)) = gtk::gdk::Display::default().map(|display| display.downcast::<WaylandDisplay>()) {
         display.set_startup_notification_id(token);
     }
@@ -152,11 +156,13 @@ pub(crate) fn hears(app: &AppHandle, wanted: impl IntoIterator<Item = Wanted>) {
         if let Some(token) = wanted.token.clone() {
             let _ = app.run_on_main_thread(move || may_come_forward(&token));
         }
+        // who starts Tine again wants back what he doesn't see, and no new window beside it
+        let was_hidden = matches!(wanted.wants, Wants::Window(_)) && tray::any_is_hidden(app);
         let came = match (&wanted.graph, &wanted.wants) {
             (_, Wants::Link(link)) => follows(app, link, false),
             (None, wants) => goes_on(app, wants.clone()).map_err(Failure::from),
             (Some(graph), wants) => graphs(app)
-                .open(graph, wants.clone(), true)
+                .open(graph, wants.clone(), !was_hidden)
                 .and_then(|opened| opened.map_or(Ok(()), |opened| shows(app, opened, None).map(drop)))
                 .map_err(Failure::from),
         };
@@ -380,7 +386,11 @@ pub(crate) fn ends(app: AppHandle) {
                 }
             }
             if !has_windows(&app) && graphs.is_over() {
-                return if KEEPS_THE_COPIED.load(Relaxed) { stays_for_the_copied(&app) } else { leaves(&app) };
+                if !KEEPS_THE_COPIED.load(Relaxed) {
+                    return leaves(&app);
+                }
+                tray::goes_away(&app);
+                return stays_for_the_copied(&app);
             }
             if graphs.without_windows().is_empty() {
                 graphs.ends_not_yet();
@@ -421,7 +431,7 @@ fn ask_whether_to_end(app: &AppHandle, held: &Arc<Held>, LastQuestion { question
         is(again, |app, _| ends(app.clone())),
         is(back, |app, held| {
             for begin in held.windows.begins() {
-                let _ = open(app, &held.windows, held.windows.planned(begin), true);
+                let _ = open(app, &held.windows, held.windows.planned(begin), Comes::InFront);
             }
         }),
     ];

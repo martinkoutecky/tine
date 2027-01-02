@@ -1,5 +1,5 @@
 // One for each window: holds `near`, sends the wishes, gives each column what is to be drawn in it (W1, T2).
-import type { Woken, Workspaces, Outside, Attach, BlockId, Seen, BackupId, BackupList, Begun, Bringing, CaptureKey, Caret, Compared, Core, DateKind, Device, Done, Embed, Expects, FromWindow, GitStatus, GivenId, Heard, Holding, InTrash, Incoming, KeptText, Lacks, Moment, NeverCame, News, NoTheme, OldText, OldTextSeen, OwnStyles, StylesHeld, StylesOf, StylesWent, PageId, PageName, PluginFailed, PluginShown, ReadOnly, Reason, RestoreCut, Row, SectionPage, Settings, Shelf, Show, Shown, Stamped, Step, Told, Unsaved, Waiting, Waypoint, What, WouldDelete, WouldRestore, Zoomed, WhyThere } from "../channel";
+import type { Woken, Workspaces, Outside, Attach, BlockId, Seen, BackupId, BackupList, Begun, Bringing, CaptureKey, Caret, Compared, Core, DateKind, Device, Done, Embed, Expects, FromWindow, GitStatus, GivenId, Heard, Holding, InTrash, Incoming, KeptText, Lacks, Moment, NeverCame, News, NoTheme, OldText, OldTextSeen, OwnStyles, StylesHeld, StylesOf, StylesWent, PageId, PageName, PluginFailed, PluginShown, ReadOnly, Reason, RestoreCut, Row, SectionPage, Settings, Shelf, Show, Shown, Stamped, Step, Told, Tray, Unsaved, Waiting, Waypoint, What, WouldDelete, WouldRestore, Zoomed, WhyThere } from "../channel";
 import { alone, each } from "../channel";
 import type { Aim } from "./act";
 import { Clipboard } from "./clipboard";
@@ -139,6 +139,9 @@ export interface Around {
   slip(slip: { readonly to: string; readonly goes_to: PageName }): void;
   /** Whether the key for it holds in the whole system. */
   captureKey(now: CaptureKey): void;
+  tray(now: Tray): void;
+  /** It is to go into the tray, unless something in it waits for him. */
+  hide(): void;
   /** The window is to be closed, and is still taking in what was typed, or waits only for these files. */
   takesIn(files: readonly string[]): void;
   /** The window is to be closed: what is written beside the columns goes to the core now. Else some of it has no answer yet, or he
@@ -219,8 +222,8 @@ export interface Around {
   menuKey(name: string, time: number, column: Column): boolean | "waits";
   /** A key that is no letter and no moving about in this column, by its name (`nameOf`). False: it means nothing; so does a letter that has waited and finds no cursor. */
   key(name: string, column: Column): boolean;
-  /** Draws what stands in a row and is no text (W9). */
-  readonly drawSlot: DrawSlot;
+  /** Draws what stands in a row of this column and is no text (W9). */
+  drawSlot(column: Column): DrawSlot;
 }
 
 export class Window {
@@ -713,6 +716,7 @@ export class Window {
   private take(message: Heard): void {
     if (message === "Gone") this.gone();
     else if (message === "BoxShown") this.around.boxShown();
+    else if (message === "Hide") this.around.hide();
     else if (message === "CameBack") this.around.cameBack(this.isWhole);
     else if (message === "NotWoken") this.around.notWoken();
     else if (message === "AllRead") document.documentElement.dataset.ready = "complete"; // for the timing (`perf/`)
@@ -725,6 +729,7 @@ export class Window {
     }
     else if ("Closing" in message) this.close(message.Closing);
     else if ("CaptureKey" in message) this.around.captureKey(message.CaptureKey);
+    else if ("Tray" in message) this.around.tray(message.Tray);
     else if ("YourLast" in message) this.isAsked(message.YourLast.request, message.YourLast.sign);
     else if ("LastChanges" in message) {
       for (const [page, time] of message.LastChanges) time === null ? this.changes.delete(page) : this.changes.set(page, time);

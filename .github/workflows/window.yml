@@ -61,12 +61,15 @@ jobs:
         shell: bash
         run: |
           set -e
-          python3 -m pip install -q --break-system-packages -r tests/app/requirements.txt pillow
+          # a Python outside /usr: the program runs with /usr of another Debian, and what the tests have it start is written in Python
+          python3 -m pip install -q --break-system-packages uv; uv python install -q --install-dir /opt/python 3.12
+          ln -s "$(ls -d /opt/python/cpython-3.12.*/bin | head -1)" /opt/python/bin; chmod -R a+rX /opt/python; export PATH="/opt/python/bin:$PATH"
+          python3 -m pip install -q --break-system-packages -r tests/app/requirements.txt pillow; python3 -c 'import sys; print("Python", sys.executable)'
           sed -i 's/^LANES = 3/LANES = 2/' tests/app/lanes.py  # four processors here
           chmod +x out/tine-next; chown -R tester .
           cat > /tmp/go.sh <<'GO'
           set -e -o pipefail; ulimit -c unlimited
-          export HOME=/home/tester TINE_BIN="$PWD/out/tine-next" PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 LANG=C.UTF-8 LC_ALL=C.UTF-8 BUILD_RUN_ID=runner
+          export PATH="/opt/python/bin:$PATH" HOME=/home/tester TINE_BIN="$PWD/out/tine-next" PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 LANG=C.UTF-8 LC_ALL=C.UTF-8 BUILD_RUN_ID=runner
           git config --global --add safe.directory '*'
           tests/app/webkit make; echo "with WebKitGTK $(tests/app/webkit which)"
           files=$(ls tests/app/thread/test_*.py | grep -vE '/test_(everywhere|composition|lived)[.]py' | awk "NR % 10 == $1")

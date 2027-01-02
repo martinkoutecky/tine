@@ -610,7 +610,8 @@ impl Near {
         let Some((_, said)) = self.drawn(to.section, to.block) else { return self.nothing() };
         let submit = self.goes(Some(to), now);
         let (at, anchor) = (to.place(), OnScreen::of(anchor));
-        self.picked = Some(Picked { runs: said.letters(at.min(anchor)..at.max(anchor)), is_before: at < anchor });
+        let runs = said.letters(at.min(anchor)..at.max(anchor));
+        self.picked = Some(Picked::new(Some(&said), runs, at < anchor));
         Done { submit, shown: self.draw(Shown::default()) }
     }
 
@@ -633,7 +634,9 @@ impl Near {
         let section = section.unwrap_or(place.section);
         let to = self.is_now(section, place, in_turn)?;
         let submit = self.moved(Some((section, to, to.block)), now);
-        self.picked = place.letters.as_ref().map(|l| Picked { runs: l.runs.clone(), is_before: place.is_before });
+        let said = self.drawn(section, to.block).map(|(_, said)| said);
+        let letters = place.letters.as_ref().map(|l| l.runs.clone());
+        self.picked = letters.map(|runs| Picked::new(said.as_deref(), runs, place.is_before));
         Some(Done { submit, shown: self.draw(Shown::default()) })
     }
     fn is_now(&mut self, section: u32, place: &Stamped, in_turn: bool) -> Option<Spot> {
@@ -1282,6 +1285,12 @@ impl Near {
             shown.rows.extend(self.redraw());
         }
         shown.embeds |= self.embeds_anew();
+        if let (Some(cursor), Some(mut picked)) = (self.cursor, self.picked.take()) {
+            if let Some((_, said)) = self.drawn(cursor.section, cursor.row) {
+                picked.takes_his_own(&said, self.stamps.rest().first.writer());
+            }
+            self.picked = Some(picked);
+        }
         shown.caret = self.cursor.and_then(|c| self.caret(c));
         shown.anchor = shown.caret.and_then(|at| {
             let part = self.drawn(at.section, at.block)?.1.place_of(&self.picked.as_ref()?.runs)?;

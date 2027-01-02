@@ -560,9 +560,15 @@ impl Near {
     /// Are they others than last time?
     pub(crate) fn embeds_anew(&mut self) -> bool {
         let embed = |(number, section): (&u32, &Section)| {
-            section.holder.as_ref()?;
+            let Holder { section: around, block, by } = section.holder.as_ref()?;
+            let holder = Holding { section: *around, block: *block };
+            let nth = match by {
+                By::Text { nth, .. } => Some(*nth),
+                By::Told(_) => None,
+            };
             let within = self.way_out(*number).last()?.0;
-            Some(Embed { section: *number, within, told: self.told_around(*number), page: self.page(*number)? })
+            let told = self.told_around(*number);
+            Some(Embed { section: *number, within, told, holder, nth, page: self.page(*number)? })
         };
         let now: Vec<Embed> = self.sections.iter().filter_map(embed).collect();
         let is_new = now != self.embeds;

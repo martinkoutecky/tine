@@ -141,12 +141,13 @@ jobs:
           codesign --verify --deep --strict --verbose=2 "$app"; codesign -dv --verbose=4 "$app" 2> said.txt; grep -F 'Authority=Developer ID Application:' said.txt > /dev/null; grep -Fq "TeamIdentifier=$APPLE_TEAM_ID" said.txt
           xcrun stapler validate "$app"; spctl --assess --type execute --verbose=2 "$app"; lipo -archs "$app/Contents/MacOS/"*
           ditto "$app" "/Applications/Tine Next.app"; hdiutil detach mount
-          # as downloaded: macOS asks once whether to open it, and nobody is here to answer; the picture shows what it says
+          exe="/Applications/Tine Next.app/Contents/MacOS/$(plutil -extract CFBundleExecutable raw "/Applications/Tine Next.app/Contents/Info.plist")"
+          # as downloaded: macOS asks once whether to open it; a picture of what it says, then Open is pressed
           xattr -w com.apple.quarantine "0083;00000000;Safari;" "/Applications/Tine Next.app"; (open "/Applications/Tine Next.app" &) ; sleep 20; screencapture -x asked.png || true
-          # and as after his yes
-          pkill -f '/Applications/Tine Next.app' || true; pkill CoreServicesUIAgent || true; xattr -dr com.apple.quarantine "/Applications/Tine Next.app"
-          perl -e 'alarm 60; exec @ARGV' "/Applications/Tine Next.app/Contents/MacOS/$(plutil -extract CFBundleExecutable raw "/Applications/Tine Next.app/Contents/Info.plist")" --version
-          (open "/Applications/Tine Next.app" &); sleep 30; screencapture -x opened.png || true; pgrep -f '^/Applications/Tine Next.app/Contents/MacOS/'
+          osascript -e 'tell application "System Events" to tell process "CoreServicesUIAgent" to click button "Open" of window 1' || true; sleep 5
+          pgrep -f "^$exe" > /dev/null || osascript -l JavaScript -e 'ObjC.import("CoreGraphics"); const at = $.CGPointMake(571, 365); for (const what of [5, 1, 2]) { $.CGEventPost(0, $.CGEventCreateMouseEvent(null, what, at, 0)); delay(0.2) }' || true
+          sleep 20; screencapture -x opened.png || true; pgrep -f "^$exe"
+          perl -e 'alarm 60; exec @ARGV' "$exe" --version
       - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with: { name: mac-picture, path: '*.png', if-no-files-found: ignore, retention-days: 5 }

@@ -26,7 +26,9 @@ sleep 8; picture started; xdotool windowfocus "$w"; xdotool type --delay 40 "one
 for _ in $(seq 30); do grep -q 'one line typed' "$today" && break; sleep 0.5; done
 grep -q 'one line typed' "$today" && right "what was typed is in the file" || bad "what was typed is not in the file"
 sleep 2; picture typed
-kill $app 2> /dev/null; pkill -f 'tine-next' ; for _ in $(seq 20); do pgrep -f tine-next > /dev/null || break; sleep 0.5; done
-pgrep -f tine-next > /dev/null && bad "it still runs ten seconds after it was asked to end" || right "it has ended"
+# by the program's own name: this script has the package's name among its words; and who has ended counts as ended (Z)
+runs() { ps -eo stat=,comm= | grep -v '^Z' | grep -q ' tine-next'; }
+pkill -x tine-next; for _ in $(seq 20); do runs || break; sleep 0.5; done
+runs && { bad "it still runs ten seconds after it was asked to end"; ps -eo pid,stat,etime,args | cut -c1-160; } || right "it has ended"
 grep -q 'paper.pdf' "$today" && grep -q 'frac{1}{3}' "$today" && right "the other lines are as they were" || { bad "another line has changed"; cat "$today"; }
 grep -iE 'panick|error|failed' /tmp/said | head; exit "$wrong"

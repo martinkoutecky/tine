@@ -299,6 +299,10 @@ pub struct Embed {
     pub within: u32,
     /// The one that was put under a row (`put_under`), if it is that or stands in it.
     pub told: Option<u32>,
+    /// The row under which it stands.
+    pub holder: Holding,
+    /// What that row's text embeds: the first, or a later one. `None`: it was put there.
+    pub nth: Option<usize>,
     pub page: SectionPage,
 }
 

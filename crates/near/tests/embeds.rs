@@ -468,6 +468,19 @@ fn by_chance() {
     }
 }
 
+/// The same block embedded twice, also twice in one text: each says under which row it stands, and as which of that text.
+#[test]
+fn each_says_where_it_stands() {
+    let (_, me) = window(&["- {{embed ((x))}} {{embed ((x))}}\n- {{embed ((x))}}\n", SOURCE]);
+    let blocks: Vec<BlockId> =
+        me.near.rows(1).iter().filter(|r| r.section == 1 || r.holder.is_some()).map(|r| whole(r).1).collect();
+    let mut all: Vec<_> = me.near.embeds().iter().map(|e| (e.holder.section, e.holder.block, e.nth)).collect();
+    all.sort_by_key(|(_, block, nth)| (blocks.iter().position(|b| b == block), *nth));
+    let [first, second] = [blocks[0], *blocks.last().unwrap()];
+    assert_ne!(first, second);
+    assert_eq!(all, [(1, first, Some(0)), (1, first, Some(1)), (1, second, Some(0))]);
+}
+
 /// What answers a query stands under its row, as rows of the pages they come from.
 #[test]
 fn put_under_a_row() {
@@ -489,6 +502,7 @@ fn put_under_a_row() {
     let all = "- a\n- q\n\t- *z\n\t- *s\n\t\t- *t\n\t\t\t- *u\n\t- own\n- b\n";
     assert_eq!(shows(&me), all);
     assert!(me.near.embeds().iter().all(|e| e.told == Some(e.section) && e.within == 1));
+    assert!(me.near.embeds().iter().all(|e| (e.holder.section, e.holder.block, e.nth) == (1, q, None)));
     // in another order, and one alone
     let shown = me.near.put_under(1, q, Some(&[parts[1], parts[0]]));
     me.draw(shown);

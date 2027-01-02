@@ -1210,7 +1210,7 @@ export class Column implements Hands, Ground {
   }
 
   get drawSlot(): DrawSlot {
-    return this.window.around.drawSlot;
+    return this.window.around.drawSlot(this);
   }
 
   menuKey(name: string, time: number): boolean | "waits" {

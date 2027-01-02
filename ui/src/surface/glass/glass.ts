@@ -16,7 +16,7 @@ import { setOnlyCode, onlyCode, rowWithSigns } from "./only-code";
 import { withoutFences } from "./fences";
 import { coloursAnew, edgeInItsBox } from "./code";
 import { acrossAt, guideAt, type Steps, stepsOf, textAt } from "./guides";
-import { exchanges, isAtOnce, readPending, readRightly } from "./input";
+import { exchanges, hearsOwn, isAtOnce, readPending, readRightly } from "./input";
 import { bringToEye, found, type FoundPart, placeOf, setFound } from "./found";
 import { isLetter, Keys, nameOf, type Turn, type Waiting } from "./keys";
 import { type Late, Overtaken } from "./overtaken";
@@ -229,7 +229,7 @@ export class Glass {
       inRow: hands.inRow,
       isLate: (g) => this.copies.has(g),
       isLeftAlone: (g) => this.composing.row?.block === g.block && this.composing.row.section === g.section,
-      boxes: (this.boxes = new Boxes(hands.drawSlot, asks)),
+      boxes: (this.boxes = new Boxes(hands.drawSlot, (row) => hands.stands.placeOf(row), asks)),
       isJustToggled: (g) => this.toggled.has(g.block),
       wrapsCode: () => hands.habits().wrapsCode,
       ...asks,
@@ -288,13 +288,13 @@ export class Glass {
     }
     // An input method is about to write: WebKitGTK says 229 also for a word that comes without any key. Later is too late: it takes
     // what is selected away before it says that a composition begins, and the word would come beside it.
-    this.view.contentDOM.addEventListener("keydown", (e) => e.keyCode === 229 && this.opensRow(), true);
-    this.view.contentDOM.addEventListener("beforeinput", (e) => this.opensForText(e), true);
+    hearsOwn(this.view, "keydown", (e) => e.keyCode === 229 && this.opensRow(), true);
+    hearsOwn(this.view, "beforeinput", (e) => this.opensForText(e), true);
     // the steps of this text are the core's; WebKit has one list for the window, and would go on here when those of a field are used up
-    this.view.contentDOM.addEventListener("beforeinput", (e) => e.target === this.view.contentDOM && e.inputType.startsWith("history") && e.preventDefault(), true);
+    hearsOwn(this.view, "beforeinput", (e) => e.inputType.startsWith("history") && e.preventDefault(), true);
     // A word is about to come in place of what was selected. If that took a sign away, the row is drawn anew, and WebKit, whose cursor
     // stood in what is gone, would write the word at the start of the row.
-    this.view.contentDOM.addEventListener("input", (e) => {
+    hearsOwn(this.view, "input", (e) => {
       if ((e as InputEvent).inputType !== "deleteByComposition") return;
       readPending(this.view);
       this.paintCursor();

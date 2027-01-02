@@ -15,7 +15,7 @@ use page::{
     Snapshot, Source, TotalOf, View, direction, has_from_right, icon_of, lines_of_page, links_in_values, meaning,
     paint_with, quoted, slots, table_of_children, value_as_read, value_painted, words_of_head, written_html,
 };
-use queries::{NotRun, Query};
+use queries::NotRun;
 use rules::{Block, BlockId, Page, PageId};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
@@ -577,16 +577,6 @@ impl<'a> PrintBuilder<'a> {
             return self.nodes.push(Node::QueryHead(QueryHead { depth, title, ..Default::default() }));
         }
         let labels = &self.opts.labels;
-        if folded {
-            // nobody asks for the answer, but that there is none is said
-            let here = self.graph.directory.name_of(within.0);
-            let asked = queries::Asked { now: self.clock.now, here, settings: &self.graph.settings };
-            let refused = Query::read(&q.text, q.language, &q.looks, None, asked)
-                .err()
-                .map(|why| NotRun { part: self.part(why.part), ..why });
-            let problems = refused.iter().map(|refused| labels.answer.why_not(refused)).collect();
-            return self.nodes.push(Node::QueryHead(QueryHead { depth, title, problems, ..Default::default() }));
-        }
         for (idx, (half, answer)) in
             halves(&q, within, self.graph, self.lists, self.clock, self.opts.comments).into_iter().enumerate()
         {
@@ -607,6 +597,7 @@ impl<'a> PrintBuilder<'a> {
             };
             // Record ALL selected pages into deps.pages (including table rows and page matches).
             match &answer.rows {
+                _ if folded => {}
                 Found::Names(ns) => {
                     for n in ns {
                         if let Some(pid) = n.page {
@@ -628,13 +619,17 @@ impl<'a> PrintBuilder<'a> {
             } else {
                 vec![]
             };
-            let note = if arranged.results == 0 { Some(labels.query_no_results.clone()) } else { sampled };
             // a block that shows its own rows as a table says by itself what they are
+            let note = match arranged.results {
+                0 => Some(labels.query_no_results.clone()),
+                n => sampled.or_else(|| (!is_under).then(|| labels.answer.count(n))),
+            };
             if !is_under || !problems.is_empty() || note.is_some() {
                 let head = QueryHead { depth, title, half, problems, note, totals, is_row: false };
                 self.nodes.push(Node::QueryHead(head));
             }
-            if arranged.results == 0 {
+            // folded, it says how many there are and keeps them to itself, as in the window
+            if arranged.results == 0 || folded {
                 continue;
             }
             let body_depth = depth.saturating_add(u16::from(!is_under));
@@ -993,11 +988,11 @@ impl<'a> PrintBuilder<'a> {
                 if let Some(h) = half {
                     html.out.push_str(&format!(" <strong>{}</strong>", escape(&h, false)));
                 }
+                if let Some(n) = note {
+                    html.out.push_str(&format!("<p class=\"none\" dir=\"auto\">{}</p>", escape(&n, false)));
+                }
                 for p in problems {
                     html.out.push_str(&format!("<p class=\"problem\">{}</p>", escape(&p, false)));
-                }
-                if let Some(n) = note {
-                    html.out.push_str(&format!("<p class=\"none\">{}</p>", escape(&n, false)));
                 }
                 if !totals.is_empty() {
                     html.out.push_str("<p class=\"totals\">");

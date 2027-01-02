@@ -7,6 +7,7 @@ mod edit;
 mod looked;
 mod page;
 mod pages;
+mod seek;
 mod stamp;
 
 pub use apply::apply;

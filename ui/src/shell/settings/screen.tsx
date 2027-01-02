@@ -9,6 +9,7 @@ import { About } from "../about";
 import type { Do } from "../do";
 import { Shortcuts } from "./shortcuts";
 import { CaptureKeySays } from "./capture-key";
+import { TraySays } from "./tray";
 import type { CommandName } from "../commands";
 import type { Frame } from "../frame";
 import { Choose, IconButton, open, TextField } from "../parts";
@@ -64,11 +65,12 @@ function Screen(props: { readonly do: Do; readonly close: () => void; readonly a
   const [large, enlarge] = createSignal(false);
   const [advanced, expand] = createSignal(props.start?.under === SELDOM);
   const [query, search] = createSignal("");
-  const lines = createMemo(() => settings.filter((line) => line.category === page()));
-  /** The shortcuts are searched by the same field, while one is there. */
-  const hits = createMemo(() => query() && page() !== "keys" ? settings.filter((line) => holds(wordsOf(line), query())) : undefined);
-  const extras = createMemo(() => (hits() ? categories.filter((c) => acts[c].length && holds(inBoth([`settings.group.${c}`, ...(c === "keys" ? (["settings.shortcuts", "also.go/keyboard-shortcuts"] as const) : acts[c].map((name) => `command.${name}` as const))]), query())) : []));
   const now = (): InForce => ({ graph: frame.settings, device: frame.device });
+  const there = createMemo(() => settings.filter((line) => line.when?.(now()) ?? true));
+  const lines = createMemo(() => there().filter((line) => line.category === page()));
+  /** The shortcuts are searched by the same field, while one is there. */
+  const hits = createMemo(() => query() && page() !== "keys" ? there().filter((line) => holds(wordsOf(line), query())) : undefined);
+  const extras = createMemo(() => (hits() ? categories.filter((c) => acts[c].length && holds(inBoth([`settings.group.${c}`, ...(c === "keys" ? (["settings.shortcuts", "also.go/keyboard-shortcuts"] as const) : acts[c].map((name) => `command.${name}` as const))]), query())) : []));
   const want = (wanted: Wanted): void => ("graph" in wanted ? void frame.set(wanted.graph) : frame.setDevice(wanted.device));
   const sought = () => (page() === "keys" ? "keys.find" : "settings.search");
   let field!: HTMLInputElement;
@@ -222,6 +224,7 @@ function One(props: { readonly frame: Frame; readonly line: Line; readonly now: 
       </When>
       <ControlOf {...props} id={id} />
       <When when={name === "captureKey"}><CaptureKeySays /></When>
+      <When when={name === "tray"}><TraySays /></When>
     </div>
   );
 }

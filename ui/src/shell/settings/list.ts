@@ -7,6 +7,7 @@ import { dayTitle, propertyName, said as saidName } from "../../surface";
 import { plusDays, said, today } from "../days";
 import type { Frame } from "../frame";
 import { arrangesIt } from "../today";
+import { seesMinimized } from "./tray";
 
 /** `setting.NAME` is what it is called, `setting.NAME.about` what it does. */
 export type SettingName = Key extends infer K ? (K extends `setting.${infer Name}.about` ? Name : never) : never;
@@ -54,6 +55,8 @@ export type Line = Control & {
   readonly lives: "graph" | "device";
   /** The part of its page, by the head of it: `SELDOM` is folded away. */
   readonly under: Under | undefined;
+  /** Else it is not there: what it is about isn't either. */
+  readonly when?: Is<boolean>;
   /** The page that says it instead, if there is one: then this line does nothing, and leads there. */
   readonly saidBy?: (frame: Frame, place: AbortSignal) => Promise<PageName | undefined>;
 };
@@ -152,6 +155,9 @@ export const settings: readonly Line[] = [
   choice("looks", "pdfTone", pdfTones, (now) => now.device.pdf_tone, (tone) => ({ device: { PdfTone: tone } })),
   onOff("looks", "workspaces", (now) => now.device.workspaces, (on) => ({ device: { Workspaces: on } })),
   onOff("looks", "helpButton", (now) => now.device.help_button, (on) => ({ device: { HelpButton: on } })),
+  onOff("looks", "tray", (now) => now.device.tray, (on) => ({ device: { Tray: on } })),
+  { ...onOff("looks", "trayMinimized", (now) => now.device.tray_minimized, (on) => ({ device: { TrayMinimized: on } })), when: (now) => now.device.tray && seesMinimized() },
+  { ...onOff("looks", "startsInTray", (now) => now.device.starts_in_tray, (on) => ({ device: { StartsInTray: on } })), when: (now) => now.device.tray },
   choice("themes", "colours", themes, (now) => now.device.dress.colours, (colours) => ({ device: { Colours: colours } })),
   choice<Style | null>("themes", "style", styles, (now) => now.device.dress.style, (style) => ({ device: { Style: style } })),
   aFont("textFont", false, (now) => now.device.dress.text_font, (font) => ({ device: { TextFont: font } })),

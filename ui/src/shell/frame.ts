@@ -55,6 +55,14 @@ export interface LeftOpen {
 }
 type Left = { left?: LeftOpen };
 const leavesLists = (at: Visit): void => void delete (unwrap(at) as Visit & Left).left;
+/** What the user has opened in the boxes of a tab or of a parked page, each by its place there (`InSlot.place`). It goes where the tab is
+ *  carried to, and holds until Tine is closed: the core doesn't keep it. */
+type Opened = { opened?: readonly string[] };
+/** How he has left one of them. */
+export interface LeftBox {
+  readonly isOpen: boolean;
+  keep(isOpen: boolean): void;
+}
 
 const visit = (show: Show, aim: Aim | null = null): Visit => aimed({ show, place: null, kept: null }, aim);
 const tabOn = (show: Show, aim: Aim | null = null): Tab => ({ pinned: false, level: 0, folded: false, visits: [visit(show, aim)], at: 0 });
@@ -996,7 +1004,8 @@ export class Frame {
     this.leave(split);
     const seen = structuredClone(unwrap(visitOf(split.tabs[split.front]!)));
     const to = typeof place === "string" ? { beside: this.now.splits.indexOf(split), side: place } : place;
-    const made = this.openSplit({ ...tabOn(seen.show), visits: [seen] }, to);
+    const { opened = [] } = unwrap(split.tabs[split.front]!) as Tab & Opened;
+    const made = this.openSplit(Object.assign(tabOn(seen.show), { visits: [seen], opened }), to);
     this.columnOf(made)!.asIn(this.columnOf(split)!);
     this.goInto(made);
   }
@@ -1148,6 +1157,15 @@ export class Frame {
       this.close(parked);
       this.change((now) => void now.parked.splice(at, 1));
     });
+  }
+
+  /** The box at this place in the column, in the tab that is in front there now: another tab, or the side bar, has its own. */
+  boxIn(column: Column, place: string): LeftBox {
+    const holder = this.holderOf(column);
+    if (!holder) return { isOpen: false, keep: () => {} }; // it is being closed
+    const its = unwrap("tabs" in holder ? holder.tabs[holder.front]! : holder) as (Tab | Parked) & Opened;
+    const others = (): readonly string[] => (its.opened ?? []).filter((one) => one !== place);
+    return { isOpen: its.opened?.includes(place) === true, keep: (isOpen) => void (its.opened = isOpen ? [...others(), place] : others()) };
   }
 
   // --- lists of references

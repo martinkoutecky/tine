@@ -1,6 +1,6 @@
 // What the window begins with: the core, the surface, the frame, and what is told. Its look is in `shell.tsx`. design/17-shell.md
 import "./common.css"; // first: what a part says of itself comes after it
-import { createEffect, createRoot, on } from "solid-js";
+import { createEffect, createMemo, createRoot, on } from "solid-js";
 import { render } from "solid-js/web";
 import { type BlockId, connect, installedFonts, whenNotCopied, type PageId, type PageName, type Waiting } from "../channel";
 import { type Aim, type Around, type Column, type Link, listensToHand, nameOf, pageName, type Point, said, start, takesKeys, titleAt, whyReadOnly, Window } from "../surface";
@@ -53,6 +53,7 @@ import { openWorked } from "./worked";
 import { recentPages } from "./recent";
 import { askAboutNames, writtenTitle } from "./renaming";
 import { takeCaptureKey } from "./settings/capture-key";
+import { takeTray } from "./settings/tray";
 import { settingsOf } from "./settings/in-force";
 import { Shell } from "./shell";
 import { slots } from "./slots";
@@ -118,6 +119,7 @@ const { recent, favourites, leads } = createRoot(() => {
 const endings = createRoot(() => endingsDrawn(core, () => device.short_names));
 
 takeCaptureKey(core.opening.capture_key);
+takeTray(core.opening.tray, notices);
 
 const goToPage = async (page: PageId, block: BlockId): Promise<void> => frame.goToBlock(await window.nameOf(page, window.signal), block, "here");
 
@@ -138,6 +140,8 @@ const around: Around = {
   boxShown: () => box?.shown(),
   slip: (slip) => box?.hears(slip),
   captureKey: (now) => void takeCaptureKey(now),
+  tray: (now) => takeTray(now, notices),
+  hide: () => (mustBeSeen() ? notices.put("hide", say("tray.notHidden"), { passes: "withAPress" }) : core.tell("MayBeHidden")),
   settled: (pages) => pages.forEach((page) => notices.away(`title ${page}`)),
   elsewhere: (pages, changed = []) => void elsewhere(pages.filter((page) => !changed.some(([on, block]) => on === page && isInTable(page, block)))),
   unsaved: (pages) => notices.unsaved(pages),
@@ -282,7 +286,7 @@ const around: Around = {
   },
   // where one writes, Tab never leaves the text, also when it means nothing: the next letters would be lost
   key: (name, column) => all.key(name, column) || (/^(shift\+)?tab$/.test(name) && !!column.cursorNow),
-  drawSlot: slots(core, (under, box) => drawTree(frame, core, under, box), (_, box) => drawUpcoming(frame, core, box), {
+  drawSlot: (column) => slots(core, (under, box) => drawTree(frame, core, under, box), (_, box, by) => drawUpcoming(frame, core, box, frame.boxIn(column, by.place())), {
     quotes,
     act: (what, { page, block, print }) => void window.wish(what, { Words: { page, blocks: [{ block, print }] } }, null, null),
   }),
@@ -460,6 +464,9 @@ core.onPrintOutcome((_, outcome) => {
   else if (outcome === "NotThere") notices.put("print", say("print.notThere"));
   else if (typeof outcome === "object" && "Failed" in outcome) notices.put("print", say("print.failed", { why: outcome.Failed }));
 });
+/** A question is open, or something is said that doesn't go by itself: no window that has it is hidden, and one that gets it comes back. */
+const mustBeSeen = createRoot(() => createMemo(() => layers().some((l) => l.kind === "dialog" && !l.givesWay) || notices.list.some((n) => !n.passes && !n.waits)));
+if (!box) createRoot(() => createEffect(() => mustBeSeen() && core.tell("MustBeSeen")));
 middleButtonPastesOnlyInText();
 markLinks(core);
 nothingOpensByADrop();

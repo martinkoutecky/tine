@@ -904,10 +904,11 @@ export function looks(asked: Asked): Looks {
     endings: () => asked.endings(),
     isLeftAlone: asked.isLeftAlone,
     boxes: asked.boxes,
-    draw: (box, text, marks, slots, from, to, changed) => {
+    draw: (box, row, text, marks, slots, from, to, changed) => {
+      const nth = nthOf(slots);
       const undo: (() => void)[] = [];
       const put = (box: HTMLElement, slot: Slot): void => {
-        const drawn = asked.boxes.inCell(slot, text.slice(slot.from, slot.to), changed);
+        const drawn = asked.boxes.inCell(row, slot, nth[slots.indexOf(slot)]!, text.slice(slot.from, slot.to), changed);
         undo.push(drawn.undo);
         box.append(drawn.element);
       };

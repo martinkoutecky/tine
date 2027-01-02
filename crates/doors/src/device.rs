@@ -1,7 +1,7 @@
 //! The settings of this device, for all graphs (17, H1): one small file in Tine's own folder. What is set there is in force when
 //! the file holds it, and not before; so what a window shows is true.
 use crate::themes::MadeTheme;
-use crate::{CaptureKey, words};
+use crate::{CaptureKey, Tray, words};
 use serde::de::IgnoredAny;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -75,6 +75,11 @@ pub struct Device {
     pub workspaces: bool,
     /// How large everything is, in hundredths of what it is at first.
     pub size: u32,
+    /// An icon in the system tray or the menu bar (chapter 19); the other two hold only with it.
+    pub tray: bool,
+    /// A window that is minimised goes there.
+    pub tray_minimized: bool,
+    pub starts_in_tray: bool,
 }
 
 /// No column of text is narrower because of a setting, whatever somebody has written into the file.
@@ -121,6 +126,9 @@ impl Default for Device {
             help_button: true,
             workspaces: true,
             size: 100,
+            tray: false,
+            tray_minimized: false,
+            starts_in_tray: false,
         }
     }
 }
@@ -232,6 +240,9 @@ pub enum DeviceSetting {
     CaptureKey(String),
     PdfTone(PdfTone),
     HelpButton(bool),
+    Tray(bool),
+    TrayMinimized(bool),
+    StartsInTray(bool),
     Workspaces(bool),
     Size(u32),
 }
@@ -514,6 +525,9 @@ impl Device {
             DeviceSetting::CaptureKey(key) => self.capture_key = key.trim().to_owned(),
             DeviceSetting::PdfTone(tone) => self.pdf_tone = tone,
             DeviceSetting::HelpButton(yes) => self.help_button = yes,
+            DeviceSetting::Tray(yes) => self.tray = yes,
+            DeviceSetting::TrayMinimized(yes) => self.tray_minimized = yes,
+            DeviceSetting::StartsInTray(yes) => self.starts_in_tray = yes,
             DeviceSetting::Workspaces(yes) => self.workspaces = yes,
             DeviceSetting::Size(size) => self.size = size.clamp(*SIZES.start(), *SIZES.end()),
         }
@@ -590,6 +604,7 @@ pub(crate) struct DeviceSettings {
     wishes: mpsc::Sender<Asked>,
     /// Whether the key for the box for captures holds.
     key: Mutex<CaptureKey>,
+    tray: Mutex<Tray>,
 }
 
 enum Asked {
@@ -711,7 +726,7 @@ impl DeviceSettings {
                 }
             }
         });
-        DeviceSettings { now, unread, wishes, key: Mutex::new(CaptureKey::None) }
+        DeviceSettings { now, unread, wishes, key: Mutex::new(CaptureKey::None), tray: Mutex::new(Tray::None) }
     }
 
     pub(crate) fn key(&self) -> CaptureKey {
@@ -719,6 +734,13 @@ impl DeviceSettings {
     }
     pub(crate) fn key_is(&self, now: CaptureKey) {
         *self.key.lock().unwrap_or_else(PoisonError::into_inner) = now;
+    }
+
+    pub(crate) fn tray(&self) -> Tray {
+        *self.tray.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+    pub(crate) fn tray_is(&self, now: Tray) {
+        *self.tray.lock().unwrap_or_else(PoisonError::into_inner) = now;
     }
 
     pub(crate) fn now(&self) -> Device {
