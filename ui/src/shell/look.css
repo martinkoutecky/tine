@@ -14,6 +14,8 @@
   font-family: "Twemoji"; src: url("twemoji-colr-font/twemoji.woff2") format("woff2"); font-display: swap;
   unicode-range: U+200D, U+231A-231B, U+2328, U+23E9-23F3, U+23F8-23FA, U+25FD-25FE, U+2600-2604, U+260E, U+2614-2615, U+2618, U+261D, U+2620, U+2622-2623, U+2626, U+262A, U+262E-262F, U+2638-263A, U+2648-2653, U+265F-2660, U+2663, U+2665-2666, U+2668, U+267B, U+267E-267F, U+2692-2697, U+2699, U+269B-269C, U+26A0-26A1, U+26AA-26AB, U+26B0-26B1, U+26BD-26BE, U+26C4-26C5, U+26C8, U+26CE-26CF, U+26D1, U+26D3-26D4, U+26E9-26EA, U+26F0-26F5, U+26F7-26FA, U+26FD, U+2702, U+2705, U+2708-270D, U+270F, U+2712, U+2728, U+2733-2734, U+2744, U+2747, U+274C, U+274E, U+2753-2755, U+2757, U+2763-2764, U+2795-2797, U+27B0, U+27BF, U+2B1B-2B1C, U+2B50, U+2B55, U+FE0F, U+1F004, U+1F0CF, U+1F18E, U+1F191-1F19A, U+1F1E6-1F1FF, U+1F201, U+1F21A, U+1F22F, U+1F232-1F236, U+1F238-1F23A, U+1F250-1F251, U+1F300-1FAFF, U+E0020-E007F;
 }
+/* What is written on the accent, whoever chose that: black or white, whichever stands out more from it. */
+:root, body { --on-accent: color(from var(--accent) xyz-d65 clamp(0, (0.179 - y) * 1000, 0.9505) clamp(0, (0.179 - y) * 1000, 1) clamp(0, (0.179 - y) * 1000, 1.089)); }
 :root { color-scheme: light dark; background: var(--back); }
 /* Weaker than any theme, which says some of these anew. The small picture of a theme in the settings has its colours by its name. */
 :where(:root, [data-colours="Tine"], [data-colours="Made"]) {
@@ -27,7 +29,7 @@
   --screen: #19212c; --on-screen: white; --wave: #4a8fdc;
   /* words, and lines between things */
   --text: light-dark(#0f1419, #ecedf0); --quiet: light-dark(#5c5c5c, #a0a2a8); --faint: light-dark(#9b9b9b, #7a7c82); --line: light-dark(#e2e2e2, #34363c);
-  --link: light-dark(#1f6fd0, #6cb0ff); --accent: var(--link); --on-accent: var(--back); --press: var(--link); --accent-light: 0.49; --accent-dark: 0.73; --weak-link: light-dark(#3a669c, #83aad8); --tag: light-dark(#8a45c4, #cf92ec); --bracket: light-dark(#c8c8c8, #4f5055); --harm: light-dark(#b3261e, #ff8a80); --star: #ffac33; --star-on: #f5c518;
+  --link: light-dark(#1f6fd0, #6cb0ff); --accent: var(--link); --press: var(--link); --accent-light: 0.49; --accent-dark: 0.73; --weak-link: light-dark(#3a669c, #83aad8); --tag: light-dark(#8a45c4, #cf92ec); --bracket: light-dark(#c8c8c8, #4f5055); --harm: light-dark(#b3261e, #ff8a80); --star: #ffac33; --star-on: #f5c518;
   /* the words of tasks, on a ground of their own colour, 15 of 100 of it (`-soft`); the box before one has its colour too. They are today's Tine's, and in the light look some have less than 4.5 to 1 */
   --soft: 15%; --todo: #e05252; --todo-soft: color-mix(in srgb, var(--todo) var(--soft), transparent); --doing: #e0901f; --doing-soft: color-mix(in srgb, var(--doing) var(--soft), transparent); --now: #3b82f6; --now-soft: color-mix(in srgb, var(--now) var(--soft), transparent); --later: #9b6fd4; --later-soft: color-mix(in srgb, var(--later) var(--soft), transparent);
   --waiting: #c08bd0; --waiting-soft: color-mix(in srgb, var(--waiting) var(--soft), transparent); --done: #5fa37a; --done-soft: color-mix(in srgb, var(--done) var(--soft), transparent); --canceled: light-dark(#b8b8b8, #6f7177); --canceled-soft: color-mix(in srgb, var(--canceled) var(--soft), transparent);

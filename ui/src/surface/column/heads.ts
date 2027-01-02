@@ -5,7 +5,7 @@ import type { Column } from "../column";
 import { areSameOffers, type DrawBox, type Offer, type Section } from "../glass";
 import { pageName, said } from "../near/near.js";
 import { whyReadOnly } from "../read-only";
-import type { Window } from "../window";
+import { now, type Window } from "../window";
 import type { Held } from "./held";
 import { type Foot, keyOf, type Stand, type Standing } from "./stand";
 import type { Visit } from "./visit";
@@ -18,10 +18,10 @@ export interface Head {
   readonly leads: (way: readonly Waypoint[], section: number) => void;
 }
 
-const BARE: Omit<Section, "section" | "readOnly"> = { isEmbed: false, title: null, isDay: false, answer: null, offers: [], box: null, over: null, under: null };
+const BARE: Omit<Section, "section" | "readOnly"> = { isEmbed: false, title: null, isDay: false, isToday: false, answer: null, offers: [], box: null, over: null, under: null };
 
 const isSame = (a: Section, b: Section | undefined): boolean =>
-  a.section === b?.section && a.from === b.from && a.title === b.title && (a.isNamed ?? false) === (b.isNamed ?? false) && a.isDay === b.isDay && a.answer === b.answer && (a.isPlain ?? false) === (b.isPlain ?? false) &&
+  a.section === b?.section && a.from === b.from && a.title === b.title && (a.isNamed ?? false) === (b.isNamed ?? false) && a.isDay === b.isDay && a.isToday === b.isToday && a.answer === b.answer && (a.isPlain ?? false) === (b.isPlain ?? false) &&
   areSameOffers(a.offers, b.offers) && a.readOnly === b.readOnly && a.box?.name === b.box?.name && a.over?.name === b.over?.name && a.under?.instead === b.under?.instead;
 const areSame = (a: readonly Section[], b: readonly Section[]): boolean => a.length === b.length && a.every((h, i) => isSame(h, b[i]));
 
@@ -127,7 +127,9 @@ export class Heads {
     const title = said(this.window.pageOf(section)?.name ?? pageName(""));
     const over = this.overs.get(section);
     const isNamed = this.head?.isOfOne() === true;
-    const head: Section = { ...this.bare(section), isNamed, isDay: !!this.window.pageOf(section)?.day, over: over ? { name: `over ${section}`, draw: over } : null };
+    const day = this.window.pageOf(section)?.day, { year, month, day: date } = now().day;
+    const isToday = day?.year === year && day.month === month && day.day === date;
+    const head: Section = { ...this.bare(section), isNamed, isDay: !!day, isToday, over: over ? { name: `over ${section}`, draw: over } : null };
     if (section === this.written) return { ...head, box: { name: `title ${section}`, draw: this.window.around.title(this.column, section, pageName(title), () => this.writeIn(null)) } };
     const offers = this.offers(section);
     return { ...head, title, offers: isNamed ? offers.filter((one) => !one.picture) : offers }; // those with a picture stand small behind a title

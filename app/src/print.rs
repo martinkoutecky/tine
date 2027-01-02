@@ -239,8 +239,11 @@ fn prints(
     between: Option<PathBuf>,
 ) -> tauri::Result<()> {
     let Some(file) = between else {
+        // lower than the sheet, which would put the system's buttons below a small screen
+        win.window().set_size(tauri::LogicalSize::new(900.0, 640.0))?;
         win.window().show()?;
         win.window().set_focus()?;
+        win.set_focus()?; // the keys too: Escape calls it off
         return win.print(); // it ends with `print_over`
     };
     let app = app.clone();

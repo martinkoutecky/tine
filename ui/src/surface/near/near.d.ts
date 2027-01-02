@@ -175,6 +175,11 @@ export function searchText(asks: SearchFor): { text: string, language: Language 
  */
 export function sectionsOfToday(settings: Settings, due: string, overdue: string): TodaySection[];
 
+/**
+ * The open tasks of the page in view, or only those of them that somebody is at.
+ */
+export function tasksOfPage(in_progress: boolean): QueryText;
+
 export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembly.Module;
 
 export interface InitOutput {

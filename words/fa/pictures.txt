@@ -24,8 +24,8 @@ picture.close = بستن
 picture.pull = برای تغییر اندازه بکشید
 # en: Remove {name}?
 picture.removeAsk = حذف {name}؟
-# en: It goes out of the text here, and its file goes to the trash unless another note uses it.
-picture.removeText = از متن اینجا حذف می‌شود و اگر یادداشت دیگری از آن استفاده نکند، فایلش به سطل بازیافت می‌رود.
+# en: It goes out of the text here. Its file goes to the trash, unless another note uses it or it lies in a folder outside these notes.
+picture.removeText = از متن اینجا حذف می‌شود. فایلش به سطل بازیافت می‌رود، مگر اینکه یادداشت دیگری از آن استفاده کند یا در پوشه‌ای بیرون از یادداشت‌ها باشد.
 # en: Remove the picture and its file
 picture.removeYes = حذف تصویر و فایل
 

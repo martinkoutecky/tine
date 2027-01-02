@@ -1,6 +1,6 @@
 //! A search that is kept, for the window that changes it: only the core writes and reads what it is as a query (07, 08).
 use crate::window::{from_js, to_js};
-use page::{ARRANGES_TODAY, Language, LookChange, Looks, QueryText, SearchFor, Settings};
+use page::{ARRANGES_TODAY, Language, LookChange, Looks, QueryText, SearchFor, Settings, State};
 use serde::Serialize;
 use wasm_bindgen::prelude::*;
 
@@ -50,6 +50,18 @@ pub fn sections_of_today(
 #[wasm_bindgen(js_name = arrangesToday, unchecked_return_type = "QueryText")]
 pub fn arranges_today() -> JsValue {
     to_js(&QueryText::alone(ARRANGES_TODAY, Language::Tine))
+}
+
+/// The open tasks of the page in view, or only those of them that somebody is at.
+#[must_use]
+#[wasm_bindgen(js_name = tasksOfPage, unchecked_return_type = "QueryText")]
+pub fn tasks_of_page(in_progress: bool) -> JsValue {
+    let is_in_progress =
+        |state: &State| matches!(state, State::Doing | State::Now | State::Started | State::InProgress);
+    let states = State::ALL.iter().filter(|state| state.is_open() && !in_progress || is_in_progress(state));
+    let words: Vec<&str> = states.map(|state| state.word()).collect();
+    let text = format!("(and (page <% current page %>) (task {}))", words.join(" "));
+    to_js(&QueryText::alone(&text, Language::Logseq))
 }
 
 /// What is read again of a formula once it stands on its line.

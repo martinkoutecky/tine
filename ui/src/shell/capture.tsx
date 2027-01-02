@@ -124,7 +124,7 @@ export function CaptureBox(props: { readonly of: Capture; readonly frame: Frame;
         </button>
       </footer>
       <CompletingMenu of={props.completing} />
-      <Above offers={(words) => props.frame.window.around.homeless(words)} back={() => props.frame.focus()} presses={(key) => props.do.presses([key])} />
+      <Above {...props.do.behind} />
     </div>
   );
 }

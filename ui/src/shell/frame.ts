@@ -1112,13 +1112,9 @@ export class Frame {
     how();
     if (this.here().column !== column) this.focus();
   }
-  /** The side bar that lies over the page goes; false: there is none, or the user is writing in it, in this column. */
-  closeOver(column?: Column): boolean {
-    if (!this.over() || this.now.parked.some((p) => this.columnOf(p) === column && column !== undefined)) return false;
-    const isInside = document.activeElement?.closest(".side") != null;
-    this.setOver(null);
-    if (isInside) this.focus();
-    return true;
+  /** This column stands in the side bar. */
+  isParked(column: Column): boolean {
+    return this.now.parked.some((p) => this.columnOf(p) === column);
   }
   width(side: Side, width: number): void {
     this.change((now) => void (now[side].width = Math.min(Math.max(width, 160), innerWidth * 0.4)));

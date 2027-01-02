@@ -141,7 +141,7 @@ impl<W: Writer> Authority<W> {
         self.out.news.extend(windows.map(|s| (s, news.clone())));
     }
 
-    fn windows(&self) -> impl Iterator<Item = Sender> {
+    pub(crate) fn windows(&self) -> impl Iterator<Item = Sender> {
         self.senders.iter().filter(|(_, one)| one.is_window).map(|(s, _)| s)
     }
 

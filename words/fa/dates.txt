@@ -80,6 +80,14 @@ today.due = برنامه‌ریزی‌شده و سررسید
 today.overdue = خیلی عقب‌افتاده
 # en: Upcoming
 today.upcoming = پیش رو
+# en: 1 open task
+today.open.one = ۱ کار باز
+# en: {n} open tasks
+today.open.other = {n} کار باز
+# en: 1 in progress
+today.inProgress.one = ۱ در جریان
+# en: {n} in progress
+today.inProgress.other = {n} در جریان
 # en: Show the days to come
 today.foldUpcoming = نمایش روزهای آینده
 # en: 1 day

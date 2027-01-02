@@ -235,7 +235,7 @@ def test_settings_pages(apps):
             w.settle()
             time.sleep(0.3)
             app.picture(pathlib.Path(folder, name + ".png"))
-    assert len(seen) == len(set(seen)) == 65, "64 settings, and the folder"
+    assert len(seen) == len(set(seen)) == 66, "65 settings, and the folder"
     w.click("button[aria-label='Close the settings']")
     app.wait(lambda: not is_open(w), "the close button")
 

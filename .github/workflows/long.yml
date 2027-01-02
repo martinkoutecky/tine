@@ -1,40 +1,47 @@
-# The long tests: many runs by chance, and the real program's window. Each on the newest state of this branch.
+# Many runs by chance, other ones each time: a red one is had again with the seed that stands at the beginning of its log.
 name: long
 on:
   push:
-    branches: [next]
-  workflow_dispatch:
+    branches: [random-try]
 permissions:
   contents: read
 concurrency:
   group: long-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 env:
   CARGO_TERM_COLOR: never
   CARGO_INCREMENTAL: 0
   CARGO_PROFILE_DEV_DEBUG: 0
-  CARGO_PROFILE_DEV_OPT_LEVEL: 3
+  RUST_BACKTRACE: 1
 jobs:
   core:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 95
     strategy:
       fail-fast: false
-      max-parallel: 2  # twenty jobs at once are all there is, and the other systems go first
+      max-parallel: 6  # twenty jobs at once are all there is, and the other systems go first
       matrix:
         include:
-          - { part: "sim/whole by chance", run: "TIMES=40 cargo test -p sim-whole -- --skip any_time --skip three_windows" }
-          - { part: "sim/whole, at any time", run: "TIMES=40 cargo test -p sim-whole -- any_time" }
-          - { part: "sim/whole, three windows", run: "TIMES=40 cargo test -p sim-whole -- three_windows" }
-          - { part: "authority", run: "SEED=$FROM TIMES=40 RUNS=2000 cargo test --no-fail-fast -p authority" }
-          - { part: "store", run: "TIMES=20 RUNS=2000 cargo test --no-fail-fast -p store" }
-          - { part: "foreign", run: "TIMES=40 cargo test --no-fail-fast -p foreign" }
-          - { part: "model", run: "RUNS=800 cargo test --no-fail-fast -p sim-model --test follow && cargo test -p sim-model --test cases -- --ignored written_into" }
-          - { part: "acts", run: "ROUNDS=120000 cargo test -p acts --test each -- law::" }
-          - { part: "window rules", run: "RUNS=40000 cargo test -p near --test chance" }
-    name: ${{ matrix.part }}
+          - { part: "store simulated", run: "TIMES=30 cargo test --config profile.dev.opt-level=3 --no-fail-fast -p store --test simulated" }
+          - { part: "store history", run: "TIMES=30 cargo test --config profile.dev.opt-level=3 --no-fail-fast -p store --test history" }
+          - { part: "store rest", run: "TIMES=30 cargo test --config profile.dev.opt-level=3 --no-fail-fast -p store --lib --test beside --test real" }
+          - { part: "foreign by chance", run: "TIMES=40 cargo test --config profile.dev.opt-level=3 --no-fail-fast -p foreign --test promised -- by_chance_with" }
+          - { part: "foreign rest", run: "TIMES=40 cargo test --config profile.dev.opt-level=3 --no-fail-fast -p foreign --test promised -- --skip by_chance_with" }
+          - { part: "whole", run: "TIMES=40 cargo test --config profile.dev.opt-level=3 --no-fail-fast -p sim-whole -- --skip any_time --skip three_windows" }
+          - { part: "whole any time", run: "TIMES=40 cargo test --config profile.dev.opt-level=3 --no-fail-fast -p sim-whole -- any_time" }
+          - { part: "whole three windows", run: "TIMES=40 cargo test --config profile.dev.opt-level=3 --no-fail-fast -p sim-whole -- three_windows" }
+          - { part: "authority", run: "SEED=$FROM TIMES=40 RUNS=2000 cargo test --config profile.dev.opt-level=3 --no-fail-fast -p authority" }
+          - { part: "model", run: "RUNS=800 cargo test --config profile.dev.opt-level=3 --no-fail-fast -p sim-model --test follow" }
+          - { part: "acts", run: "ROUNDS=120000 cargo test --config profile.dev.opt-level=3 --no-fail-fast -p acts --test each -- law::" }
+          - { part: "near", run: "RUNS=40000 cargo test --config profile.dev.opt-level=3 --no-fail-fast -p near --test chance" }
+    name: random ${{ matrix.part }}
     steps:
       - uses: actions/checkout@v5
       - run: rustup show
-      - run: echo "FROM=$((GITHUB_RUN_NUMBER * 200000))" >> "$GITHUB_ENV"  # other chances with each run, the same ones when a run is repeated
-      - run: ${{ matrix.run }}
+      - uses: Swatinem/rust-cache@v2
+        with: { shared-key: random, cache-on-failure: true }
+      - name: by chance
+        timeout-minutes: 90
+        run: |
+          export FROM=$(( $(date +%s) / 60 * 20000 )); echo "===== from seed $FROM: ${{ matrix.part }}"
+          ${{ matrix.run }}

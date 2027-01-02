@@ -103,6 +103,7 @@ styles.cutOff = Your styles (logseq/custom.css) end in the middle of a rule: a b
 styles.cutOffAll = Your styles (logseq/custom.css) end in the middle of a rule: a bracket or a quote is not closed. Until it is complete, none of them apply.
 styles.new = This graph has styles of your own (logseq/custom.css), and they are in force. If they are ever in the way, Shift+F1 switches them off and on.
 styles.none = This graph has no styles of your own (logseq/custom.css).
+styles.notUtf8 = its letters are not saved as UTF-8. Save it again as UTF-8 in the program you wrote it with.
 styles.off = Your own styles are off in all windows until you start Tine again. The same key switches them back on.
 styles.on = Your own styles are on again.
 styles.unread = Your styles (logseq/custom.css) can’t be read, so what has changed in the file doesn’t apply: {why}

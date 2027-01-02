@@ -359,7 +359,7 @@ class Walls {
   private walk(n: Node, later: boolean, hit: (at: Node, through: string) => void): void {
     if (is.isTypeNode(n)) return;
     if (is.isJsxAttribute(n) && /^on[A-Z:]/.test(n.name.getText())) return; // the user's hand
-    if (is.isCallExpression(n) && nameNode(n.expression).getText() === "addEventListener") return;
+    if (is.isCallExpression(n) && /^(addEventListener|over|opensHere)$/.test(nameNode(n.expression).getText())) return; // the same: what Escape closes
     if (is.isIdentifier(n) || is.isPropertyAccessExpression(n) || is.isElementAccessExpression(n)) {
       const called = is.isCallExpression(n.parent) && n.parent.expression === n;
       const s = later || called ? this.meaning(n) : undefined;

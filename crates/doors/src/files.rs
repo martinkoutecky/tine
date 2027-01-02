@@ -202,6 +202,10 @@ fn looks(graph: &Running, come: &Receiver<Look>) {
         for file in files {
             let Some(all) = shown.get_mut(&file) else { continue };
             let is = page::file_type(&file).and_then(|_| graph.part(&file, 0, 0)).map(|part| version_of(&part));
+            let told = all.iter().find(|(_, one)| one.told.as_ref() != Some(&is)).map(|(by, _)| *by);
+            if let Some(by) = told.filter(|_| is.is_none() && graph.is_missing(&file)) {
+                graph.is_missed(by, file.clone()); // should it come back, that is heard as of any file
+            }
             for one in all.values_mut().filter(|one| one.told.as_ref() != Some(&is)) {
                 one.told = Some(is.clone());
                 let _ = one.to.send(ToWindow::File { file: file.clone(), version: is.clone() });

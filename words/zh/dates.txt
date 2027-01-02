@@ -80,6 +80,14 @@ today.due = 计划与截止
 today.overdue = 逾期已久
 # en: Upcoming
 today.upcoming = 即将到来
+# en: 1 open task
+today.open.one = 1 个未完成任务
+# en: {n} open tasks
+today.open.other = {n} 个未完成任务
+# en: 1 in progress
+today.inProgress.one = 1 个进行中
+# en: {n} in progress
+today.inProgress.other = {n} 个进行中
 # en: Show the days to come
 today.foldUpcoming = 显示未来几天
 # en: 1 day

@@ -214,7 +214,7 @@ function One(props: { readonly frame: Frame; readonly line: Line; readonly now: 
         <span class="name" id={id}>{say(`setting.${name}`)}</span>
         <When when={props.go}><button class="source" aria-describedby={id} onClick={props.go}>{title(props.line.category)}</button></When>
         <p id={`${id}-about`}>
-          {say(`setting.${name}.about`)}
+          {say(props.line.overruled?.(props.now) ?? `setting.${name}.about`)}
           <When when={lives === "graph"}>{languageNow() === "zh" ? "" : " "}{say("settings.graph")}</When>
         </p>
         <When when={page()}>{(page) => <p role="status"><button class="source" onClick={() => { props.close(); props.frame.go({ Page: page() }); }}>{say("settings.saidBy", { page: said(page()) })}</button></p>}</When>
@@ -324,11 +324,21 @@ function ControlOf(props: { readonly frame: Frame; readonly line: Line; readonly
   );
 }
 
+/** These every device has, as whatever it has of that kind. */
+const KINDS: readonly string[] = ["serif", "sans-serif", "monospace", "cursive", "system-ui"];
+const namesOf = (fonts: string): readonly string[] => fonts.split(",").map((name) => name.replaceAll('"', "").replaceAll("'", "").trim()).filter((name) => name && !KINDS.includes(name));
+
 /** Those made by others that he has loaded, beside Tine's own; and a file with one more. */
 function MadeThemes(props: { readonly frame: Frame; readonly now: InForce; readonly want: (wanted: Wanted) => void }): JSX.Element {
   let file!: HTMLInputElement;
   const all = () => props.now.device.themes;
   const isWorn = (theme: MadeTheme): boolean => props.now.device.dress.made?.id === theme.id;
+  const [installed] = createResource(installedFonts);
+  /** The lists of which this device has not one font. */
+  const missing = (): readonly (readonly string[])[] => {
+    const made = props.now.device.dress.made, have = new Set(installed()?.map(([name]) => nameKey(pageName(name))));
+    return made && have.size ? [made.text_font, made.title_font, made.code_font].filter((fonts) => fonts !== null).map(namesOf).filter((names) => names.length && !names.some((name) => have.has(nameKey(pageName(name))))) : [];
+  };
   const take = async (): Promise<void> => {
     const taken = file.files?.[0];
     file.value = "";
@@ -343,7 +353,7 @@ function MadeThemes(props: { readonly frame: Frame; readonly now: InForce; reado
       <For each={all()}>
         {(theme) => (
           <div class="made">
-            <button ref={(card) => wearsMade(card, theme)} role="radio" aria-checked={isWorn(theme)} title={theme.author} data-colours="Made" onClick={() => props.want({ device: { Colours: { Made: theme.id } } })}>
+            <button ref={(card) => createEffect(() => wearsMade(card, theme))} role="radio" aria-checked={isWorn(theme)} title={theme.author} data-colours="Made" onClick={() => props.want({ device: { Colours: { Made: theme.id } } })}>
               <i aria-hidden="true" />
               <span>{theme.name}</span>
             </button>
@@ -351,6 +361,7 @@ function MadeThemes(props: { readonly frame: Frame; readonly now: InForce; reado
           </div>
         )}
       </For>
+      <When when={missing().length}><p class="missing" role="status">{say("theme.fonts", { names: missing().map((names) => names.join(", ")).join("; ") })}</p></When>
       <button class="takes" onClick={() => file.click()}>{say("theme.load")}</button>
       <input ref={file} type="file" accept=".json,application/json" hidden onChange={() => void take()} />
     </>

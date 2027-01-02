@@ -150,6 +150,7 @@ export class Column implements Hands, Ground {
     this.undrawn = null;
     const word = this.glass.rest();
     if (word) await word; // else keys that come in this very task wait already
+    if (signal.aborted) return; // something else is to be shown by now
     this.leaves();
     this.visit = new Visit({ names, showing });
     this.keysWait();
@@ -316,9 +317,8 @@ export class Column implements Hands, Ground {
     const now = sees === "match" && mine.find((p) => p.now);
     if (now) this.glass.bringPartToEye(now);
   }
-  /** The keys go to the cursor again, wherever its text is by now (S166). */
+  /** He goes on at the cursor, wherever its text is by now (S166). */
   backFromFinding(): void {
-    this.glass.focus();
     this.glass.bringCursorToEye();
   }
 
@@ -1002,11 +1002,15 @@ export class Column implements Hands, Ground {
     return this.waits.until(on, does);
   }
 
-  /** He has asked for a box that opens when something has come: what he types until then is for it. */
+  /** He has asked for a box that opens when something has come: what he types until then is for it. He has it back if he goes elsewhere
+   *  first: then none comes, and in the text it would be what he never wrote there. */
   opensLater(opens: (isOver: () => boolean) => Promise<void>): Promise<void> {
     const turn = this.glass.turn();
+    const { signal } = this;
+    const goesOn = (): void => this.offers(this.glass.takeWaiting(turn));
+    signal.addEventListener("abort", goesOn, { once: true });
     return this.keysWaitFor("answer", async (isOver) => {
-      await opens(isOver);
+      await opens(isOver).finally(() => signal.removeEventListener("abort", goesOn));
       if (!isOver() && !this.glass.hasFocus) this.window.leads(this.glass.takeWaiting(turn));
     });
   }

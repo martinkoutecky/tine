@@ -1557,6 +1557,10 @@ has_serifs: boolean,
  */
 has_large_days: boolean, 
 /**
+ * Under today, how many of its tasks are open and how many in progress.
+ */
+has_task_line: boolean, 
+/**
  * Names of fonts, the best first.
  */
 text_font: string | null, title_font: string | null, code_font: string | null, 
@@ -2374,7 +2378,7 @@ asks_here: boolean,
  */
 asks_nothing: boolean, };
 
-export type Question = { "Names": { typed: string, } } | { "Named": { names: Array<PageName>, } } | { "Endings": { names: Array<PageName>, } } | { "BlocksOf": { ids: Array<GivenId>, } } | { "TemplateNamed": { name: string, } } | { "Quotes": { ids: Array<GivenId>, } } | { "Outline": OutlineOf } | { "Pages": { under: PageName | null, } } | { "Around": { page: PageName, } } | { "Days": { today: Day, ahead: boolean, } } | { "Words": { typed: string, on: PageId | null, } } | { "LinksTo": { page: PageName, words: string, filters: Filters | null, } } | { "BesideLinksTo": { page: PageName, words: string, filters: Filters | null, typed: string, } } | { "Mentions": { page: PageName, words: string, filters: Filters | null, } } | { "BesideMentions": { page: PageName, words: string, filters: Filters | null, typed: string, } } | { "RefersTo": { id: GivenId, } } | { "Properties": { typed: string, } } | { "Values": { of: string, typed: string, } } | "Kinds" | { "Query": AskedQuery } | { "Building": [AskedQuery, Building] } | { "QueryAsText": AskedQuery } | { "InColumn": [AskedQuery, PropertyName] } | { "Take": Take } | { "Print": PrintPage };
+export type Question = { "Names": { typed: string, } } | { "Named": { names: Array<PageName>, } } | { "Endings": { names: Array<PageName>, } } | { "BlocksOf": { ids: Array<GivenId>, } } | { "TemplateNamed": { name: string, } } | { "Quotes": { ids: Array<GivenId>, } } | { "Outline": OutlineOf } | { "Pages": { under: PageName | null, } } | { "Around": { page: PageName, } } | { "Days": { today: Day, ahead: boolean, } } | { "Words": { typed: string, on: PageId | null, } } | { "ToLink": { typed: string, but: BlockId, } } | { "LinksTo": { page: PageName, words: string, filters: Filters | null, } } | { "BesideLinksTo": { page: PageName, words: string, filters: Filters | null, typed: string, } } | { "Mentions": { page: PageName, words: string, filters: Filters | null, } } | { "BesideMentions": { page: PageName, words: string, filters: Filters | null, typed: string, } } | { "RefersTo": { id: GivenId, } } | { "Properties": { typed: string, } } | { "Values": { of: string, typed: string, } } | "Kinds" | { "Query": AskedQuery } | { "Building": [AskedQuery, Building] } | { "QueryAsText": AskedQuery } | { "InColumn": [AskedQuery, PropertyName] } | { "Take": Take } | { "Print": PrintPage };
 
 /**
  * The properties whose lines no row shows, also while one writes there: what programs keep for themselves, and these besides (P9).
@@ -3171,7 +3175,7 @@ export type StylesOf = "Graph" | "Device";
 /**
  * Why the file is not in force as it stands now.
  */
-export type StylesTrouble = { "Unread": string } | "CutOff";
+export type StylesTrouble = { "Unread": string } | "NotUtf8" | "CutOff";
 
 /**
  * What is typed: in the place of `from` the file is to hold `to`. `null`: there is no file.
@@ -3518,7 +3522,7 @@ export type WhyNotInCell = "Changed" | "Gone" | "OnlyShown" | "TwoValues" | "Rea
 
 export type WhyNotRun = "NotKnown" | "DoesNotFit" | "NotWhole" | "TooDeep" | "NotBuilt";
 
-export type WhyThere = { "NamedIn": string } | "Outside" | { "Failed": string } | { "BackAs": string } | { "NotBack": string };
+export type WhyThere = { "NamedIn": string } | "Outside" | { "Failed": string } | "PlaceIsGone" | { "BackAs": string } | { "NotBack": string };
 
 /**
  * What somebody did, never what came of it, with its targets as he saw them (C2, W2).

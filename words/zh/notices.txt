@@ -209,6 +209,8 @@ styles.cutOffAll = 你的样式文件（logseq/custom.css）在规则中间中�
 styles.new = 此图谱带有你自己的样式（logseq/custom.css），现已生效。如果它们妨碍使用，按 Shift+F1 可关闭或重新启用。
 # en: This graph has no styles of your own (logseq/custom.css).
 styles.none = 此图谱没有你自己的样式（logseq/custom.css）。
+# en: its letters are not saved as UTF-8. Save it again as UTF-8 in the program you wrote it with.
+styles.notUtf8 = 文件没有以 UTF-8 保存。请在你编写它的程序中重新以 UTF-8 保存。
 # en: Your own styles are off in all windows until you start Tine again. The same key switches them back on.
 styles.off = 你自己的样式已在所有窗口中关闭，直到重新启动 Tine。再按同一快捷键可重新启用。
 # en: Your own styles are on again.

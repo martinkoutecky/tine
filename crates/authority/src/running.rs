@@ -418,6 +418,10 @@ impl Running {
             Graph::LetGo(..) => false,
         }
     }
+    /// A page that this window shows names it, and it isn't there.
+    pub fn is_missed(&self, sender: Sender, file: String) {
+        self.say(Message::Missed { sender, file });
+    }
     /// What this window brings by this number has come so far, `None`: it will not come. Every number in an `Attach` needs this.
     pub fn brought(&self, sender: Sender, number: u64, file: Option<String>) {
         self.say(Message::Brought { sender, number, file });
@@ -486,6 +490,12 @@ impl Running {
         let store::Part { bytes, size, time } =
             parts.read(&FilePath::new(file)?, from, length, approved.as_deref()).ok()?;
         Some(Part { bytes, size, time })
+    }
+    /// Nothing at all has this name; else it may be something that is not shown.
+    pub fn is_missing(&self, file: &str) -> bool {
+        let Some(parts) = self.held(|graph| Some(graph.store.parts())) else { return false };
+        let Some(path) = FilePath::new(file) else { return false };
+        parts.read(&path, 0, 0, None).is_err_and(|why| why.kind() == std::io::ErrorKind::NotFound)
     }
     /// What the user's own styles for this graph hold (chapter 17), read here, not in the queue. As `store::Parts::whole`.
     pub fn styles(&self) -> std::io::Result<Option<Option<Arc<[u8]>>>> {

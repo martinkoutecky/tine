@@ -72,6 +72,36 @@ def test_what_is_seen(apps):
     assert (pathlib.Path(app.graph) / JOURNAL).read_text() == TEXT
 
 
+# what stands in each line of each cell, as it is broken on the screen
+BROKEN = """(() => Array.from(document.querySelectorAll('.cm-content .row.table :is(td, th)'), cell => {
+  const words = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT), cut = [];
+  for (let node; node = words.nextNode();) for (const { 0: word, index } of node.data.matchAll(/\\S+/g)) {
+    const r = document.createRange(); r.setStart(node, index); r.setEnd(node, index + word.length);
+    if (new Set(Array.from(r.getClientRects(), b => Math.round(b.top))).size > 1) cut.push(word); }
+  return cut }).flat())()"""
+MOVES = "(() => { const s = document.querySelector('.cm-content .row.table .sideways'); return s.scrollWidth - s.clientWidth })()"
+
+
+def test_a_table_keeps_its_words_whole_and_scrolls_where_it_has_no_room(apps):
+    """such as that of Logseq's own guide to queries; `[:br]` is a new line there"""
+    long = "a description that goes on for so long that it wants all the room there is, and then some more of it"
+    app = opened(apps, f"- before\n- | Name | Description | Default | Optional | Responsibility |\n  |---|---|---|---|---|\n  | **Local storage** | {long} | false | everywhere | nobody |\n  | one[:br]two | {long} | true | never | |\n- after\n")
+    w = app.main
+    app.wait(lambda: w.js(TABLE), "the table")
+    assert w.js(BROKEN) == [] and w.js(MOVES) <= 0, "in a window of the usual width all of it is seen"
+    expect(app, lambda: w.js("document.querySelector('.row.table tr:nth-child(3) td').innerText"), "one\ntwo", "two lines of a cell")
+    if folder := os.environ.get("PICTURES"):
+        app.picture(pathlib.Path(folder, "table.png"))
+    app.screen.place(w.xid, 0, 0, 420, 800)
+    app.wait(lambda: w.js("innerWidth") < 500, "the narrow window")
+    app.settle()
+    assert w.js(BROKEN) == [], "no word is cut"
+    assert w.js(MOVES) > 0, "the rest is reached sideways"
+    if folder := os.environ.get("PICTURES"):
+        app.picture(pathlib.Path(folder, "table-narrow.png"))
+    assert w.js("document.querySelector('.cm-scroller').scrollWidth <= document.querySelector('.cm-scroller').clientWidth"), "the page itself stays"
+
+
 def test_a_box_of_a_list_is_ticked(apps):
     app = opened(apps)
     app.main.click(".check")

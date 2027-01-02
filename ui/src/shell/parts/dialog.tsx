@@ -3,7 +3,7 @@
 import { type Accessor, createComputed, createSignal, type JSX, on, onCleanup } from "solid-js";
 import { say } from "../../speech";
 import { gone, lifetime, type Submit, submission, tellRefused } from "./press";
-import { open } from "./layers";
+import { isTypedBehind, open } from "./layers";
 
 /** A title given as a function follows a change of language while the dialog stands. */
 export function openDialog(title: string | (() => string), view: (close: () => void) => JSX.Element, closed?: () => void): () => void {
@@ -35,20 +35,19 @@ interface Checked<V, P> {
 }
 
 /** Something is asked before the dialog acts. `fields`: all that can be changed in it, together; null: it isn't complete. A change or closing
- * lets go of the check that is out, and only the one that still stands acts. An act that has begun goes on: no second one begins beside it,
+ * lets go of the check that is out, and only the one that still stands acts; what he types on behind his press is no change (`typedBehind`). An act that has begun goes on: no second one begins beside it,
  * and why it was refused is said whatever he typed meanwhile. */
 export function checkedAction<V, P = string>(fields: Accessor<V | null>): Checked<V, P> {
   const place = lifetime();
   const [pending, setPending] = createSignal<AbortController | null>(null);
   const [problem, setProblem] = createSignal<P | null>(null);
   let acting = false;
-  const changed = (): void => {
-    if (!acting) pending()?.abort();
+  const letsGo = (): void => {
+    if (!acting) pending()?.abort(), setPending(null);
     setProblem(null);
-    if (!acting) setPending(null);
   };
-  createComputed(on(fields, changed, { defer: true }));
-  onCleanup(changed);
+  createComputed(on(fields, () => isTypedBehind() || letsGo(), { defer: true }));
+  onCleanup(letsGo);
   return {
     busy: () => pending() !== null,
     problem,

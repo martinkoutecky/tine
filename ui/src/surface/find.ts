@@ -136,7 +136,7 @@ export class Find {
     }, PAUSE);
   }
 
-  /** It is over: what was folded is so again, but for where he stopped or went; the keys go to where he was writing. */
+  /** It is over: what was folded is so again, but for where he stopped or went; where he was writing is in sight. */
   end(): void {
     this.isOver = true;
     clearTimeout(this.timer);

@@ -290,6 +290,43 @@ def test_a_block_by_its_words(apps):
     app.wait(lambda: app.read(JOURNAL).strip() == "- see ((mi))\n- buy fresh milk", "one Undo takes both back")
 
 
+LONG_NAME = "hls__Zero-Knowledge_Location_Privacy_2404.14983v2_1746716776817_0"
+
+
+@pytest.mark.parametrize("kind", ["md", "org"])
+def test_a_block_by_several_words_shows_its_text_and_enter_takes_it(apps, kind):
+    """a page's properties hold the words too, but nothing can lead to them: Enter would do nothing"""
+    day = JOURNAL.replace(".md", f".{kind}")
+    said = {"md": "abstract:: We introduce a proof\n\n- We introduce Zero-Knowledge Location Privacy\n",
+            "org": "#+ABSTRACT: We introduce a proof\n\n* We introduce Zero-Knowledge Location Privacy\n"}[kind]
+    config = {"logseq/config.edn": "{:preferred-format :Org}\n"} if kind == "org" else {}
+    app = start(apps, {**config, day: {"md": "- see\n", "org": "* see\n"}[kind], f"pages/{LONG_NAME}.{kind}": said})
+    end_of(app.main, "see")
+    app.type(" ((we introduce")
+    offers(app, ["*We introduce Zero-Knowledge Location Privacy"])
+    words, page, menu_is = app.main.js("""(() => { const line = document.querySelector('.completing [role=option]');
+      return [...line.children, document.querySelector('.completing .list')].map(e => [e.clientWidth, e.scrollWidth]); })()""")
+    assert words[0] > 200, f"its text is {words[0]} pixels wide"
+    assert menu_is[1] <= menu_is[0], "and nothing has to be moved sideways"
+    app.press("Return")
+    app.press("Return")
+    app.type("after it")
+    bullet = {"md": "-", "org": "\\*"}[kind]
+    app.wait(lambda: re.fullmatch(rf"{bullet} see \(\([0-9a-f-]{{36}}\)\) ?\n{bullet} after it", app.read(day).strip()), "the link, and a block behind it")
+
+
+def test_enter_where_no_block_is_found_begins_the_next_one(apps):
+    """the signs that closed themselves stay with the words; they do not come behind what is typed next"""
+    app = begin(apps, "- see\n")
+    end_of(app.main, "see")
+    app.type(" ((no such words")
+    still(app)
+    assert menu(app.main) in (None, [])
+    app.press("Return")
+    app.type("after it")
+    has(app, ["see ((no such words))", "after it"])
+
+
 def test_a_code_block(apps):
     app = begin(apps, "- see\n")
     end_of(app.main, "see")

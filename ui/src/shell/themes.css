@@ -50,10 +50,12 @@
 }
 /* how one made by others has its letters, where he has chosen no style himself */
 :root[data-made_letters] { --page-font: "Iowan Old Style", "Palatino Linotype", Palatino, "TeX Gyre Pagella", "P052", Georgia, "Noto Serif", serif; }
+/* Tine's own buttons that are words: a colour that others chose is for links, and may be too faint for these */
+:root:is([data-colours="Made"], [data-own_accent]) { --press: light-dark(oklch(from var(--link) min(l, var(--accent-light)) c h), oklch(from var(--link) max(l, var(--accent-dark)) c h)); }
 :root[data-made_days] { --day-size: 2.125em; --day-icon: 0px; }
 :root[data-made_line] { --text-line: calc(var(--given-line) / 16); }
 /* How titles and headings stand out, whatever the colours. Book: in letters with feet, a day larger and without its small calendar. */
-:root[data-style="Book"] { --title-font: "Twemoji", "Iowan Old Style", "Palatino Linotype", Palatino, "TeX Gyre Pagella", "P052", Georgia, "Noto Serif", serif; --title-size: 2em; --day-size: 2.125em; --day-icon: 0px; --title-line: 1.25; --heading-1: 1.8; --heading-2: 1.5; --heading-3: 1.25; }
+:root[data-style="Book"] { --title-font: "Iowan Old Style", "Palatino Linotype", Palatino, "TeX Gyre Pagella", "P052", Georgia, "Noto Serif", serif; --title-size: 2em; --day-size: 2.125em; --day-icon: 0px; --title-line: 1.25; --heading-1: 1.8; --heading-2: 1.5; --heading-3: 1.25; }
 /* Dense: more of the text on one screen */
 :root[data-style="Dense"] { --text-line: 1.45; --title-size: 1.375em; --title-line: 1.4; --heading-1: 1.35; --heading-2: 1.2; --heading-3: 1.1; --heading-4: 1; --heading-6: 0.95; --block-room: 1px; --above-line: 30px; --below-line: 14px; }
 /* Fonts of his own, before those that stand there when one is missing. */
@@ -85,8 +87,8 @@
   --link-on-light: oklch(min(0.44, var(--accent-light)) 0.13 var(--own-accent)); --link-on-dark: oklch(max(0.86, var(--accent-dark)) 0.06 var(--own-accent));
   --weak-link-on-light: oklch(min(0.45, var(--accent-light) + 0.03) 0.07 var(--own-accent)); --weak-link-on-dark: oklch(max(0.86, var(--accent-dark)) 0.04 var(--own-accent));
 }
-/* Any colour of one's own, taken as it is, light and dark; only what is written on it goes by how light it is. */
+/* Any colour of one's own, taken as it is, light and dark. */
 :root[data-own_accent] {
-  --accent: var(--own-own_accent); --on-accent: oklch(from var(--accent) clamp(0, (0.68 - l) * 1000, 1) 0 0);
+  --accent: var(--own-own_accent);
   --link-on-light: var(--accent); --link-on-dark: var(--accent); --weak-link-on-light: var(--weak-link); --weak-link-on-dark: var(--weak-link);
 }

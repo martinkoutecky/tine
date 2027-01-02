@@ -75,12 +75,6 @@ export class Completing {
     this.show(column, begun);
   }
 
-  escape(column: Column): boolean {
-    if (this.open()?.column !== column) return false;
-    this.dismiss();
-    return true;
-  }
-
   /** Not by the keyboard of a word that is composed; those keys never come here. */
   key(name: string, time: number, column: Column): boolean | "waits" {
     const open = this.open();
@@ -107,6 +101,8 @@ export class Completing {
       case "enter":
       case "tab":
         return this.enter(open, time);
+      case "escape": // nothing is drawn yet
+        return this.dismiss(), true;
       default:
         return false;
     }
@@ -259,7 +255,7 @@ function Menu(props: { readonly of: Completing; readonly open: Open }): JSX.Elem
     return s ? { left: `${s.left}px`, top: `${s.top}px`, "max-height": `${s.height}px` } : { visibility: "hidden" };
   };
   return (
-    <div ref={(element) => over("completing")((box = element))} class="completing" style={style()}>
+    <div ref={(element) => over("completing", () => props.of.dismiss(), (column) => props.of.open()?.column !== column)((box = element))} class="completing" style={style()}>
       <List id="completing" label={say(kinds[props.open.begun.what].label as "completing.pages")} entries={props.open.offers} marked={props.open.marked} mark={(to) => props.of.mark(to)} pick={(offer) => props.of.pick(offer)}>
         {(offer) => offer.line()}
       </List>

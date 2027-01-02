@@ -1,15 +1,15 @@
 // What shows with today, under its blocks (chapter 06): open tasks with a date, the queries of the settings; or in place of
 // all these what one page of the user's says, which arranges it. Nothing is written by looking, and what says nothing takes no room.
-import { createSignal, For, type JSX, onCleanup, Show as When } from "solid-js";
+import { createEffect, createRoot, createSignal, For, type JSX, onCleanup, Show as When } from "solid-js";
 import { unwrap } from "solid-js/store";
 import type { Answer, Asking, BlockId, Core, Name, OutlineRow, PageId, PageName as Page, Question, QueryText } from "../channel";
 import { say, sayCount } from "../speech";
-import { arrangesToday, type Part, sectionsOfToday } from "../surface";
+import { arrangesToday, type Part, sectionsOfToday, tasksOfPage } from "../surface";
 import { freePage } from "./arranged";
 import { isSameDay, onNewDay, today } from "./days";
 import { boxed, inText, More, PageName, underPage } from "./entries";
 import type { Frame, LeftBox } from "./frame";
-import { answerTo, once } from "./leading";
+import { answerTo, type Live, once } from "./leading";
 import { type Ahead, Answers, saysNothing, type Stands } from "./queries";
 import type { Giver, Under } from "./under";
 import "./today.css";
@@ -54,11 +54,23 @@ export class Today implements Giver {
   private readonly under: Under;
   private readonly undo: () => void;
   private asking: Asking | null = null;
+  private hasTaskLine = false;
   private way: (Way & { readonly page: PageId | null }) | null = null;
 
   constructor(under: Under) {
     this.under = under;
-    this.undo = onNewDay(() => this.begin());
+    const endsLine = createRoot((end) => {
+      createEffect(() => {
+        const { made, style } = under.frame.device.dress;
+        const has = made?.has_task_line === true && style === null;
+        if (has === this.hasTaskLine) return;
+        this.hasTaskLine = has;
+        under.changed();
+      });
+      return end;
+    });
+    const endsDay = onNewDay(() => this.begin());
+    this.undo = () => (endsLine(), endsDay());
     this.begin();
   }
 
@@ -93,10 +105,11 @@ export class Today implements Giver {
 
   parts(): Part[] {
     const parts = this.way?.parts() ?? [];
-    if (!parts.length) return [];
+    const tasks: Part[] = this.way && this.hasTaskLine ? [{ key: "tasks", box: underPage(boxed(0, () => <TaskLine core={this.under.core} page={this.under.page} />), true), shows: null, levels: null }] : [];
+    if (!parts.length) return tasks;
     // sections stand in boxes; the blocks of the page that arranges it do not, and are told from those of the day by a line
     const line: Part[] = this.way instanceof Arranged ? [{ key: "line", box: boxed(21, () => <hr class="today-line" />), shows: null, levels: null }] : [];
-    return [...line, ...parts, { key: "arrange", box: boxed(46, () => this.foot()), shows: null, levels: null }];
+    return [...tasks, ...line, ...parts, { key: "arrange", box: boxed(46, () => this.foot()), shows: null, levels: null }];
   }
   private foot(): JSX.Element {
     return (
@@ -107,6 +120,13 @@ export class Today implements Giver {
       </footer>
     );
   }
+}
+
+/** How many tasks of the page are open, and how many in progress; a theme may ask for it. Without any it takes no room. */
+function TaskLine(props: { readonly core: Core; readonly page: Page }): JSX.Element {
+  const [open, inProgress] = [false, true].map((areInProgress) => answerTo(props.core, () => ({ asks: theQuery(tasksOfPage(areInProgress), props.page), most: 0 }))) as [Live, Live];
+  const words = (): string => [open()?.more ? sayCount("today.open", open()!.more) : "", inProgress()?.more ? sayCount("today.inProgress", inProgress()!.more) : ""].filter(Boolean).join(" · ");
+  return <When when={words()}>{(words) => <p class="today-tasks">{words()}</p>}</When>;
 }
 
 /** The sections of Tine, and those of the settings. */

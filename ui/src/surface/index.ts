@@ -20,7 +20,7 @@ export { afterPaint, type DrawBox, type DrawSlot, type InSlot, type NameOfSlot, 
 export { begins, dayTitle, fits, holds, nameKey, pageName, propertyName, said } from "./near/near.js";
 /** The `id::` of a block: made from what stands in a page, and as it is written there. */
 export { givenId, idAsWritten } from "./near/near.js";
-export { arrangesToday, formulaLiteral, formulaName, formulaSource, looksWith, searchFor, searchText, sectionsOfToday } from "./near/near.js";
+export { arrangesToday, formulaLiteral, formulaName, formulaSource, looksWith, searchFor, searchText, sectionsOfToday, tasksOfPage } from "./near/near.js";
 export { whyReadOnly } from "./read-only";
 export { type Around, type Link, now, type Waiter, Window } from "./window";
 export type { Picture } from "./picture";

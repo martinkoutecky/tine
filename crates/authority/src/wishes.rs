@@ -13,8 +13,8 @@ use crate::sheet::Rounds;
 use crate::undo::{Kind, Way, is_only_leads};
 use acts::{
     Accepted, Answers, Back, Cause, Cursor, Edited, Erase, Hears, MayChange, NewAt, NewBlock, News, OfCore, Outcome,
-    Paste, PasteAt, Reason, Refused, Rename, RenamePage, Seek, Sender, Step, Told, Type, Uses, What, Who, Wish, World,
-    act, goes_without, has_own_text, lead_nowhere, links_lost, relink,
+    Paste, PasteAt, Reason, Refused, Rename, RenamePage, Seek, Sender, Step, Told, Type, Uses, What, Who, WhyThere,
+    Wish, World, act, goes_without, has_own_text, lead_nowhere, links_lost, relink,
 };
 use page::{Card, Directory, Kind as Language, becomes_head, closing, head_to_be, own_name, place_of, stands_so};
 use rules::{Block, BlockId, Change, Edit, Letters, Page, PageId, Pages, apply};
@@ -615,6 +615,11 @@ impl<W: Writer> Authority<W> {
         self.out.news.push((waiting.sender, News::Refused(refused.clone())));
         if let (What::Attach(attach), Reason::CalledOff) = (&waiting.wish.what, &refused.reason) {
             self.came_for_nothing(waiting.sender, &attach.files.iter().map(|file| file.number).collect::<Vec<_>>());
+        }
+        if let Reason::PlaceIsGone { files } = &refused.reason
+            && self.senders.done(waiting.sender).is_none()
+        {
+            files.iter().for_each(|file| self.tells_of_file(waiting.sender, file, WhyThere::PlaceIsGone));
         }
         if let Some((cause, press)) = waiting.as_cause().zip(waiting.press()) {
             self.out.news.push((press.plugin, News::Refused(refused.clone())));

@@ -303,7 +303,7 @@ export async function connect(): Promise<Core> {
     let rows = first;
     // Only the first answer belongs to this request. A later one can be hours away.
     const started = performance.now();
-    const kind = typeof question === "string" ? null : "Words" in question || "Names" in question ? "Search" : "Query" in question ? "Query" : "LinksTo" in question ? "References" : null;
+    const kind = typeof question === "string" ? null : "Words" in question || "ToLink" in question || "Names" in question ? "Search" : "Query" in question ? "Query" : "LinksTo" in question ? "References" : null;
     asked.set(number, (answer) => {
       asked.set(number, take);
       if (!answer) measure("AnswerFailed");

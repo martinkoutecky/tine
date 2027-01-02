@@ -35,7 +35,7 @@ import { markLinks } from "./missing";
 import { isSame, nameOfBlock, some } from "./names";
 import { Notices, reasonOf } from "./notices";
 import { menuElsewhere } from "./menu-elsewhere";
-import { clear, closeMenus, escape, handsOver, layers, onEscape, losesPlace, pointOf } from "./parts";
+import { clear, closeMenus, escape, handsOver, layers, losesPlace, pointOf } from "./parts";
 import { openLarge } from "./pictures";
 import { openPlaces } from "./places";
 import { runPrintSheet } from "./print-sheet";
@@ -256,7 +256,7 @@ const around: Around = {
   menuOfPicture: (column, aim, at) => all.menu("picture", say("picture.menu"), { column, aim }, pointOf(at)),
   large: (column, aim) => void openLarge(column, aim, frame, all),
   fileStays(file, why) {
-    const words = why === "Outside" ? say("picture.outside", { file }) : "NamedIn" in why ? say("picture.isUsed", { file, by: why.NamedIn }) : "Failed" in why ? say("picture.stays", { file, why: why.Failed }) : "BackAs" in why ? say("picture.backAs", { file, as: why.BackAs }) : say("picture.notBack", { file, why: why.NotBack });
+    const words = why === "Outside" ? say("picture.outside", { file }) : why === "PlaceIsGone" ? say("refused.PlaceIsGone", { files: file }) : "NamedIn" in why ? say("picture.isUsed", { file, by: why.NamedIn }) : "Failed" in why ? say("picture.stays", { file, why: why.Failed }) : "BackAs" in why ? say("picture.backAs", { file, as: why.BackAs }) : say("picture.notBack", { file, why: why.NotBack });
     notices.put(`file ${file}`, words);
   },
   menuInText: (column, at) => all.menu(column.selectedWords === null ? "text" : "words", say("text.menu"), { column }, pointOf(at)),
@@ -283,7 +283,7 @@ const around: Around = {
   begun: (column, begun) => completing.begun(column, begun),
   selected: (column, part) => selection.selected(column, part),
   menuKey: (name, time, column) => {
-    const taken = (name === "escape" ? escape(column) : completing.key(name, time, column)) || box?.key(name) === true || frame.entersGrid(name, column);
+    const taken = (name === "escape" && escape(column)) || completing.key(name, time, column) || box?.key(name) === true || frame.entersGrid(name, column);
     all.keys().beforeText(name, column, taken !== false);
     return taken;
   },
@@ -414,8 +414,6 @@ document.addEventListener("keydown", (e) => {
 
 wearsOwn(core.opening.styles, window, notices, () => writesStyles(core));
 resizesByWheel(frame);
-onEscape("completing", (column) => column !== undefined && completing.escape(column));
-onEscape("beside", (column) => frame.closeOver(column));
 // At the start `wears.js` has dressed the page before it was read, so who scrolls at once is held nowhere. But a page that is loaded anew in
 // its window was dressed as at the window's beginning.
 createRoot(() => createEffect(on(() => ({ ...device.dress }), (dress, before) => {

@@ -119,6 +119,23 @@ fn on_one_page_only() {
     assert_eq!(said(&graph, &now[0]), ["b: wet soil", "b: soil"], "also when it follows the changes");
 }
 
+/// Chapter 04: what `((` offers can be linked to, and the block one writes in holds the words too.
+#[test]
+fn blocks_to_link_to() {
+    let mut graph = Small::of(&[
+        ("pages/a.md", "about:: dry soil\n\n- dry soil\n- see soil dry"),
+        ("pages/b.md", "- dry\n- wet soil"),
+    ]);
+    let but = graph.page("pages/a.md").unwrap().row()[2].id;
+    let asks = |graph: &Small| {
+        let question = Question::ToLink { typed: "soil dry".into(), but };
+        said(graph, &graph.ask(&mut Lists::default(), &question))
+    };
+    assert_eq!(asks(&graph), ["a: dry soil"]);
+    graph.write("pages/b.md", "- dry, but good soil\n- wet soil");
+    assert_eq!(asks(&graph).len(), 2);
+}
+
 #[test]
 fn where_the_sought_words_stand() {
     let first = |text: &str, typed: &str| {

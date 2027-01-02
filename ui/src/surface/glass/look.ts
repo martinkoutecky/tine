@@ -342,23 +342,24 @@ class Above extends WidgetType {
   private readonly kind: "space" | "title" | "only-read";
   private readonly words: string;
   private readonly offers: readonly Offer[];
-  private readonly isDay: boolean;
-  constructor(kind: "space" | "title" | "only-read", words: string, offers: readonly Offer[] = [], isDay = false) {
+  private readonly day: readonly string[];
+  /** `day`: the classes of a title that is one. */
+  constructor(kind: "space" | "title" | "only-read", words: string, offers: readonly Offer[] = [], day: readonly string[] = []) {
     super();
     this.kind = kind;
     this.words = words;
     this.offers = offers;
-    this.isDay = isDay;
+    this.day = day;
   }
   override eq(other: Above): boolean {
-    return other.kind === this.kind && other.words === this.words && other.isDay === this.isDay && areSameOffers(this.offers, other.offers);
+    return other.kind === this.kind && other.words === this.words && `${other.day}` === `${this.day}` && areSameOffers(this.offers, other.offers);
   }
   override toDOM(): HTMLElement {
     const box = document.createElement(this.kind === "title" ? "h1" : "div");
     box.className = this.kind;
     if (this.kind === "title") {
       if (this.words) box.dataset["title"] = this.words;
-      box.classList.toggle("day", this.isDay);
+      box.classList.add(...this.day);
       const words = document.createElement("span"); // before it there may be an icon
       words.className = "words";
       words.dataset["words"] = this.words; // drawn by the style sheet, as it is no text of the page
@@ -499,7 +500,7 @@ const headings = (asked: Asked): Extension => [
       const isNamed = s.isNamed === true;
       if (title && row && !isNamed) above.push(new Above("space", ""));
       if (readOnly) above.push(new Above("only-read", readOnly));
-      if (title && !(isNamed && !s.offers.length)) above.push(new Above("title", isNamed ? "" : title, s.offers, s.isDay && !isNamed));
+      if (title && !(isNamed && !s.offers.length)) above.push(new Above("title", isNamed ? "" : title, s.offers, !s.isDay || isNamed ? [] : s.isToday ? ["day", "today"] : ["day"]));
       if (over) above.push(boxes.above(over.name, over.draw));
       between.begins(row, ...above);
       above = [];

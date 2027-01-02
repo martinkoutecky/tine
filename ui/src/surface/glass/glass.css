@@ -204,7 +204,7 @@ html:not(.outline-right) .cm-content .row[dir="rtl"], .outline-right .cm-content
 .row.table table { width: 100%; border-collapse: collapse; font-size: var(--small); line-height: 26px; }
 /* the first is the head */
 .row.table tr:nth-child(odd):has(td) { background: var(--side); }
-.row.table :is(td, th) { padding: 6px 8px; text-align: start; vertical-align: top; white-space: pre-wrap; overflow-wrap: break-word; min-width: 1.5em; height: calc(var(--table-row) - 12px); }
+.row.table :is(td, th) { padding: 6px 8px; text-align: start; vertical-align: top; white-space: pre-wrap; word-break: normal; overflow-wrap: break-word; min-width: 1.5em; height: calc(var(--table-row) - 12px); }
 .row.table th { height: calc(var(--table-head) - 22px); padding-block: 10px; border-bottom: 2px solid var(--line); font-weight: 400; }
 .row.table .Left { text-align: left; }
 .row.table .Center { text-align: center; }
@@ -344,6 +344,14 @@ html:not(.outline-right) .cm-content .row[dir="rtl"], .outline-right .cm-content
 .title > .words { overflow-wrap: break-word; max-width: max(100% - var(--after-words) - 2 * var(--sign) - var(--between) - var(--before, 0px), min(100% - var(--before, 0px), 5em)); }
 .title.day { --after-day: calc(var(--day-icon) * 6 / 11); --before: calc(var(--day-icon) + var(--after-day)); }
 .title.day > .words { flex-shrink: 0; }
+/* a theme made by others may have today in the middle: what stands beside the words takes no room there, and both sides the same */
+:root[data-made_days] .title.today::before { flex: 1 1 0; background: none; }
+:root[data-made_days] .title.today:not(:has(> .offer))::after { content: ""; flex: 1 1 0; }
+:root[data-made_days] .title.today:has(> .offer)::before { padding-inline: 8px; }
+:root[data-made_days] .title.today:has(> .offer ~ .offer)::before { flex-grow: 2; padding-inline: 16px; }
+:root[data-made_days] .title.today > .of-title { position: relative; inset-inline-start: var(--after-words); margin-inline: 0 calc(-1 * var(--sign)); }
+:root[data-made_days] .title.today > .of-title + .of-title { inset-inline-start: calc(var(--after-words) + var(--sign) + var(--between)); }
+:root[data-made_days] .title.today > .offer { max-width: none; text-align: end; }
 .title.day > .of-title { flex-shrink: 1; min-width: 0; }
 .title > .words::before { content: attr(data-words); }
 /* small and apart from the words, so that nobody hits it who means a text */

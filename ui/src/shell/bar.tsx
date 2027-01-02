@@ -88,7 +88,7 @@ function Buttons(props: { readonly now: Selected; readonly do: Do }): JSX.Elemen
     return s ? { left: `${s.left}px`, top: `${s.top + (s.up ? 0 : 6)}px` } : { visibility: "hidden" };
   };
   return (
-    <div ref={(element) => over("bar")((box = element))} class="bar" role="toolbar" aria-label={say("bar.name")} style={style()} onMouseDown={(e) => e.preventDefault()}>
+    <div ref={(element) => over("bar", null)((box = element))} class="bar" role="toolbar" aria-label={say("bar.name")} style={style()} onMouseDown={(e) => e.preventDefault()}>
       <For each={buttons}>{([picture, name]) => <IconButton of={picture} {...props.do.button(name, { column: props.now.column })} />}</For>
       <IconButton of="colour" words={say("bar.colour")} does={(e) => colours(e.currentTarget)} />
     </div>

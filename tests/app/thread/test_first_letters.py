@@ -52,3 +52,20 @@ def test_a_command_in_a_new_window_before_any_click(apps, is_there):
     app.press("ctrl+k")
     app.wait(lambda: other.value(".picker input") == "", "the box to search in, there")
     assert app.main.value(".picker input") is None
+
+
+def test_a_page_that_comes_takes_the_keys_from_a_list_for_a_moment(apps):
+    """it is drawn and busy meanwhile, and his letter comes before the list has them again"""
+    app = start(apps, {JOURNAL: "- one\n"})
+    end_of(app.main, "one")
+    app.press("ctrl+k")
+    app.wait(lambda: app.main.value(".picker input") == "", "the box to search in")
+    app.type("a")
+    app.main.js("""void setTimeout(() => {
+        document.querySelector(".cm-content").focus();
+        for (const begun = performance.now(); performance.now() - begun < 500; );
+    }, 200)""")
+    time.sleep(0.4)
+    app.type("bc")
+    app.wait(lambda: app.main.value(".picker input") == "abc", "every letter is in the list")
+    has(app, ["one"])

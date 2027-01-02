@@ -298,6 +298,12 @@ export class Do {
     column.presses(keys);
     return true;
   }
+  /** What lies over the window gives the keys back to this, and words that are nobody's. */
+  readonly behind = {
+    back: (): void => this.frame.focus(),
+    presses: (key: WaitingKey): boolean => this.presses([key]),
+    offers: (words: string): void => this.frame.window.around.homeless(words),
+  };
 
   /** Goes where a link leads. */
   follow(link: Link | null, how: How): boolean {

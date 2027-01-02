@@ -5,3 +5,5 @@
 .today-foot > button:hover { color: var(--text); }
 .upcoming > .fold { width: 18px; color: var(--faint); }
 .names-under.upcoming > .none { display: inline; padding-block: 0; padding-inline: 0.5em 0; }
+.today-tasks { margin: 4px 0; color: var(--quiet); font-size: var(--small); }
+:root[data-made_days] .today-tasks { text-align: center; }
