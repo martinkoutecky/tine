@@ -121,6 +121,7 @@ NOT_HERE = {
     "still_rows": "new on 1 January: gets its row after ten steady runs under load",
     "day_keys": "new on 2 January: gets its row after ten steady runs under load",
     "field": "new on 1 January: gets its row after ten steady runs under load",
+    "closing": "every small window in each of its endings: minutes; runs beside",
     "escape": "opens and closes what every command opens: minutes; runs beside",
     "fields": "new on 1 January: gets its row after ten steady runs under load",
     "apart": "needs strace (perf/composition/input-methods.sh); runs beside",

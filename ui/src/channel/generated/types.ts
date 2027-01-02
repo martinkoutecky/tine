@@ -2374,7 +2374,7 @@ asks_here: boolean,
  */
 asks_nothing: boolean, };
 
-export type Question = { "Names": { typed: string, } } | { "Named": { names: Array<PageName>, } } | { "Endings": { names: Array<PageName>, } } | { "BlocksOf": { ids: Array<GivenId>, } } | { "TemplateNamed": { name: string, } } | { "Quotes": { ids: Array<GivenId>, } } | { "Outline": OutlineOf } | { "Pages": { under: PageName | null, } } | { "Around": { page: PageName, } } | { "Days": { today: Day, ahead: boolean, } } | { "Words": { typed: string, on: PageId | null, } } | { "LinksTo": { page: PageName, words: string, filters: Filters | null, } } | { "BesideLinksTo": { page: PageName, words: string, filters: Filters | null, typed: string, } } | { "Mentions": { page: PageName, words: string, filters: Filters | null, } } | { "BesideMentions": { page: PageName, words: string, filters: Filters | null, typed: string, } } | { "RefersTo": { id: GivenId, } } | { "Properties": { typed: string, } } | { "Values": { of: string, typed: string, } } | "Kinds" | { "Query": AskedQuery } | { "Building": [AskedQuery, Building] } | { "QueryAsText": AskedQuery } | { "InColumn": [AskedQuery, PropertyName] } | { "Take": Take } | { "Print": PrintPage };
+export type Question = { "Names": { typed: string, } } | { "Named": { names: Array<PageName>, } } | { "Endings": { names: Array<PageName>, } } | { "BlocksOf": { ids: Array<GivenId>, } } | { "TemplateNamed": { name: string, } } | { "Quotes": { ids: Array<GivenId>, } } | { "Outline": OutlineOf } | { "Pages": { under: PageName | null, } } | { "Around": { page: PageName, } } | { "Days": { today: Day, ahead: boolean, } } | { "Words": { typed: string, on: PageId | null, } } | { "ToLink": { typed: string, but: BlockId, } } | { "LinksTo": { page: PageName, words: string, filters: Filters | null, } } | { "BesideLinksTo": { page: PageName, words: string, filters: Filters | null, typed: string, } } | { "Mentions": { page: PageName, words: string, filters: Filters | null, } } | { "BesideMentions": { page: PageName, words: string, filters: Filters | null, typed: string, } } | { "RefersTo": { id: GivenId, } } | { "Properties": { typed: string, } } | { "Values": { of: string, typed: string, } } | "Kinds" | { "Query": AskedQuery } | { "Building": [AskedQuery, Building] } | { "QueryAsText": AskedQuery } | { "InColumn": [AskedQuery, PropertyName] } | { "Take": Take } | { "Print": PrintPage };
 
 /**
  * The properties whose lines no row shows, also while one writes there: what programs keep for themselves, and these besides (P9).
@@ -3518,7 +3518,7 @@ export type WhyNotInCell = "Changed" | "Gone" | "OnlyShown" | "TwoValues" | "Rea
 
 export type WhyNotRun = "NotKnown" | "DoesNotFit" | "NotWhole" | "TooDeep" | "NotBuilt";
 
-export type WhyThere = { "NamedIn": string } | "Outside" | { "Failed": string } | { "BackAs": string } | { "NotBack": string };
+export type WhyThere = { "NamedIn": string } | "Outside" | { "Failed": string } | "PlaceIsGone" | { "BackAs": string } | { "NotBack": string };
 
 /**
  * What somebody did, never what came of it, with its targets as he saw them (C2, W2).

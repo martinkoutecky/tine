@@ -5,9 +5,11 @@ import type { Begun, Chosen, Found, Hit, Name, Opens, PageName, Placeholder, Que
 import { inEnglish, type Key, say } from "../speech";
 import { begins, BOXES, fits, givenId, holds, nameKey, pageName, propertyName, said } from "../surface";
 import type { AnyName } from "./commands";
+import { Marked } from "./entries";
 import { type Named, named, NameLine } from "./name-line";
 import { isOnlyShown, isSamePage } from "./names";
 import { slashLines } from "./slash";
+import "./offers.css";
 
 /** One line of the menu. */
 export interface Offer {
@@ -95,8 +97,8 @@ function names(label: Key, into: (name: PageName) => Chosen, whenEmpty: 0 | -1):
 
 const blocks: Kind = {
   label: "completing.blocks",
-  question: ({ typed }) => (typed.trim() ? { Words: { typed, on: null } } : null),
-  offers({ from }, { found }) {
+  question: ({ typed, from }) => (typed.trim() ? { ToLink: { typed, but: from.block } } : null),
+  offers(_, { found }) {
     const sections = found && "Blocks" in found ? found.Blocks : [];
     const offer = (hit: Hit, page: (typeof sections)[number]): Offer => ({
       key: String(hit.block),
@@ -105,13 +107,14 @@ const blocks: Kind = {
       isOwn: false,
       line: () => (
         <>
-          <span>{hit.words}</span>
+          <span class="says">
+            <Marked hit={hit} />
+          </span>
           <span class="note">{said(page.name)}</span>
         </>
       ),
     });
-    // the block that is written in holds the words too
-    return sections.flatMap((page) => page.blocks.filter((hit) => hit.block !== from.block && hit.words.trim()).map((hit) => offer(hit, page)));
+    return sections.flatMap((page) => page.blocks.filter((hit) => hit.words.trim()).map((hit) => offer(hit, page)));
   },
   first: (_, offers) => (offers.length ? 0 : -1),
 };

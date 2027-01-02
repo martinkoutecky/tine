@@ -99,7 +99,7 @@ function Choosing({ all, close }: { readonly all: Do; readonly close: () => void
     const { split: from, tab } = frameHere();
     const split = frame.now.splits[at]!;
     if (name === "enter") return done(() => frame.goInto(split));
-    if (name === "shift+enter") return done(() => (split === from ? frame.focus() : frame.moveTab(from, from.tabs.indexOf(tab), split, split.tabs.length)));
+    if (name === "shift+enter") return done(() => (split === from ? frame.goInto(split) : frame.moveTab(from, from.tabs.indexOf(tab), split, split.tabs.length)));
     if (name === "space") return done(() => frame.fillWindow(split));
     if (name === "delete" || name === "backspace") return done(() => frame.closeSplit(split));
     return false;

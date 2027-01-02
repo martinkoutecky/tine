@@ -76,6 +76,12 @@ pub enum Question {
         typed: String,
         on: Option<PageId>,
     },
+    /// Blocks with these words, sought as in `Words`, to which a link can lead: not the head of a page, and not this one, in
+    /// which the link is being written.
+    ToLink {
+        typed: String,
+        but: BlockId,
+    },
     /// Blocks on other pages that link to this one by any of its names. `words` as in `Words`; `filters`: `None`, those that
     /// the page itself says. Only blocks whose entry fits: the block with all under it and all it stands under, and the name
     /// of its page (Q32).

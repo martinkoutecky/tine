@@ -385,7 +385,12 @@ impl Reader<'_> {
             }
             at = self.blanks(end);
         }
-        let kind = look_of(&self.text[name_from..name_from + len], style)?;
+        let name = &self.text[name_from..name_from + len];
+        if name.eq_ignore_ascii_case("br") && self.text[at..].starts_with(']') {
+            found.push((self.place(from..at + 1), MarkKind::Shown("\n".into()))); // a new line, also in the cell of a table
+            return Some(at + 1);
+        }
+        let kind = look_of(name, style)?;
         if kind == Some(MarkKind::Quote) && depth > 0 {
             return None;
         }

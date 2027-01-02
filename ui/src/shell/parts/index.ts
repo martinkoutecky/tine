@@ -12,5 +12,5 @@ export { type Choice, choiceOf, type Entry } from "./entry";
 export { openPicker, type Picking } from "./picker";
 export { begins, keepsSteps, undoes } from "./undoing";
 export { WrittenLine } from "./written";
-export { escape, isUnder, onEscape, over } from "./over";
+export { escape, isUnder, opensHere, over } from "./over";
 export { type Box, boxOf, excludeFromRoom, placeAt, pointOf, room, type Spot } from "./place";

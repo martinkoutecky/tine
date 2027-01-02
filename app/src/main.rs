@@ -260,7 +260,11 @@ fn choose_save(
     _: &str,
     finish: impl Fn(&Webview, Option<std::path::PathBuf>) + Send + 'static,
 ) {
-    let asked = rfd::AsyncFileDialog::new().set_title(save).set_file_name(file_name);
+    let mut asked = rfd::AsyncFileDialog::new().set_title(save).set_file_name(file_name);
+    // then the system puts it behind a name that he types without it
+    if let Some(ends) = Path::new(file_name).extension().and_then(|ends| ends.to_str()) {
+        asked = asked.add_filter(ends.to_uppercase(), &[ends]);
+    }
     let asked = asked.set_parent(&window.window()).save_file();
     let own = window.clone();
     tauri::async_runtime::spawn(async move {
@@ -872,9 +876,34 @@ fn comes_back_when_dead(window: &Webview) -> tauri::Result<()> {
         });
     })
 }
-#[cfg(not(target_os = "linux"))]
+#[cfg(windows)]
+fn comes_back_when_dead(window: &Webview) -> tauri::Result<()> {
+    let own = window.clone();
+    window.with_webview(move |view| {
+        if let Err(why) = desk::view::when_dead(&view.controller(), move || has_died(&own)) {
+            eprintln!("tine: nobody hears of it if the process of a page ends: {why}");
+        }
+    })
+}
+/// All of them are heard at one place (`has_died` in `main`).
+#[cfg(target_os = "macos")]
 fn comes_back_when_dead(_: &Webview) -> tauri::Result<()> {
     Ok(())
+}
+#[cfg(not(target_os = "linux"))]
+fn has_died(window: &Webview) {
+    let own = window.clone();
+    // when the web view has done with telling it
+    tauri::async_runtime::spawn(async move {
+        let app = own.app_handle().clone();
+        let _ = app.run_on_main_thread(move || {
+            eprintln!("tine: the process of a page has ended");
+            // neither a reader nor a plugin is one of its windows
+            if let Some(died) = of(&own, Windows::died) {
+                let _ = comes_back(&own, died, "");
+            }
+        });
+    });
 }
 
 fn comes_back(window: &Webview, died: Died, why: &str) -> tauri::Result<()> {
@@ -1160,7 +1189,10 @@ fn main() -> ExitCode {
     let seen = views.clone();
     let builder = tauri::Builder::default();
     #[cfg(target_os = "macos")]
-    let builder = builder.menu(menu::bar).on_menu_event(|app, event| menu::chosen(app, &event));
+    let builder = builder
+        .menu(menu::bar)
+        .on_menu_event(|app, event| menu::chosen(app, &event))
+        .on_web_content_process_terminate(has_died);
     let app = builder
         .manage(all.clone())
         .manage(views.clone())

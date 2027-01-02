@@ -162,7 +162,7 @@ def test_renamed_and_deleted_while_it_sleeps(apps):
     opens(app, w, "Draft")
     w.click(".side.left", text="Draft", button=3)
     w.click("[role=menu]", text="Rename page…")
-    app.wait(lambda: "Rename Draft" in w.text("[role=dialog]"), "it asks")
+    app.wait(lambda: "Rename Draft" in (w.text("[role=dialog]") or ""), "it asks")
     w.type("Sketch/Draft")
     w.press("Return")
     app.wait(lambda: any("Sketch" in str(p) for p in app.graph.rglob("*.md")), "renamed")

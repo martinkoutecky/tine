@@ -77,6 +77,22 @@ def test_after_a_column_is_renamed_he_writes_where_he_wrote(apps):
     says(app, ("after", "after one"), *wanted[1:])
 
 
+def test_what_he_types_behind_the_new_name_is_no_part_of_it(apps, tmp_path):
+    """before it is done the core is asked who has the name already, and that takes as long as it takes"""
+    gate = tmp_path / "gate"
+    app = boot(apps, apps.graph({JOURNAL: WORK}), TINE_TEST_HELD_ASKED=f'"lead":{gate}')
+    w = app.main
+    app.wait(lambda: w.js("document.querySelectorAll('.answer-table tbody tr').length") > 0, "the table")
+    end_of(w, "after")
+    w.type(" one")
+    rename(app, w, "owner", "lead")
+    w.type(" two")
+    time.sleep(1)
+    assert "owner:: Ivo" in app.read(JOURNAL), "it is still asked"
+    gate.write_text("")
+    says(app, ("after", "after one two"), ("owner:: Ivo", "lead:: Ivo"), ("owner:: Ada", "lead:: Ada"), ("owner:: Eva", "lead:: Eva"))
+
+
 @pytest.mark.parametrize("way", ["Rename", "Escape", "row", "New column", "button"])
 def test_what_opens_over_a_table_gives_the_keys_back(apps, way):
     app, w = begin(apps)

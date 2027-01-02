@@ -1407,7 +1407,7 @@ export const en = {
   "picture.outside": "{file} stays: it lies in a folder outside these notes, which others may use too.",
   "picture.pull": "Pull to make it larger or smaller",
   "picture.removeAsk": "Remove {name}?",
-  "picture.removeText": "It goes out of the text here, and its file goes to the trash unless another note uses it.",
+  "picture.removeText": "It goes out of the text here. Its file goes to the trash, unless another note uses it or it lies in a folder outside these notes.",
   "picture.removeYes": "Remove the picture and its file",
   "picture.smaller": "Smaller (−)",
   "picture.stays": "{file} could not be moved to the trash and stays: {why}",

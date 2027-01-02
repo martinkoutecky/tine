@@ -241,6 +241,9 @@ fn quotes_boxes_lists_and_lines() {
             "{Bold words} and {Colored(Colours { letters: Some(red), ground: None, line: None }) red{Italic too}}",
         ),
         ("a [:b.mine \"words\"] b", "a {Bold words} b"),
+        // a new line, as in Logseq, which shows `<br>` as it stands
+        ("one[:br]two [:i \"a\" [:br] \"b\"] <br> c", "one<\n>two {Italic a<\n>b} <br> c"),
+        ("| a |\n|---|\n| x[:br]y |", "{Table { head: true, sides: [None] } {Cell | a }|\n|---|\n{Cell | x<\n>y }|}"),
         ("<blockquote>\na <b>b</b>\n</blockquote>", "{Quote \na {Bold b}\n}"),
         ("a <blockquote>b</blockquote>", "a <blockquote>b</blockquote>"),
         ("[:script \"x\"]", "[:script \"x\"]"),

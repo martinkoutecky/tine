@@ -204,7 +204,7 @@ html:not(.outline-right) .cm-content .row[dir="rtl"], .outline-right .cm-content
 .row.table table { width: 100%; border-collapse: collapse; font-size: var(--small); line-height: 26px; }
 /* the first is the head */
 .row.table tr:nth-child(odd):has(td) { background: var(--side); }
-.row.table :is(td, th) { padding: 6px 8px; text-align: start; vertical-align: top; white-space: pre-wrap; overflow-wrap: break-word; min-width: 1.5em; height: calc(var(--table-row) - 12px); }
+.row.table :is(td, th) { padding: 6px 8px; text-align: start; vertical-align: top; white-space: pre-wrap; word-break: normal; overflow-wrap: break-word; min-width: 1.5em; height: calc(var(--table-row) - 12px); }
 .row.table th { height: calc(var(--table-head) - 22px); padding-block: 10px; border-bottom: 2px solid var(--line); font-weight: 400; }
 .row.table .Left { text-align: left; }
 .row.table .Center { text-align: center; }

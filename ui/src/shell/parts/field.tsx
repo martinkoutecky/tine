@@ -7,7 +7,8 @@ import { say } from "../../speech";
 import { nameOf, writesIn } from "../../surface";
 import { over } from "./over";
 import { IconButton } from "./icon";
-import { type Back, lay, Layers, layers } from "./layers";
+import { type Back, goesBack } from "./back";
+import { lay, Layers, layers } from "./layers";
 import { begins } from "./undoing";
 import "./field.css";
 
@@ -152,7 +153,6 @@ const [stands, setStands] = createSignal(true);
 /** Who takes them, as it is now. */
 const ownerOf = ({ to }: Gone): Owner | null => (isHandedOver() || !stands() ? null : to);
 let offers = (_: string): void => {};
-let goesBack = (): void => {};
 /** Where they were to go they can't, and nothing in sight tells him. */
 export const givesBack = (words: string): void => offers(words);
 
@@ -256,7 +256,7 @@ function takesNext(label: string, words = "", how: Pick<Gone, "isAfter"> = { isA
 export function Above(props: Back & { readonly offers: (words: string) => void }): JSX.Element {
   return (
     <>
-      <Writing {...props} />
+      <Writing offers={props.offers} />
       <Layers presses={props.presses} back={() => {
         const one = gone();
         if (!one) props.back();
@@ -266,8 +266,8 @@ export function Above(props: Back & { readonly offers: (words: string) => void }
     </>
   );
 }
-function Writing(props: { readonly offers: (words: string) => void; readonly back: () => void }): JSX.Element {
-  [offers, goesBack] = [props.offers, props.back];
+function Writing(props: { readonly offers: (words: string) => void }): JSX.Element {
+  offers = props.offers;
   const id = createUniqueId();
   return (
     <Show when={gone()} keyed>
@@ -283,12 +283,10 @@ function Writing(props: { readonly offers: (words: string) => void; readonly bac
           one.editor?.close();
           its?.drops?.();
           if (isSeen() && words.trim()) offers(words);
-          props.back();
         };
         const key = (e: KeyboardEvent): void => {
-          if (!("value" in element) || e.target !== element || e.isComposing || e.keyCode === 229 || !/^(escape|enter|(shift\+)?tab)$/.test(nameOf(e))) return;
+          if (!("value" in element) || e.target !== element || e.isComposing || e.keyCode === 229 || !/^(enter|(shift\+)?tab)$/.test(nameOf(e))) return;
           e.preventDefault();
-          if (e.key === "Escape") return closes();
           // and it keeps the keys: his next letters are for no block that he hasn't chosen
           hands(one, element.value);
           setHandedOver(true);
@@ -309,7 +307,7 @@ function Writing(props: { readonly offers: (words: string) => void; readonly bac
         };
         const place = at && { left: `${Math.max(8, Math.min(at.left, innerWidth - 360))}px`, top: `${Math.max(8, Math.min(at.top, innerHeight - 140))}px` };
         return (
-          <section ref={over("writing")} class="writing" classList={{ unseen: !isSeen() }} style={place ?? {}} onKeyDown={key} onInput={writes} onFocusOut={goes}>
+          <section ref={over("writing", closes, () => one.editor !== undefined)} class="writing" classList={{ unseen: !isSeen() }} style={place ?? {}} onKeyDown={key} onInput={writes} onFocusOut={goes}>
             <p id={id}>{say(isHandedOver() || one.isAfter ? "field.after" : one.editor ? "field.goneBlock" : ownerOf(one) ? "field.goneKnown" : "field.gone", { label })}</p>
             {element}
             <IconButton of="close" words={say("field.close")} does={closes} />

@@ -3,8 +3,8 @@
 ; A file that can't be written is tried again or ends it: a program of two versions helps nobody
 AllowSkipFiles off
 
-; Nothing can be written over a program that runs. Tauri would let Windows end it, and the library below Tine then leaves at once, whatever
-; is not saved yet. So its windows are asked to close, as by their cross, after which Tine saves and ends; it is never killed.
+; Nothing can be written over a program that runs. Tauri would let Windows end it, by force if it takes long or has a
+; question open. So its windows are asked to close, as by their cross, after which Tine saves and ends; it is never killed.
 !macro TineIsClosed
   Push $0 ; half seconds since the windows were asked
   Push $1 ; whether he has said yes

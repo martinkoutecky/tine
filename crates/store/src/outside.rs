@@ -303,7 +303,8 @@ pub fn socket_folder(ours: &str, drawers: &Path) -> Result<PathBuf> {
     /// Of the 103 bytes that macOS takes, without the longest of our names.
     const MOST: usize = 103 - "/ffffffff-ffffffffffffffff".len();
     if cfg!(target_os = "macos") && folder.as_os_str().len() > MOST {
-        folder = std::env::temp_dir().join(ours);
+        // not the program's bare name: by that the system itself makes a folder there, which others may read
+        folder = std::env::temp_dir().join(format!("{ours}-run"));
     }
     private_folder(&Machine::default(), &folder)?;
     Ok(folder)

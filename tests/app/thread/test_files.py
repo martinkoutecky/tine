@@ -356,6 +356,26 @@ def test_a_window_goes_and_its_file_comes(apps, tmp_path):
     assert app.close() == 0
 
 
+def test_a_window_goes_and_then_the_row_of_its_file(apps, tmp_path):
+    """nothing links to it when it comes, and the window that is left says where it lies"""
+    app = start(apps, "- first\n- second\n")
+    second = second_window(app)
+    end_of(second, "first")
+    slow(app, tmp_path / "a.mp4")
+    second.type(" since")
+    second.close()
+    app.wait(lambda: len(app.windows()) == 1, "it goes at once")
+    app.main.activate()
+    has(app, ["first since", "second"])
+    end_of(app.main, "since")
+    app.press("Escape", "Delete")
+    has(app, ["second"])
+    comes(tmp_path / "a.mp4")
+    says(app, "assets/a.mp4", "nothing links to it")
+    assert set(assets(app)) == {"a.mp4"}
+    looks(app, "told-in-the-other-window")
+
+
 def test_the_last_window_waits_for_the_file_of_another(apps, tmp_path):
     app = start(apps, "- first\n")
     closes_beside(app, tmp_path)

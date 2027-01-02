@@ -161,7 +161,6 @@ function Bar(props: { readonly frame: Frame; readonly do: Do }): JSX.Element {
   const onKey = (e: KeyboardEvent): void => {
     const inOther = e.target !== field && e.target instanceof HTMLInputElement && e.target.type === "text";
     const does: Readonly<Record<string, () => void>> = {
-      escape: closeFind,
       enter: inOther ? replaceOne : () => stepFind(1),
       "shift+enter": () => stepFind(-1),
       "go/electron-jump-to-the-next": () => stepFind(1),
@@ -178,7 +177,7 @@ function Bar(props: { readonly frame: Frame; readonly do: Do }): JSX.Element {
     act();
   };
   return (
-    <div ref={(element) => over("find")((bar = element))} class="find-bar" classList={{ low: isLow() }} role="search" aria-label={say("find.name")} onKeyDown={onKey}>
+    <div ref={(element) => over("find", closeFind)((bar = element))} class="find-bar" classList={{ low: isLow() }} role="search" aria-label={say("find.name")} onKeyDown={onKey}>
       <TextField ref={field} type="text" label={say("find.words")} placeholder={say("find.words")} value={typed()} spellcheck={false} onInput={(e) => type(e.currentTarget.value)} />
       <Show when={replaces()}>
         <TextField type="text" label={say("find.with")} placeholder={say("find.with")} value={other()} spellcheck={false} onInput={(e) => setOther(e.currentTarget.value)} />

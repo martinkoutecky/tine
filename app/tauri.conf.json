@@ -27,6 +27,8 @@
       "nsis": {
         "installMode": "currentUser",
         "installerHooks": "../tools/package/installer.nsh",
+        "languages": ["English"],
+        "customLanguageFiles": { "English": "../tools/package/installer-english.nsh" },
         "installerIcon": "icons/icon.ico",
         "uninstallerIcon": "icons/icon.ico",
         "sidebarImage": "../tools/package/installer-side.bmp",

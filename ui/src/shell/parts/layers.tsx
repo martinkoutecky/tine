@@ -1,7 +1,8 @@
 // What lies over the window: menus, small windows, dialogs, one above the other. While there is one, no key reaches what is
 // behind it; Escape closes the topmost only, and afterwards the focus is where it was (chapter 18).
 import { createSignal, For, type JSX, onCleanup, onMount, type Accessor } from "solid-js";
-import { isLetter, nameOf, type WaitingKey } from "../../surface";
+import { isHeld, isLetter, nameOf, type WaitingKey } from "../../surface";
+import { type Back, closing, goesBack, isDrawn, isNowhere, liesOver, presses } from "./back";
 import { over } from "./over";
 import { Retry } from "./retry";
 import { type Box, placeAt, room, wholeRoom, type Spot } from "./place";
@@ -66,12 +67,7 @@ function close(from: number, by?: "escape" | "beside", until = Infinity): void {
   const first = going[0];
   if (!first) return;
   spent = down;
-  const inside = going.some((l) => elements.get(l.number)?.contains(document.activeElement));
-  setAll((l) => l.filter((x) => !going.includes(x)));
-  if (inside || document.activeElement === document.body) {
-    if (first.before instanceof HTMLElement && first.before !== document.body) first.before.focus({ preventScroll: true });
-    if (document.activeElement !== first.before) all().length ? lay.again() : goesBack(); // it has gone meanwhile
-  }
+  closing(going.map((l) => elements.get(l.number)), first.before, () => void setAll((l) => l.filter((x) => !going.includes(x))));
   for (const l of going.reverse()) l.closed?.(by);
 }
 
@@ -120,17 +116,8 @@ export const lay = {
   },
 };
 
-export interface Back {
-  /** The keys go to where the user is. */
-  readonly back: () => void;
-  /** This one came before they were there. False: nobody there takes it. */
-  readonly presses: (key: WaitingKey) => boolean;
-}
-let goesBack = (): void => {};
-let presses = (_: WaitingKey): boolean => false;
 /** What is still to be looked at after his last key or click. True: the keys go elsewhere now. */
 let looks: (() => boolean) | null = null;
-const isDrawn = (element: Element): boolean => element.isConnected && element.checkVisibility();
 
 /**
  * After what he has done the keys are somewhere: if what had them has gone by it, or he has pressed Escape and is in no text, they go to
@@ -138,7 +125,9 @@ const isDrawn = (element: Element): boolean => element.isConnected && element.ch
  * looked at first.
  */
 function looksAfter(e: KeyboardEvent | MouseEvent): void {
-  const had = document.activeElement;
+  const focused = document.activeElement;
+  // on a Mac a button that the mouse presses doesn't get the focus
+  const had = focused === document.body && e instanceof MouseEvent && e.target instanceof Element ? e.target.closest("button") : focused;
   const isEscape = e instanceof KeyboardEvent && nameOf(e) === "escape";
   if (!had || had === document.body || (e instanceof KeyboardEvent && isLetter(e))) return;
   const isOfText = had.matches("input, textarea, select") || (had instanceof HTMLElement && had.isContentEditable);
@@ -147,26 +136,47 @@ function looksAfter(e: KeyboardEvent | MouseEvent): void {
     looks = null;
     const now = document.activeElement;
     if (all().length || !document.hasFocus() || now === null) return false;
-    const isNowhere = (now === document.body && !isDrawn(had)) || (isEscape && !isOfText && (now === document.body || (now === had && now.matches("button, [role=button], summary"))));
-    if (isNowhere) goesBack();
-    return isNowhere;
+    const isLost = (isNowhere(now) && !isDrawn(had)) || (isEscape && !isOfText && (now === document.body || (now === had && now.matches("button, [role=button], summary"))));
+    if (isLost) goesBack();
+    return isLost;
   };
   looks = look;
   setTimeout(look);
 }
 
-/** What he types behind a press that is still out. `isAccepted`: if that has closed what he typed in, it was for the text behind it.
- *  Else it stands in its field already, where it may have called the press off. */
+/** Presses that are still out, with who types behind them. */
+const out = new Set<{ isTyped: boolean }>();
+/** What changes now comes from letters behind such a press: they take back nothing of what was pressed. */
+export const isTypedBehind = (): boolean => [...out].some((one) => one.isTyped);
+
+/**
+ * What he types behind a press that is still out is for where he wrote before, however long the answer takes: it goes there once the box has
+ * closed (`isAccepted`). Until then it stands in the field too, in case the press is refused. With a click, or a key that is no letter, he is
+ * back in the box, and may take back what he has pressed.
+ */
 export function typedBehind(): (isAccepted: boolean) => void {
   const at = document.activeElement;
   const typed: WaitingKey[] = [];
+  const mine = { isTyped: false };
+  const hearing = new AbortController();
+  const ends = (): void => (hearing.abort(), void out.delete(mine));
   const hears = (e: Event): void => {
-    if (e instanceof CompositionEvent) e.data && typed.push(e.data);
-    else if (e instanceof KeyboardEvent && !isTheKeyboards(e) && (typed.length || isLetter(e))) typed.push(e);
+    if (e.target !== at && e.target !== document.body) return; // the button may have been switched off, and has no keys then
+    if (e instanceof CompositionEvent) return void (e.data && typed.push(e.data));
+    if (!(e instanceof KeyboardEvent)) return;
+    const isEnter = nameOf(e) === "enter";
+    if (isTheKeyboards(e)) mine.isTyped = true;
+    else if (mine.isTyped || isLetter(e)) {
+      mine.isTyped = true;
+      typed.push(e);
+      if (isEnter || at?.matches("button")) e.preventDefault(); // it would press again
+    } else if (!isHeld(e) && !isEnter) ends();
   };
-  for (const type of ["keydown", "compositionend"]) at?.addEventListener(type, hears);
+  out.add(mine);
+  for (const type of ["keydown", "compositionend"]) window.addEventListener(type, hears, { capture: true, signal: hearing.signal });
+  window.addEventListener("mousedown", ends, { capture: true, signal: hearing.signal });
   return (isAccepted) => {
-    for (const type of ["keydown", "compositionend"]) at?.removeEventListener(type, hears);
+    ends();
     if (isAccepted && !at?.isConnected) typed.every((one) => presses(one));
   };
 }
@@ -196,8 +206,11 @@ function onKey(e: KeyboardEvent): void {
     stop(e);
     close(top.number, "escape");
   } else if (!(e.target instanceof Node && element.contains(e.target))) {
-    stop(e);
-    hadKeys(element).focus();
+    const to = hadKeys(element);
+    // a page that came behind the layer has taken the focus for a moment: his letter is for the field
+    if (isLetter(e) && to.matches("input, textarea")) e.stopPropagation();
+    else stop(e);
+    to.focus();
   } else if (top.record?.(e)) {
     stop(e);
   } else if (OF_SELECTION.has(nameOf(e)) && !(e.target as Element).closest("input, textarea") && !element.contains(getSelection()?.anchorNode ?? null)) {
@@ -310,7 +323,7 @@ function One(props: { layer: Opened }): JSX.Element {
     return s ? { left: `${s.left}px`, top: `${s.top}px`, "max-height": `${s.height}px` } : {};
   };
   return (
-    <div ref={over("layer")} class="layer" classList={{ dialog: layer.kind === "dialog", small: layer.kind === "small", menu: layer.kind === "menu", free: !layer.at }} style={layer.at ? {} : free()}>
+    <div ref={over("layer", null)} class="layer" classList={{ dialog: layer.kind === "dialog", small: layer.kind === "small", menu: layer.kind === "menu", free: !layer.at }} style={layer.at ? {} : free()}>
       <div ref={box} class="box" classList={{ above: more().above, below: more().below }} onScroll={look} style={style()} role={layer.kind === "menu" ? "menu" : "dialog"} aria-label={typeof layer.label === "function" ? layer.label() : layer.label} aria-modal={layer.kind === "dialog"} tabindex={-1}>
         <Retry keepsTyped>{layer.view(() => close(layer.number))}</Retry>
       </div>
@@ -335,7 +348,7 @@ export function Room(props: { readonly children: JSX.Element }): JSX.Element {
     return inRoom();
   };
   return (
-    <div ref={over("notices")} class="room-over" style={style()}>
+    <div ref={over("notices", null)} class="room-over" style={style()}>
       {props.children}
     </div>
   );
@@ -343,7 +356,7 @@ export function Room(props: { readonly children: JSX.Element }): JSX.Element {
 
 /** Stands once in the window, behind everything else in the page. */
 export function Layers(props: Back): JSX.Element {
-  [goesBack, presses] = [props.back, props.presses];
+  liesOver(props, () => all().length > 0 && (lay.again(), true));
   window.addEventListener("keydown", onKey, true);
   window.addEventListener("keyup", () => void ([down, spent] = ["", ""]), true);
   for (const type of ["pointerdown", "mousedown", "pointerup", "mouseup", "click", "auxclick", "contextmenu"] as const) window.addEventListener(type, onMouse, true);

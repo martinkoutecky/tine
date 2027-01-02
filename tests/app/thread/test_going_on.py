@@ -89,6 +89,28 @@ def test_letters_behind_an_undo_stand_where_it_has_put_the_cursor(apps, tmp_path
     has(app, ["one twox", "to [[Quick]]", "to [[Tea]]"])
 
 
+def test_letters_for_a_box_that_has_not_come_are_his_again_when_he_goes_on(apps, tmp_path):
+    """it never comes then: in the text they would be what he never wrote there"""
+    gate = Gate(tmp_path)
+    app = start(apps, FILES, TINE_TEST_HELD_ASKED=f"Named:{gate.path}")
+    w = app.main
+    end_of(w, "one two")
+    app.press("ctrl+shift+p")
+    app.wait(lambda: w.js("!!document.querySelector('.picker input')"), "all commands")
+    app.type("set page icon")
+    app.wait(lambda: w.js("document.querySelectorAll('.picker [role=option]').length") == 1, "it is found")
+    gate.shut()
+    app.press("Return")
+    app.type("mine")
+    app._keys_pending = False
+    w.click(".side.left button", text="All pages")
+    app.wait(lambda: "mine" in " ".join(notices(w)), "they are offered back")
+    gate.open()
+    still(app)
+    assert outline(app.read(JOURNAL)) == ["one two", "to [[Quick]]", "to [[Tea]]"]
+    assert not w.js("!!document.querySelector('[role=dialog]')")
+
+
 def test_a_row_goes_from_one_answer_to_the_next(apps):
     """its page is let go by the one and shown by the other, and no core is told between them"""
     jobs = "pages/Jobs.md"

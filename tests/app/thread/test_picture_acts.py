@@ -253,6 +253,33 @@ def test_pasted_after_it_was_removed_it_comes_back(apps):
     app.wait(lambda: wide(app), "one sees it again")
 
 
+@pytest.mark.parametrize("how", ["typed", "another program", "while Tine was closed"])
+def test_named_again_after_a_restart_it_comes_back(apps, how):
+    data = png(300, 200)
+    app = with_pictures(apps, f"- {A} one\n- last\n", {"assets/a.png": data})
+    pictures(app, [[300, 200, 200]])
+    end_of(app.main, "last")
+    remove(app)
+    has(app, ["one", "last"])
+    assert app.close() == 0  # at once: it waits until the file has gone
+    assert assets(app) == {} and bin_of(app) == [data]
+    named = f"- one\n- last\n- again {A}\n"
+    if how == "while Tine was closed":
+        write(app.graph, JOURNAL, named)
+    app = boot(apps, app.graph, home=app.home)
+    app.wait(lambda: rows(app.main), "today is shown")
+    if how == "typed":
+        end_of(app.main, "last")
+        app.type(f" {A}")
+        end_of(app.main, "one")
+    elif how == "another program":
+        write(app.graph, JOURNAL, named)
+    app.wait(lambda: assets(app) == {"a.png": data}, "it is back")
+    app.wait(lambda: not bin_of(app), "and no longer in the trash")
+    pictures(app, [[300, 200, 200]])
+    has(app, ["one", f"last {A}"] if how == "typed" else ["one", "last", f"again {A}"])
+
+
 def test_moved_to_another_place(apps):
     """as one does it: copied, removed, pasted there"""
     data = png(300, 200)

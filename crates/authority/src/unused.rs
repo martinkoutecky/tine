@@ -1,8 +1,10 @@
 //! A picture that is removed with its file, and files that were called off when some of them had come already (chapter 03): each
 //! goes to the trash as soon as no page says anything that its file doesn't, and stays if some file of the graph names it. It
-//! comes back when a page names it again: by an Undo, a paste, an older text, or what another program writes. If Tine ends before
-//! it goes, it stays where it is, and nobody uses it.
+//! comes back when a page names it again: by an Undo, a paste, an older text, or what another program writes. What went in
+//! this run is known here; of all before, a window that shows a page finds that its file is missing, and the trash says whether it is
+//! there.
 use crate::authority::{Authority, Writer};
+use crate::trash;
 use acts::{News, Sender, WhyThere};
 use page::{Directory, Settings};
 use rules::{Page, Pages};
@@ -20,6 +22,9 @@ pub(crate) struct Unused {
     called_off: BTreeSet<(Sender, u64)>,
     /// The pages in which those that have gone were looked for last.
     seen: Pages,
+    /// Files that pages name and that are missing, and who shows them: the trash is being listed for all of them.
+    missed: BTreeMap<FilePath, Sender>,
+    lists: Option<Ticket>,
 }
 
 struct Going {
@@ -65,6 +70,38 @@ impl<W: Writer> Authority<W> {
     pub(crate) fn has_gone(&self, file: &str) -> bool {
         let going = self.unused.all.iter().find(|(path, _)| path.as_str().to_lowercase() == file.to_lowercase());
         going.is_some_and(|(_, going)| !matches!(going.stands, Stands::There))
+    }
+
+    /// This window shows a page that names it, and there is no such file. One that went in this run may be shown for a moment yet.
+    pub(crate) fn is_missed(&mut self, sender: Sender, file: &str) {
+        let Some(path) = FilePath::new(file).filter(|path| !self.unused.all.contains_key(path)) else { return };
+        self.unused.missed.insert(path, sender);
+        if self.unused.lists.is_none() {
+            self.unused.lists = Some(self.store.trash());
+        }
+    }
+
+    /// `false`: it wasn't for these. Of a file that is not in the trash nothing is said: the page shows that it is missing.
+    pub(crate) fn hear_looked_for(&mut self, ticket: Ticket, listed: &Result<Vec<store::InTrash>, Why>) -> bool {
+        if self.unused.lists != Some(ticket) {
+            return false;
+        }
+        self.unused.lists = None;
+        for (path, sender) in std::mem::take(&mut self.unused.missed) {
+            let went_from_there = |file: &&store::InTrash| matches!(&file.was, store::Was::At(was) if *was == path);
+            let all = listed.iter().flatten().filter(went_from_there);
+            let Some(last) = all.min_by(|a, b| trash::last_first(a, b)) else { continue };
+            self.unused.all.entry(path).or_insert_with_key(|path| {
+                let stands = Stands::ComesBack(self.store.put_back(&last.name, path.clone()));
+                Going { sender, stands, went_as: None, is_wanted: true }
+            });
+        }
+        true
+    }
+
+    /// The end waits for them, or a file would stay that nobody uses, without a word.
+    pub(crate) fn are_on_their_way(&self) -> bool {
+        self.unused.all.values().any(|going| matches!(going.stands, Stands::Asked(_) | Stands::ComesBack(_)))
     }
 
     /// Those that have come of what was called off.
@@ -161,8 +198,16 @@ impl<W: Writer> Authority<W> {
 
     fn stays(&mut self, path: &FilePath, why: WhyThere) {
         if let Some(Going { sender, .. }) = self.unused.all.remove(path) {
-            self.out.news.push((sender, News::FileStays { file: path.as_str().into(), why }));
+            self.tells_of_file(sender, path.as_str(), why);
         }
+    }
+
+    /// If his window has gone, the others hear it: else a file would lie there of which nobody knows.
+    pub(crate) fn tells_of_file(&mut self, sender: Sender, file: &str, why: WhyThere) {
+        let is_there = self.senders.done(sender).is_some();
+        let hear: Vec<Sender> = if is_there { vec![sender] } else { self.windows().collect() };
+        let news = News::FileStays { file: file.into(), why };
+        self.out.news.extend(hear.into_iter().map(|sender| (sender, news.clone())));
     }
 }
 

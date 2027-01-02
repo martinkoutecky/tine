@@ -42,7 +42,8 @@ def test_a_template_is_not_made_under_a_name_that_was_taken_back(apps, tmp_path,
     app.wait(lambda: asked(app) == 1, "the name is looked for")
     assert w.js(BUSY) is True
     if how == "type":
-        w.type(" bird")
+        w.press("ctrl+a")  # letters alone would be for the text behind the window (test_closing.py)
+        w.type("Early bird")
         assert w.js(BUSY) is False, "the name that stands there now can be given at once"
         w.press("Return")
     else:

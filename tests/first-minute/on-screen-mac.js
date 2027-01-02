@@ -15,23 +15,25 @@ const text = (element, name) => {
   return typeof js === "string" ? js : "";
 };
 let heard = [];
-/** Breadth first; the deepest is the last found, so a word wins over the page around it. */
+/** Breadth first; the deepest is the last found, so a word wins over the page around it. Who has just this name wins over all. */
 function find(app, name) {
   let row = [app];
   let found = null;
+  let exact = null;
   heard = [];
   for (let depth = 0; row.length && depth < 60; depth++) {
     const next = [];
     for (const one of row) {
       const names = ["AXTitle", "AXDescription", "AXValue"].map((a) => text(one, a)).filter(Boolean);
       if (names.some((a) => a.includes(name))) found = one;
+      if (names.includes(name)) exact = one;
       heard.push([depth, text(one, "AXRole"), ...names].join(" "));
       const inner = asked(one, "AXChildren");
       if (inner && text(one, "AXRole") !== "AXMenuBar") for (let i = 0; i < inner.count; i++) next.push(inner.objectAtIndex(i));
     }
     row = next;
   }
-  return found;
+  return exact ?? found;
 }
 /** A place is told only in words that the system writes of it: {value = x:1 y:2 type = …}. */
 function numbers(element, name) {

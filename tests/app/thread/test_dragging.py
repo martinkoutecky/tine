@@ -301,6 +301,7 @@ def test_what_was_shown_last_counts(apps, after, end):
         go(*place(w, "b", high=UPPER, ems=-0.7))
         app.wait(lambda: w.js("!!window.hand") and line(w) == [0, False], "it is there still")
         w.js("window.later = []; window.frame = requestAnimationFrame; window.requestAnimationFrame = f => later.push(f); 0")
+        app.wait(lambda: w.js("later.length") > 0, "the last frame that was asked for before has been drawn")
         write(app.graph, JOURNAL, after)
         app.wait(lambda: rows(w)[0] == after.split("\n")[0][2:], "another program's text comes")
         # as WebKit does by itself when other rows come to lie under the mouse

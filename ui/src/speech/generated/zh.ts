@@ -1407,7 +1407,7 @@ export const zh = {
   "picture.outside": "{file} 保留未删：它位于笔记之外的文件夹中，可能还有其他程序使用。",
   "picture.pull": "拖动调整大小",
   "picture.removeAsk": "移除 {name}？",
-  "picture.removeText": "图片将从此处移出；若没有其他笔记使用，其文件会移入回收站。",
+  "picture.removeText": "图片将从此处移出。其文件会移入回收站，除非有其他笔记使用它，或它位于笔记之外的文件夹中。",
   "picture.removeYes": "移除图片并删除文件",
   "picture.smaller": "缩小（−）",
   "picture.stays": "无法将 {file} 移入回收站，已保留：{why}",

@@ -25,7 +25,10 @@ fn begins(tine: &mut Tine, row: &mut Row) {
 }
 
 fn removes(tine: &Tine) -> What {
-    let page = page(tine, "b");
+    removes_from(tine, "b")
+}
+fn removes_from(tine: &Tine, name: &str) -> What {
+    let page = page(tine, name);
     let block = page.blocks().find(|b| b.text().contains(LINK)).unwrap();
     let at = block.text().find(LINK).unwrap();
     let letters = Letters { page: page.id, block: block.id, runs: block.letters(at..at + LINK.len()) };
@@ -204,5 +207,47 @@ fn its_name_stays_its_own() {
         passes(tine, SECOND * 5);
         assert_eq!((there(tine), stays(tine)), ((Some("a picture".into()), false), vec![]));
         closes(tine);
+    });
+}
+
+/// He ends Tine at once: the end waits until the file has gone.
+#[test]
+fn the_end_right_after() {
+    lives(|tine| {
+        let mut row = Row::of(tine);
+        begins(tine, &mut row);
+        let what = removes(tine);
+        wished(tine, &mut row, what);
+        closes(tine);
+        assert_eq!(there(tine), (None, true));
+    });
+}
+
+/// What went in a run before is not known any more: whoever shows a page that names it says that it is missing, and of several that
+/// lie in the trash the last that went comes back.
+#[test]
+fn what_went_before_the_start() {
+    lives(|tine| {
+        let trash = |name: &str| format!("/graph/logseq/.recycle/{name}");
+        let [older, last, other] =
+            ["abcdef-1-1-s6__assets_x.png", "abcdef-1-3-s6__assets_x.png", "abcdef-1-4-s6__assets_y.png"].map(trash);
+        tine.env.put(&older, "an older one");
+        passes(tine, SECOND * 60);
+        tine.env.put(&last, "a picture");
+        tine.env.put(&other, "another");
+        let mut row = Row::of(tine);
+        let what = types(tine, "a", &format!(" {LINK}"));
+        wished(tine, &mut row, what);
+        for file in ["assets/x.png", "assets/none.png", "assets/x.png"] {
+            tine.takes(Message::Missed { sender: row.me, file: file.into() });
+        }
+        passes(tine, SECOND * 5);
+        assert_eq!(there(tine), (Some("a picture".into()), false));
+        assert_eq!([older, other].map(|file| tine.env.text(&file).is_some()), [true, true]);
+        assert_eq!(stays(tine), Vec::<String>::new());
+        let what = removes_from(tine, "a");
+        wished(tine, &mut row, what);
+        closes(tine);
+        assert_eq!(there(tine), (None, true), "and it can go again");
     });
 }

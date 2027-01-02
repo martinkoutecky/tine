@@ -4,10 +4,10 @@ import { createEffect, createMemo, createRoot, createSignal, For, type JSX, on, 
 import { createStore, reconcile } from "solid-js/store";
 import type { AskedQuery, Builder, Clause, Connect, Core, EditCondition, PageId, Predicate, PropertyKind, Proposal, Subject, TestAs, ValueKind } from "../channel";
 import { say, sayCount } from "../speech";
-import { nameOf, propertyName, said } from "../surface";
+import { propertyName, said } from "../surface";
 import type { Frame } from "./frame";
 import { answerTo, once } from "./leading";
-import { ask, boxOf, Choose, givesBack, TextField } from "./parts";
+import { ask, boxOf, Choose, givesBack, opensHere, TextField } from "./parts";
 import "./builder.css";
 
 type Field = { readonly field: Subject; readonly label: string; readonly kind: ValueKind; readonly detail?: PropertyKind };
@@ -69,9 +69,9 @@ function Typed(props: { label: string; value: string; isNew?: boolean; done: (ty
       onBlur={() => (document.hasFocus() || !props.isNew) && hands()}
       onKeyDown={(e) => {
         if (e.key !== "Enter" && e.key !== "Escape") return;
+        if (e.key === "Escape" && field.value === known && !props.isNew) return; // nothing to drop: it closes the builder
         e.preventDefault();
         if (e.key === "Enter") return hands();
-        if (field.value === known && !props.isNew) return; // nothing to drop: it closes the builder
         e.stopPropagation();
         field.value = sent = known;
         props.drops?.();
@@ -367,14 +367,9 @@ export function Conditions(props: OnQuery): JSX.Element {
 
   return (
     <div
-      ref={holder}
+      ref={(element) => opensHere(props.close)((holder = element))}
       class="builder"
       on:keydown={(e) => {
-        if (nameOf(e) === "escape") {
-          e.preventDefault();
-          holder.closest(".query")?.querySelector<HTMLElement>(".build")?.focus();
-          props.close();
-        }
         if (!(e.ctrlKey || e.metaKey)) e.stopPropagation(); // no letter goes into the text around it
       }}
       on:mousedown={(e) => e.stopPropagation()}

@@ -24,8 +24,8 @@ picture.close = 关闭
 picture.pull = 拖动调整大小
 # en: Remove {name}?
 picture.removeAsk = 移除 {name}？
-# en: It goes out of the text here, and its file goes to the trash unless another note uses it.
-picture.removeText = 图片将从此处移出；若没有其他笔记使用，其文件会移入回收站。
+# en: It goes out of the text here. Its file goes to the trash, unless another note uses it or it lies in a folder outside these notes.
+picture.removeText = 图片将从此处移出。其文件会移入回收站，除非有其他笔记使用它，或它位于笔记之外的文件夹中。
 # en: Remove the picture and its file
 picture.removeYes = 移除图片并删除文件
 

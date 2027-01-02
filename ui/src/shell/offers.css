@@ -1,0 +1,4 @@
+/* a block: its words on two lines at most, and under them the page where it stands */
+.list:of(parts/list) > [role="option"]:has(> .says) { flex-direction: column; align-items: stretch; gap: 1px; padding-block: 5px; }
+.list:of(parts/list) > :has(> .says) > .says { display: -webkit-box; flex: none; line-height: 1.35; overflow-wrap: anywhere; white-space: normal; unicode-bidi: plaintext; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.list:of(parts/list) > :has(> .says) > .note { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

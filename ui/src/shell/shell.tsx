@@ -44,7 +44,10 @@ export function Shell(props: { readonly frame: Frame; readonly do: Do; readonly 
         <Border words={say("left.width")} at={frame.now.left.width} move={(to) => frame.width("left", to)} back={isMirrored()} />
       </When>
       <When when={frame.over()}>
-        <div ref={over("beside")} class="beside" onMouseDown={() => frame.open(frame.over()!, false)} />
+        {(side) => {
+          const closes = (): void => frame.open(side(), false);
+          return <div ref={over("beside", closes, (column) => column !== undefined && frame.isParked(column))} class="beside" onMouseDown={closes} />;
+        }}
       </When>
       <main ref={main}>
         <For each={frame.now.splits}>
@@ -84,7 +87,7 @@ export function Shell(props: { readonly frame: Frame; readonly do: Do; readonly 
       </Room>
       <Bar of={props.selection} do={props.do} />
       <CompletingMenu of={props.completing} />
-      <Above offers={(words) => frame.window.around.homeless(words)} back={() => frame.focus()} presses={(key) => props.do.presses([key])} />
+      <Above {...props.do.behind} />
     </div>
   );
 }

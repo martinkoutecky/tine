@@ -1135,6 +1135,29 @@ fn files_for_a_block_that_has_gone() {
     }
 }
 
+/// The window that brought it has gone before its block went: then the other one hears where the file lies.
+#[test]
+fn files_for_a_block_that_has_gone_after_their_window() {
+    lives(|tine| {
+        let (mut row, mut other) = (Row::of(tine), Row::of(tine));
+        let attach = attaches(tine, &[1]);
+        row.wishes(tine, attach);
+        tine.takes(Message::GoesWithout { sender: row.me, files: vec![1] });
+        tine.takes(Message::Gone { sender: row.me });
+        let a = page(tine, "a");
+        let one = a.blocks().next().unwrap();
+        let blocks = vec![Seen { block: one.id, print: page::print_of(one, page::Kind::Markdown) }];
+        let goes = other.wishes(tine, What::Delete(Delete { page: a.id, blocks, unseen: false }));
+        other.until_done(tine, goes);
+        comes(tine, &row, 1, true);
+        tine.until(|t| t.authority.standing().waiting.is_empty());
+        let heard: Vec<_> = tine.heard.iter().filter(|(_, news)| matches!(news, News::FileStays { .. })).collect();
+        let why = authority::WhyThere::PlaceIsGone;
+        assert_eq!(heard, [&(other.me, News::FileStays { file: "assets/1.png".into(), why })]);
+        closes(tine);
+    });
+}
+
 /// Nothing more can come from a window that has gone; and what comes after an Undo is linked nowhere.
 #[test]
 fn files_of_a_window_that_has_gone() {
