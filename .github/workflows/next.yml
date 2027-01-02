@@ -35,9 +35,7 @@ jobs:
         if: ${{ !cancelled() && matrix.what == 'program' }}
         run: |
           set -e
-          cargo rustc -p near --profile wasm --target wasm32-unknown-unknown --crate-type cdylib
-          cargo run --quiet -p make -- wasm target/wasm32-unknown-unknown/wasm/near.wasm ui/src/surface/near
-          npx tsc -p ui && npx vite build ui --logLevel warn
+          node tools/clean/build.ts wasm && node tools/clean/build.ts window  # the steps stand once, there
       - name: the program builds
         if: ${{ !cancelled() && matrix.what == 'program' }}
         run: cargo build -p tine --keep-going
@@ -81,9 +79,7 @@ jobs:
         if: ${{ !cancelled() && matrix.what == 'program' }}
         run: |
           set -e
-          cargo rustc -p near --profile wasm --target wasm32-unknown-unknown --crate-type cdylib
-          cargo run --quiet -p make -- wasm target/wasm32-unknown-unknown/wasm/near.wasm ui/src/surface/near
-          npx tsc -p ui && npx vite build ui --logLevel warn
+          node tools/clean/build.ts wasm && node tools/clean/build.ts window  # the steps stand once, there
       - name: the program builds
         if: ${{ !cancelled() && matrix.what == 'program' }}
         run: cargo build -p tine --keep-going
