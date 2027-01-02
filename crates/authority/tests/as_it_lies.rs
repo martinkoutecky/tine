@@ -3,6 +3,7 @@
 mod world;
 use authority::{Message, News, Told};
 use sim_world::*;
+use std::path::Path;
 use std::time::Duration;
 use world::Tine;
 use world::life::*;
@@ -83,7 +84,7 @@ fn a_window_hears_of_a_damaged_log_once() {
         parts.iter().for_each(|part| env.edit_for_good(part, |text| text[..text.len() - 1].into()));
         let mut tine = Tine::open(env).unwrap();
         passes(&mut tine, Duration::from_secs(5));
-        let is_it = |t: &Told| matches!(t, Told::LogDamaged { folder } if folder.ends_with("/log"));
+        let is_it = |t: &Told| matches!(t, Told::LogDamaged { folder } if Path::new(folder).ends_with("log"));
         for expected in [1, 1] {
             let row = Row::of(&mut tine);
             tine.takes(Message::LastNumber { sender: row.me, request: 1, number: 0 }); // as each window begins

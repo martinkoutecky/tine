@@ -4,7 +4,7 @@
 use crate::drawer::is_same_folder;
 use crate::log::is_missing;
 use crate::{FilePath, Held, Hindrance, Number, TEMPS, TRASH, Why};
-use calls::{Files, Kind, Make, Open, Rename, Stat, System, read_all, write_all};
+use calls::{Files, Kind, Make, Open, Rename, Stat, System, is_unknown, read_all, write_all};
 use std::collections::BTreeSet;
 use std::io::{Error, ErrorKind, Result};
 use std::path::{Path, PathBuf};
@@ -41,7 +41,7 @@ pub(crate) struct Graph<S> {
 pub(crate) struct Stamp {
     pub(crate) len: u64,
     pub(crate) modified: SystemTime,
-    pub(crate) number: u64,
+    pub(crate) number: u128,
     /// The file may have changed since without another stamp.
     pub(crate) young: bool,
 }
@@ -66,12 +66,6 @@ impl Seen {
 pub(crate) struct Ways {
     pub(crate) swap: bool,
     pub(crate) if_free: bool,
-}
-
-/// The system or the drive knows no such call; that is not a failure.
-pub(crate) fn is_unknown(e: &Error) -> bool {
-    matches!(e.kind(), ErrorKind::Unsupported | ErrorKind::InvalidInput)
-        || matches!(e.raw_os_error(), Some(libc::EINVAL | libc::ENOSYS | libc::EOPNOTSUPP))
 }
 
 /// By chance (version 4).
@@ -249,7 +243,7 @@ impl<S: System> Graph<S> {
     /// are read through it, and that is all.
     pub(crate) fn may_change(&self, path: &Path) -> Result<()> {
         let is_link = is_read_through_a_link(path) && self.kind(path)? == Some(Kind::Link);
-        if is_link { Err(Error::from_raw_os_error(libc::ELOOP)) } else { Ok(()) }
+        if is_link { Err(calls::link_in_the_way()) } else { Ok(()) }
     }
 
     /// One that leads nowhere is not as if there were no file: nobody knows what the settings say.
@@ -393,9 +387,7 @@ impl<S: System> Graph<S> {
 /// M5: names in a folder reach the medium. Some systems have no such thing and say so in many ways.
 pub(crate) fn flush_folder(files: &impl Files, folder: &Path) -> Result<()> {
     match files.flush_folder(folder) {
-        Err(e) if is_unknown(&e) || matches!(e.raw_os_error(), Some(libc::EACCES | libc::EBADF | libc::EISDIR)) => {
-            Ok(())
-        }
+        Err(e) if calls::knows_no_folder_flush(&e) => Ok(()),
         result => result,
     }
 }

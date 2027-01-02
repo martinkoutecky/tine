@@ -58,6 +58,7 @@ graphs.stillUnsaved = Not saved yet in {graph}: {pages}. Tine keeps trying while
 # What the app itself says too: why a folder can't be opened or made.
 graph.which = Name a folder.
 graph.noFolder = There is no folder {folder}
+graph.insideLinux = {folder} lies inside Linux (WSL). If a program there writes while Tine is open, files can be damaged. Better keep the notes in a folder of Windows; Linux reaches it under /mnt/c. To open it all the same, choose it once more.
 graph.unread = {folder} can't be read: {why}
 graph.database = {folder} is a database graph of Logseq. Tine works with graphs of Markdown and Org files.
 graph.noNotes = There are no notes in {folder}, that is, no Markdown or Org files. To begin anew, create a graph or choose an empty folder.

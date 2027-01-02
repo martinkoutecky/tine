@@ -3,11 +3,11 @@
 //! To start afresh is to make another one: nothing of the one before is moved or changed, so nothing written there can
 //! be lost, whether it stands in its files, its log or its kept texts, and whether or not it is open.
 
-use crate::drawer::{Drawer, knows_no_locks, make_folder};
+use crate::drawer::{Drawer, make_folder};
 use crate::log::is_missing;
 use crate::machine::Machine;
 use crate::outside::exchange;
-use calls::{Files, Kind, Make, Open, Rename, read_all};
+use calls::{Files, Kind, Make, Open, Rename, knows_no_locks, read_all};
 use std::collections::BTreeMap;
 use std::io::Result;
 use std::path::{Path, PathBuf};
@@ -198,10 +198,10 @@ mod tests {
         let notes = drawers.join("notes");
         fs::create_dir_all(notes.join("pages")).unwrap();
         fs::write(notes.join("pages/a.md"), "- a 1\n").unwrap();
-        std::os::unix::fs::symlink(&notes, drawers.join("guide")).unwrap();
+        conformance::system::symlink(&notes, drawers.join("guide")).unwrap();
         assert_eq!(made(&drawers, false, "1"), drawers.join("guide 2"));
         fs::rename(drawers.join("guide 2/pages"), drawers.join("elsewhere")).unwrap();
-        std::os::unix::fs::symlink(notes.join("pages"), drawers.join("guide 2/pages")).unwrap();
+        conformance::system::symlink(notes.join("pages"), drawers.join("guide 2/pages")).unwrap();
         made(&drawers, false, "2");
         assert_eq!(read(notes.join("pages/a.md")), "- a 1\n");
         assert_eq!(fs::read_dir(notes.join("pages")).unwrap().count(), 1);

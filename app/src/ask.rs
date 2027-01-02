@@ -69,6 +69,7 @@ pub(crate) fn ask(app: &AppHandle, over: Option<&Window>, question: Question) ->
     let window = format!("{OURS}{}", questions.asked.fetch_add(1, Relaxed));
     let size = crate::graphs(app).size();
     let builder = WebviewWindowBuilder::new(app, &window, WebviewUrl::App("ask.html".into()))
+        .browser_accelerator_keys(false)
         .title("Tine")
         .inner_size(560.0 * size, 320.0 * size)
         .minimizable(false)

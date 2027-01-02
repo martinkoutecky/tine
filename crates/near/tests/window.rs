@@ -1084,3 +1084,22 @@ fn what_is_planned_is_said_by_the_block_itself() {
         assert_eq!(planned.deadline.unwrap().day, page::Day { year: 2026, month: 8, day: 1 });
     }
 }
+
+/// A line that is hidden once one has left it is seen as long as one writes in it, and every letter goes there.
+#[test]
+fn a_line_that_will_be_hidden_is_seen_while_it_is_written() {
+    for typed in ["collapsed:: true", "heading:: 2", "id:: 6a3f0c1e-0001-4c2b-9d5a-7e10b2c40001", "mood:: 2"] {
+        let (mut core, mut me, mut you) = windows("- ab\n  created-at:: 17\n  cd\n- ef\n", "ab\ncd|");
+        for letter in format!("\n{typed}").chars() {
+            me.writes(&letter.to_string());
+            arrives(&mut core, &mut me, &mut you);
+        }
+        let row = |screen: &Screen| screen.rows[&1].iter().find(|r| r.text.starts_with("ab")).unwrap().text.clone();
+        assert_eq!((row(&me), row(&you)), (format!("ab\ncd\n{typed}"), format!("ab\ncd\n{typed}")));
+        me.goes(Some(me.at("ef|")));
+        arrives(&mut core, &mut me, &mut you);
+        let left = if typed.starts_with("mood") { format!("ab\ncd\n{typed}") } else { "ab\ncd".to_owned() };
+        assert_eq!((row(&me), row(&you)), (left.clone(), left));
+        assert!(core.text(PAGE).contains(typed), "{}", core.text(PAGE));
+    }
+}

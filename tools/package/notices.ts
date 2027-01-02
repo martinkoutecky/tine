@@ -55,6 +55,11 @@ function modules(): Library[] {
   }));
 }
 
+const OWN = `Tine Next. Copyright (C) 2026 Martin Koutecký.
+Licence: GNU AGPL-3.0-only, in the file LICENSE beside this one.
+Parts of the look come from Logseq (https://github.com/logseq/logseq), © its authors, AGPL-3.0. Tine is not affiliated with Logseq.
+`;
+
 /** One text for all of them; equal notices stand once. */
 export function notices(target: string): string {
   const mac = target === "universal-apple-darwin" ? ["aarch64-apple-darwin", "x86_64-apple-darwin"] : [target];
@@ -73,7 +78,7 @@ export function notices(target: string): string {
   }
   const line = "=".repeat(78);
   const parts = [...texts].map(([text, names]) => `${line}\n${[...new Set(names)].join("\n")}\n\n${text}\n`);
-  const head = "Tine Next is built with the libraries named here. Each is followed by the notice that it asks to go along.\nTheir source: https://crates.io/crates/NAME for those in Rust, https://www.npmjs.com/package/NAME for the others; none is changed but pdf.js.\n";
+  const head = `${OWN}\nTine Next is built with the libraries named here. Each is followed by the notice that it asks to go along.\nTheir source: https://crates.io/crates/NAME for those in Rust, https://www.npmjs.com/package/NAME for the others; none is changed but pdf.js.\n`;
   const bare = `${line}\nThese bring no text of their own, only the name of their licence, whose words stand above:\n${without.join("\n")}\n`;
   return [head, ...parts, ...(without.length ? [bare] : [])].join("\n");
 }

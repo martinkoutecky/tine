@@ -24,7 +24,7 @@ pub struct Settings {
     pub rename_if_free: bool,
     pub rename_swap: bool,
     pub hard_links: bool,
-    /// The error of flushing a folder, if it is refused.
+    /// The error of flushing a folder, if it is refused. 0: it is said to be done, and nothing is.
     pub folder_flush: Option<i32>,
     pub locks: Locks,
 
@@ -201,13 +201,17 @@ impl Settings {
         }
     }
 
-    /// Without a swap: Windows has no such call. Believed: that names are lost in order.
+    /// Without a swap: Windows has no such call. Believed: that names are lost in order, and that a flushed file keeps its
+    /// name. Microsoft says only that the flush writes the file's metadata too, and names no folder:
+    /// https://learn.microsoft.com/windows/win32/fileio/file-caching and `NtFlushBuffersFileEx` (flags 0). SQLite flushes the
+    /// folder on Unix and only the file on Windows (`syncDir`, "Not used on win32", in its os_win.c).
     pub fn ntfs() -> Settings {
         Settings {
             names_lost: NamesLost::Newest,
+            flush_keeps_names: true,
             rename_is_kept: true,
             rename_swap: false,
-            folder_flush: Some(libc::EACCES),
+            folder_flush: Some(0), // Windows has no such call, and the store's system there says so to nobody
             fold: Fold::Letters,
             longest_name: Longest::Utf16(255),
             windows_names: true,
@@ -224,7 +228,7 @@ impl Settings {
             close_flushes: true,
             rename_if_free: false,
             rename_swap: false,
-            folder_flush: Some(libc::EINVAL),
+            folder_flush: Some(crate::errno::EINVAL),
             numbers: Numbers::Changing,
             birth_time: false,
             ..Settings::plain()

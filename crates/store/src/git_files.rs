@@ -1,6 +1,9 @@
 //! What the Git library (N10) leaves to its caller: reading and exchanging Git's list of files, its locks, and its store of
 //! objects; and the few lines for `.gitignore`. In the graph itself nothing else is written here.
+use crate::graph::READ;
+use crate::machine::Machine;
 use crate::outside::new_id;
+use calls::Files;
 use std::fs::{self, File, Metadata, OpenOptions};
 use std::io::{Error, ErrorKind, Read, Result, Write};
 use std::path::{Path, PathBuf};
@@ -29,10 +32,11 @@ fn number(_of: &Metadata) -> u64 {
     0
 }
 
-/// Of a link: itself. `None`: there is nothing.
+/// Of a link: itself, as long as what it leads to is named; Windows says 0. `None`: there is nothing.
 pub fn seen(path: &Path) -> Result<Option<Seen>> {
     let Some(of) = there(path.symlink_metadata())? else { return Ok(None) };
-    Ok(Some(Seen { len: of.len(), modified: of.modified()?, is_folder: of.is_dir(), number: number(&of) }))
+    let len = if of.is_symlink() { path.read_link()?.as_os_str().len() as u64 } else { of.len() };
+    Ok(Some(Seen { len, modified: of.modified()?, is_folder: of.is_dir(), number: number(&of) }))
 }
 
 pub fn read(path: &Path) -> Result<Option<Vec<u8>>> {
@@ -54,7 +58,10 @@ pub fn flush_what_git_writes() {
     // SAFETY: it sets one flag of the library, which nobody reads before the first repository is opened.
     unsafe {
         libgit2_sys::init();
-        libgit2_sys::git_libgit2_opts(libgit2_sys::GIT_OPT_ENABLE_FSYNC_GITDIR as libc::c_int, 1 as libc::c_int);
+        libgit2_sys::git_libgit2_opts(
+            libgit2_sys::GIT_OPT_ENABLE_FSYNC_GITDIR as std::ffi::c_int,
+            1 as std::ffi::c_int,
+        );
     }
 }
 
@@ -84,13 +91,18 @@ pub fn make(path: &Path, text: &str) -> Result<()> {
 
 /// Whole or not at all, and lasting.
 pub fn exchange(from: &Path, to: &Path) -> Result<()> {
-    File::open(from)?.sync_all()?;
+    let system = Machine::default();
+    match system.flush(&system.open(from, READ)?) {
+        // Windows flushes none that is read-only, as Git's packs are; those its library has flushed (`flush_what_git_writes`)
+        Err(e) if e.kind() == ErrorKind::PermissionDenied => {}
+        flushed => flushed?,
+    }
     fs::rename(from, to)?;
     flush_folder(to.parent().unwrap_or(to))
 }
 
 fn flush_folder(folder: &Path) -> Result<()> {
-    crate::graph::flush_folder(&crate::machine::Machine::default(), folder)
+    crate::graph::flush_folder(&Machine::default(), folder)
 }
 
 pub fn remove(path: &Path) -> Result<()> {

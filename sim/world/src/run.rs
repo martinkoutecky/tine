@@ -4,12 +4,12 @@
 use crate::calls::*;
 use crate::choices::{Choices, Sort, next};
 use crate::disk::{Disk, Node, Placeholder, ROOT, fail};
+use crate::errno::*;
 use crate::events::{Event, Happened};
 use crate::settings::*;
 use crate::texts::Text;
 use corosensei::stack::DefaultStack;
 use corosensei::{Coroutine, CoroutineResult, Yielder};
-use libc::*;
 use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::io::{Error, Result};
@@ -180,6 +180,11 @@ fn stand_still(wait: Wait) {
     }
 }
 
+/// Here `/` parts folders on every system; on Windows a path that the program has put together has `\` too.
+fn slashed(path: &str) -> String {
+    if cfg!(windows) { path.replace('\\', "/") } else { path.into() }
+}
+
 impl Env {
     fn lock(&self) -> MutexGuard<'_, World> {
         self.world.lock().unwrap_or_else(|e| e.into_inner())
@@ -263,7 +268,7 @@ impl Env {
 
     /// The path from `/`.
     pub(crate) fn place(&self, w: &World, path: &Path, follow: bool) -> Result<String> {
-        let path = path.to_str().map_or(fail(EILSEQ), Ok)?;
+        let path = &slashed(path.to_str().map_or(fail(EILSEQ), Ok)?);
         let Some(top) = self.inside else {
             return Ok(path.into());
         };
@@ -323,8 +328,8 @@ impl Env {
         w.note_destroyed(self.program);
         if w.story.is_some() {
             let on = match at {
-                At::Path(p) => p.display().to_string(),
-                At::Paths(p, q) => format!("{} -> {}", p.display(), q.display()),
+                At::Path(p) => slashed(&p.display().to_string()),
+                At::Paths(p, q) => slashed(&format!("{} -> {}", p.display(), q.display())),
                 At::File(_) => {
                     let node = on.unwrap_or(ROOT);
                     w.disk.path_below(ROOT, node).unwrap_or_else(|| "a file without a name".into())
@@ -687,7 +692,7 @@ impl Files for Env {
             if w.disk.settings(w.disk.volume_of(node)).notices.used_up {
                 return fail(EMFILE);
             }
-            let path = folder.to_string_lossy().trim_end_matches('/').to_string();
+            let path = slashed(&folder.to_string_lossy()).trim_end_matches('/').to_string();
             let relative = self.inside.is_some();
             w.watches.push(Some(Watching {
                 program: self.program,

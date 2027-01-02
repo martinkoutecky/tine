@@ -163,8 +163,10 @@ pub(crate) async fn reader_open(
         id.clone(),
         Reader { owner: owner.clone(), to_reader: None, queued: Vec::new(), pid: None, before_pids },
     );
-    let builder =
-        WebviewBuilder::new(id.clone(), WebviewUrl::App("pdf.html".into())).disable_drag_drop_handler().focused(false);
+    let builder = WebviewBuilder::new(id.clone(), WebviewUrl::App("pdf.html".into()))
+        .browser_accelerator_keys(false)
+        .disable_drag_drop_handler()
+        .focused(false);
     let bounds = in_window(&webview, bounds);
     let dress = crate::graphs::graphs(&webview).dress();
     let builder = builder.initialization_script(crate::looks::script(&dress));

@@ -933,6 +933,7 @@ export const zh = {
   "graph.badName": "并非所有系统都允许用此名称命名文件夹。名称不能为空或超过 255 个字符，不能以点开头，不能以点或空格结尾，不能包含 / \\ < > : \" | ? *；Windows 还保留了少数名称，例如 CON。",
   "graph.database": "{folder} 是 Logseq 的数据库图谱。Tine 只处理由 Markdown 和 Org 文件组成的图谱。",
   "graph.gone": "文件夹已不存在或已改名",
+  "graph.insideLinux": "{folder} 位于 Linux（WSL）内部。如果 Tine 打开时那里有程序写入，文件可能会损坏。最好把笔记放在 Windows 的文件夹中；Linux 可以通过 /mnt/c 访问它。若仍要打开，请再选择一次。",
   "graph.nameTaken": "{folder} 处已有内容。请换一个名称，或打开该文件夹。",
   "graph.noDrive": "其所在磁盘未连接，或其上级文件夹已不存在",
   "graph.noFolder": "没有文件夹 {folder}",

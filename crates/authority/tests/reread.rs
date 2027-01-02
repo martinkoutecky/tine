@@ -1,10 +1,9 @@
 //! Only public calls over the real drive. Change an unwatched name of the same file.
 #![allow(clippy::disallowed_methods, clippy::disallowed_types)] // the test plays the other program
 use authority::{Closed, News, Running, Told, Touched};
+use conformance::system::{set_modified, symlink};
 use std::cell::Cell;
 use std::fs;
-use std::os::unix::ffi::OsStrExt;
-use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant, SystemTime};
@@ -29,7 +28,7 @@ fn unchanged_old_stamp_on_a_page_not_on_screen() {
     fs::write(&path, "- before\n").unwrap();
     fs::hard_link(&path, &alias).unwrap();
     let old = SystemTime::now() - Duration::from_secs(3600);
-    fs::File::open(&alias).unwrap().set_modified(old).unwrap();
+    set_modified(&alias, old).unwrap();
     let graph = Running::open(&root.join("graph"), &root.join("own"), false).unwrap();
     let changes = graph.changes();
     while graph.snapshot().reading {
@@ -38,7 +37,7 @@ fn unchanged_old_stamp_on_a_page_not_on_screen() {
     let id = graph.snapshot().pages.iter().find(|p| p.name == "a").unwrap().id;
     assert_eq!(graph.text_of(id).as_deref(), Some("- before\n"));
     fs::write(&alias, "- beyond\n").unwrap();
-    fs::File::open(&alias).unwrap().set_modified(old).unwrap();
+    set_modified(&alias, old).unwrap();
     let window = graph.connect();
     graph.reread(window.hello.sender);
     let is_told = |news: News| matches!(news, News::Accepted(a) if a.told == [Told::ReadAgain { unread: vec![] }]);
@@ -57,10 +56,11 @@ fn unchanged_old_stamp_on_a_page_not_on_screen() {
 
 /// Nobody knows what the pages in it say. What lies beside the notes is no page.
 #[test]
+#[cfg_attr(windows, ignore = "no folder can be closed there by a mode")]
 fn a_closed_folder_is_told_when_all_is_read_again() {
-    use std::os::unix::fs::PermissionsExt;
+    use conformance::system::set_mode;
     let root = folder();
-    let may = |folder: &str, mode| fs::set_permissions(root.join(folder), fs::Permissions::from_mode(mode)).unwrap();
+    let may = |folder: &str, mode| set_mode(root.join(folder), mode).unwrap();
     for folder in ["graph/pages/locked", "graph/assets/locked"] {
         fs::create_dir_all(root.join(folder)).unwrap();
         may(folder, 0);
@@ -106,7 +106,7 @@ fn inventory_observes_changes_even_when_reversed_and_checks_the_held_folder() {
                 let transient = dir.join("temporary");
                 fs::write(&transient, "test").unwrap();
                 fs::rename(&transient, root.join("outside")).unwrap();
-                fs::File::open(&path).unwrap().set_modified(SystemTime::now()).unwrap();
+                set_modified(&path, SystemTime::now()).unwrap();
                 while !matches!(touches.recv_timeout(WAIT).unwrap(), Touched::File(name) if name == "movie") {}
             }
             false
@@ -139,7 +139,7 @@ fn inventory_observes_changes_even_when_reversed_and_checks_the_held_folder() {
     assert!(!linked.stable);
     assert_eq!(first.files, linked.files);
     fs::rename(dir.join("link"), root.join("moved-link")).unwrap();
-    let no_text = dir.join(std::ffi::OsStr::from_bytes(b"caf\xe9.png"));
+    let no_text = dir.join(conformance::system::no_text());
     // macOS itself refuses such a name
     if cfg!(not(target_vendor = "apple")) {
         fs::write(&no_text, "x").unwrap();
@@ -147,6 +147,9 @@ fn inventory_observes_changes_even_when_reversed_and_checks_the_held_folder() {
         fs::rename(no_text, root.join("moved-name")).unwrap();
     }
     assert_eq!(first.files, calm().files);
+    if cfg!(windows) {
+        return; // it moves no folder that is open
+    }
     fs::rename(&dir, root.join("old")).unwrap();
     fs::create_dir(&dir).unwrap();
     fs::write(dir.join("replacement"), "never").unwrap();

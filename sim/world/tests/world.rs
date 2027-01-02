@@ -390,13 +390,13 @@ fn a_rename_to_other_capitals() {
 fn long_and_forbidden_names() {
     let long = format!("/{}", "\u{6f22}".repeat(100));
     let how = Open { write: true, make: Make::New, ..Open::default() };
-    on(Settings::ext4(), |env| assert_eq!(error(env.open(p(&long), how)), libc::ENAMETOOLONG));
+    on(Settings::ext4(), |env| assert_eq!(error(env.open(p(&long), how)), errno::ENAMETOOLONG));
     on(Settings::ntfs(), |env| {
         assert_eq!(error(env.open(p(&long), how)), 0);
-        assert_eq!(error(env.open(p("/a:b"), how)), libc::EINVAL);
+        assert_eq!(error(env.open(p("/a:b"), how)), errno::EINVAL);
         env.put("/dots. .", "x");
         assert!(env.stat(p("/dots")).is_ok());
-        assert_eq!(error(env.stat(p("/dots/below"))), libc::ENOENT);
+        assert_eq!(error(env.stat(p("/dots/below"))), errno::ENOENT);
     });
 }
 
@@ -407,19 +407,19 @@ fn refused_calls() {
     on(Settings::android(), |env| {
         env.put("/a", "x");
         env.put("/c", "x");
-        assert_eq!(error(env.rename(p("/a"), p("/b"), Rename::IfFree)), libc::EINVAL);
-        assert_eq!(error(env.rename(p("/a"), p("/c"), Rename::IfFree)), libc::EEXIST);
+        assert_eq!(error(env.rename(p("/a"), p("/b"), Rename::IfFree)), errno::EINVAL);
+        assert_eq!(error(env.rename(p("/a"), p("/c"), Rename::IfFree)), errno::EEXIST);
         assert_eq!(error(env.rename(p("/a"), p("/b"), Rename::Over)), 0);
-        assert_eq!(error(env.link(p("/b"), p("/d"))), libc::EPERM);
+        assert_eq!(error(env.link(p("/b"), p("/d"))), errno::EPERM);
     });
-    on(Settings::nfs(), |env| assert_eq!(error(env.flush_folder(p("/"))), libc::EINVAL));
+    on(Settings::nfs(), |env| assert_eq!(error(env.flush_folder(p("/"))), errno::EINVAL));
     on(Settings::plain(), |env| {
         env.put("/d/a", "x");
         env.set_allowed("/d/a", true, false).unwrap();
-        assert_eq!(error(env.open(p("/d/a"), WRITE)), libc::EACCES);
+        assert_eq!(error(env.open(p("/d/a"), WRITE)), errno::EACCES);
         env.set_allowed("/d", true, false).unwrap();
-        assert_eq!(error(env.remove(p("/d/a"))), libc::EACCES);
-        assert_eq!(error(env.open(p("/d/b"), WRITE)), libc::EACCES);
+        assert_eq!(error(env.remove(p("/d/a"))), errno::EACCES);
+        assert_eq!(error(env.open(p("/d/b"), WRITE)), errno::EACCES);
         env.set_allowed("/d", true, true).unwrap();
         assert_eq!(error(env.remove(p("/d/a"))), 0);
     });
@@ -459,7 +459,7 @@ fn locks() {
 
 #[test]
 fn a_held_file() {
-    for (settings, refused) in [(Settings::ntfs(), libc::EBUSY), (Settings::ext4(), 0)] {
+    for (settings, refused) in [(Settings::ntfs(), errno::EBUSY), (Settings::ext4(), 0)] {
         once(move |sim| {
             sim.env().set("/", |s| *s = settings.clone());
             sim.env().put("/a", "x");
@@ -482,13 +482,13 @@ fn no_space() {
     on(Settings { space: Some(5), ..Settings::plain() }, |env| {
         let file = env.open(p("/a"), WRITE).unwrap();
         assert_eq!(env.write(&file, 0, b"12345678").unwrap(), 5);
-        assert_eq!(error(env.write(&file, 5, b"678")), libc::ENOSPC);
+        assert_eq!(error(env.write(&file, 5, b"678")), errno::ENOSPC);
         assert_eq!(env.write(&file, 0, b"abc").unwrap(), 3);
         env.truncate(&file, 1).unwrap();
         assert_eq!(env.write(&file, 1, b"zz").unwrap(), 2);
         env.remove(p("/a")).unwrap();
         assert_eq!(env.write(&file, 3, b"123").unwrap(), 2, "an open file keeps its space");
-        assert_eq!(error(env.write(&file, 5, b"3")), libc::ENOSPC);
+        assert_eq!(error(env.write(&file, 5, b"3")), errno::ENOSPC);
         drop(file);
         assert_eq!(env.write(&env.open(p("/b"), WRITE).unwrap(), 0, b"12345").unwrap(), 5);
     });
@@ -511,8 +511,8 @@ fn every_fault_comes() {
         sim.run()
     };
     assert!(every(&situation, 2, 10_000).failure.is_none());
-    let renames = [(0, true, 0), (libc::EACCES, false, 0), (libc::EBUSY, false, 0), (libc::EIO, true, 0)];
-    let opens = [(0, true, libc::ENOSPC), (0, true, libc::EACCES), (0, true, libc::EBUSY)];
+    let renames = [(0, true, 0), (errno::EACCES, false, 0), (errno::EBUSY, false, 0), (errno::EIO, true, 0)];
+    let opens = [(0, true, errno::ENOSPC), (0, true, errno::EACCES), (0, true, errno::EBUSY)];
     assert_eq!(*seen.borrow(), renames.into_iter().chain(opens).collect());
 }
 
@@ -582,7 +582,7 @@ fn placeholders() {
         env.put("/a", "- far away");
         let read = |env: &Env| read_all(env, &env.open(p("/a"), Open::default()).unwrap());
         env.set_placeholder("/a", Some(Placeholder::Fails)).unwrap();
-        assert_eq!(error(read(env)), libc::EIO);
+        assert_eq!(error(read(env)), errno::EIO);
         env.set_placeholder("/a", Some(Placeholder::ReadsEmpty)).unwrap();
         assert_eq!((read(env).unwrap().len(), env.stat(p("/a")).unwrap().len), (0, 0));
         env.set_placeholder("/a", None).unwrap();
@@ -596,10 +596,10 @@ fn a_drive_is_pulled_and_another_put_in() {
         env.mount("/graph", Settings::exfat()).unwrap();
         env.put("/graph/a", "first");
         let file = env.open(p("/graph/a"), WRITE).unwrap();
-        assert_eq!(error(env.rename(p("/graph/a"), p("/a"), Rename::Over)), libc::EXDEV);
+        assert_eq!(error(env.rename(p("/graph/a"), p("/a"), Rename::Over)), errno::EXDEV);
         let first = env.unmount("/graph").unwrap();
-        assert_eq!(error(env.stat(p("/graph"))), libc::ENOENT);
-        assert_eq!(error(env.write(&file, 0, b"x")), libc::EIO);
+        assert_eq!(error(env.stat(p("/graph"))), errno::ENOENT);
+        assert_eq!(error(env.write(&file, 0, b"x")), errno::EIO);
         env.mount("/graph", Settings::exfat()).unwrap();
         env.put("/graph/a", "second");
         env.unmount("/graph").unwrap();

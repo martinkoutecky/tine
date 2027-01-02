@@ -933,6 +933,7 @@ export const en = {
   "graph.badName": "A folder can't have this name on every system. It must not be empty or longer than 255 letters, begin with a dot, end with a dot or a blank, or contain / \\ < > : \" | ? *; and Windows keeps a few names for itself, such as CON.",
   "graph.database": "{folder} is a database graph of Logseq. Tine works with graphs of Markdown and Org files.",
   "graph.gone": "The folder is gone or has another name",
+  "graph.insideLinux": "{folder} lies inside Linux (WSL). If a program there writes while Tine is open, files can be damaged. Better keep the notes in a folder of Windows; Linux reaches it under /mnt/c. To open it all the same, choose it once more.",
   "graph.nameTaken": "There is something at {folder} already. Choose another name, or open that folder.",
   "graph.noDrive": "Its drive is not connected, or the folders above it are gone",
   "graph.noFolder": "There is no folder {folder}",

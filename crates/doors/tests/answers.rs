@@ -43,7 +43,9 @@ fn the_first_window_begins_with_the_home_page() {
         Place::new("home", &[("logseq/config.edn", "{:default-home {:page \"Ada\"}}"), ("pages/Ada.md", "- a\n")]);
     let is_over = AtomicBool::new(false);
     std::thread::scope(|scope| {
-        for _ in 0..4 * std::thread::available_parallelism().map_or(4, usize::from) {
+        // Windows Server lets each of them run for a fifth of a second before the next one: then it is no longer a slow start
+        let busy = if cfg!(windows) { 1 } else { 4 * std::thread::available_parallelism().map_or(4, usize::from) };
+        for _ in 0..busy {
             scope.spawn(|| {
                 while !is_over.load(Relaxed) {
                     std::hint::spin_loop()

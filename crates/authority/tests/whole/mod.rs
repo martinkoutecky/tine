@@ -1,9 +1,9 @@
 //! A graph in a folder of its own, the running authority, and windows over `near` that do what a real one does.
 #![allow(clippy::disallowed_methods)] // the test puts files where the store finds them
 use authority::{Connection, KeptId, KeptText, News, PageId, Running, What};
+use conformance::system::set_mode;
 use near::{Caret, Done, Near, Row, RowState, Shown};
 use std::fs;
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{Duration, Instant};
@@ -36,7 +36,7 @@ impl Place {
         fs::remove_file(self.graph.join(path)).unwrap();
     }
     pub(crate) fn allows(&self, path: &str, mode: u32) {
-        fs::set_permissions(self.graph.join(path), fs::Permissions::from_mode(mode)).unwrap();
+        set_mode(self.graph.join(path), mode).unwrap();
     }
     pub(crate) fn text(&self, path: &str) -> String {
         fs::read_to_string(self.graph.join(path)).unwrap_or_default()

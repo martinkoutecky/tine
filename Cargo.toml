@@ -7,6 +7,7 @@ exclude = ["target", "scratch", "lsdoc", "perf", "tests/app", "tools/walls"]
 [workspace.package]
 version = "0.1.0"
 edition = "2024"
+license = "AGPL-3.0-only"
 publish = false
 
 # Every version stands here and nowhere else; the reasons are in design/versions.md.
@@ -42,6 +43,8 @@ jiff = "=1.1.1"
 libc = "=0.2.192"
 memchr = "=2.8.4"
 notify = "=9.0.1"
+windows-sys = "=0.61.2"
+uds_windows = "=1.2.1"
 serde = { version = "=1.0.230", features = ["derive", "rc"] }
 serde_json = "=1.0.157"
 tauri = { version = "=2.13.1", features = ["custom-protocol", "unstable"] }

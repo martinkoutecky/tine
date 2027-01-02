@@ -27,7 +27,7 @@ impl OnScreen {
     }
 }
 
-/// A block as a row shows it: its text without the hidden lines, and the way between the two.
+/// A block as a row shows it, or a cell only its words; and the way between its text and them.
 #[derive(Debug)]
 pub(crate) struct Said {
     pub(crate) block: Arc<Block>,
@@ -51,7 +51,7 @@ pub(crate) struct Said {
     is_embed: bool,
     pub(crate) author: Option<Arc<str>>,
     query: Option<QueryText>,
-    /// In order; they don't touch.
+    /// What a cell leaves out, in order; they don't touch.
     hidden: Vec<Range<usize>>,
     first: OnceLock<Option<usize>>,
     /// Where on the screen each `STEP` bytes of the text begin, or the next letter after that: no place is counted from the beginning.
@@ -84,7 +84,7 @@ impl Said {
         let (worked, id) = (said.clocks.iter().map(Clock::worked).collect(), said.id());
         let hidden = match words {
             Some(typed) => beside_words(&said, block.text(), |part| is_typed(block, part, typed)),
-            None => said.hidden(block.text()),
+            None => vec![], // what nobody is to see is not in the text, but for a line that is being written
         };
         let hidden = Said::hiding(block.clone(), kind, hidden, said.folded(), said.look());
         let is_comment = said.property(&PropertyName::QUOTE).is_some();

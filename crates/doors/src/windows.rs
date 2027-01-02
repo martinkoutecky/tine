@@ -1943,16 +1943,19 @@ pub fn leads_to_no_file(address: &str) -> bool {
     if !path.starts_with('/') {
         return false; // on another computer: nobody here knows
     }
-    // `/C:/x` of Windows
-    let path = if path.as_bytes().get(2) == Some(&b':') { &path[1..] } else { path };
-    let is_missing = |path: &str| matches!(Path::new(path).try_exists(), Ok(false));
+    let is_missing = |path: &str| {
+        // `/C:/x` of Windows
+        let path = if path.as_bytes().get(2) == Some(&b':') { &path[1..] } else { path };
+        matches!(Path::new(path).try_exists(), Ok(false))
+    };
     // a name may have a sign that should have been written with `%`, as `a#b`
     is_missing(path) && files::decoded(path).is_none_or(|path| is_missing(&path)) && is_missing(&address[7..])
 }
 
 #[test]
 fn a_file_that_is_gone_is_known() {
-    let here = concat!(env!("CARGO_MANIFEST_DIR"), "/Cargo.toml");
+    let here = concat!(env!("CARGO_MANIFEST_DIR"), "/Cargo.toml").replace('\\', "/");
+    let here = if cfg!(windows) { format!("/{here}") } else { here };
     for there in [
         format!("file://{here}"),
         format!("FILE://localhost{here}"),

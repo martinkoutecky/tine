@@ -115,7 +115,7 @@ fn whole_graphs() {
             if kind.is_dir() {
                 files_in(root, &path, found);
             } else if kind.is_file() {
-                let name = path.strip_prefix(root).unwrap().to_str().unwrap().to_owned();
+                let name = path.strip_prefix(root).unwrap().to_str().unwrap().replace(std::path::MAIN_SEPARATOR, "/");
                 found.push((name, std::fs::read(&path).unwrap()));
             }
         }

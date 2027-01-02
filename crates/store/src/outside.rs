@@ -137,13 +137,28 @@ impl Own {
     }
 }
 
+#[cfg(unix)]
+const HINDERING: [i32; 9] = {
+    use libc::{EACCES, EAGAIN, EBUSY, EDQUOT, EFBIG, ENOSPC, EPERM, EROFS, ETXTBSY};
+    [ENOSPC, EDQUOT, EFBIG, EACCES, EPERM, EROFS, EBUSY, ETXTBSY, EAGAIN]
+};
+#[cfg(windows)]
+const HINDERING: [i32; 9] = {
+    use windows_sys::Win32::Foundation::*;
+    let full = (ERROR_DISK_FULL, ERROR_HANDLE_DISK_FULL, ERROR_DISK_QUOTA_EXCEEDED, ERROR_FILE_TOO_LARGE);
+    let denied = (ERROR_ACCESS_DENIED, ERROR_WRITE_PROTECT);
+    let busy = (ERROR_SHARING_VIOLATION, ERROR_LOCK_VIOLATION, ERROR_BUSY);
+    let of_the_disk = [full.0 as i32, full.1 as i32, full.2 as i32, full.3 as i32];
+    let [a, b, c, d] = of_the_disk;
+    [a, b, c, d, denied.0 as i32, denied.1 as i32, busy.0 as i32, busy.1 as i32, busy.2 as i32]
+};
+
 /// Unsaved carries only Why::detail. Accept an exact system error, and let Why classify it as usual.
 pub fn hindrance(detail: &str) -> Option<Hindrance> {
     if detail == Why::from(Hindrance::FolderGone).detail {
         return Some(Hindrance::FolderGone);
     }
-    use libc::{EACCES, EAGAIN, EBUSY, EDQUOT, EFBIG, ENOSPC, EPERM, EROFS, ETXTBSY};
-    [ENOSPC, EDQUOT, EFBIG, EACCES, EPERM, EROFS, EBUSY, ETXTBSY, EAGAIN]
+    HINDERING
         .into_iter()
         .map(|code| Why::from(Error::from_raw_os_error(code)))
         .find(|why| why.detail == detail)
@@ -451,9 +466,9 @@ const PAGE: u64 = 4096;
 #[cfg(test)]
 mod tests {
     use super::*;
+    use conformance::system::symlink;
     use std::fs;
     use std::io::{Seek, SeekFrom, Write};
-    use std::os::unix::fs::symlink;
 
     fn test_dir(name: &str) -> PathBuf {
         let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -530,7 +545,7 @@ mod tests {
             let target = dir.join("real.pdf");
             let link = dir.join("link.pdf");
             std::fs::write(&target, b"%PDF-1.4").unwrap();
-            std::os::unix::fs::symlink(&target, &link).unwrap();
+            conformance::system::symlink(&target, &link).unwrap();
 
             let via_link = part(&link, 1, 3).unwrap();
             assert_eq!(via_link.bytes, b"PDF");
@@ -581,7 +596,7 @@ mod tests {
 
     #[test]
     fn system_errors_only() {
-        for (code, kind) in [(libc::ENOSPC, Hindrance::Full), (libc::EACCES, Hindrance::NotAllowed)] {
+        for (code, kind) in [(HINDERING[0], Hindrance::Full), (HINDERING[4], Hindrance::NotAllowed)] {
             let why = Why::from(Error::from_raw_os_error(code));
             assert_eq!(hindrance(&why.detail), Some(kind));
             assert_eq!(hindrance(&format!("page {}", why.detail)), None);

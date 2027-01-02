@@ -1,0 +1,32 @@
+# What goes out to be built elsewhere: everything in Git under these, but for what a line with ! takes away again.
+# Read by tools/clean/copy.ts and by the session that makes the public copy.
+app
+crates
+ui
+words
+guide
+tests
+fixtures
+sim
+tools
+LICENSE
+licences
+lsdoc/src
+lsdoc/Cargo.toml
+lsdoc/Cargo.lock
+lsdoc/LICENSE
+lsdoc/README.md
+lsdoc/AST.md
+lsdoc/CHANGELOG.md
+perf
+Cargo.toml
+Cargo.lock
+rust-toolchain.toml
+.cargo/config.toml
+.config/nextest.toml
+package.json
+package-lock.json
+!tests/app/elsewhere
+!tests/app/elsewhere-setup.sh
+!tests/app/thread/elsewhere
+!tools/clean/copy.ts

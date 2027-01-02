@@ -947,6 +947,7 @@ fn a_wish_that_breaks_tine_is_refused() {
 
 /// The window hears at once why, and it is tried again.
 #[test]
+#[cfg_attr(windows, ignore = "no file can be closed there by a mode")]
 fn a_file_that_cannot_be_read() {
     let place = Place::new(&[("pages/a.md", "- one\n"), ("pages/b.md", "- two\n")]);
     place.allows("pages/b.md", 0);
@@ -988,6 +989,7 @@ fn a_file_that_cannot_be_read() {
 
 /// No page is another then, but answers that said it is missing say so no more.
 #[test]
+#[cfg_attr(windows, ignore = "no file can be closed there by a mode")]
 fn a_file_that_cannot_be_read_and_goes() {
     let place = Place::new(&[("pages/a.md", "- one\n"), ("pages/b.md", "- two\n")]);
     place.allows("pages/b.md", 0);

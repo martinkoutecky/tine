@@ -39,8 +39,9 @@ pub(crate) struct Site<S: Files> {
     above: S,
     name: PathBuf,
     part: PathBuf,
-    /// Open and locked as long as it is written.
-    list: S::File,
+    /// Open and locked as long as it is written. Given up just before the folder is renamed: Windows renames none in which
+    /// something is open.
+    list: Option<S::File>,
     listed: u64,
     ways: BTreeSet<String>,
     folders: BTreeSet<PathBuf>,
@@ -82,15 +83,15 @@ impl<S: Files> Site<S> {
             above,
             name,
             part,
-            list,
+            list: Some(list),
             listed: 0,
             ways: BTreeSet::new(),
             folders: BTreeSet::new(),
             is_done: false,
         };
         // a drive that has no locks writes without one
-        match site.above.lock(&site.list, false) {
-            Err(e) if e.kind() == ErrorKind::WouldBlock => return Err(NoSite::Busy),
+        match site.list.as_ref().map(|list| site.above.lock(list, false)) {
+            Some(Err(e)) if e.kind() == ErrorKind::WouldBlock => return Err(NoSite::Busy),
             _ => site.note(HEAD)?,
         }
         Ok(site)
@@ -98,7 +99,8 @@ impl<S: Files> Site<S> {
 
     fn note(&mut self, line: &str) -> Result<()> {
         let line = format!("{line}\n");
-        write_all(&self.above, &self.list, self.listed, line.as_bytes())?;
+        let list = self.list.as_ref().ok_or(ErrorKind::NotFound)?;
+        write_all(&self.above, list, self.listed, line.as_bytes())?;
         self.listed += line.len() as u64;
         Ok(())
     }
@@ -136,7 +138,7 @@ impl<S: Files> Site<S> {
         for way in &self.ways {
             self.above.flush(&self.above.open(&self.part.join(way), Open { write: true, ..READ })?)?;
         }
-        self.above.flush(&self.list)?;
+        self.list.as_ref().map_or(Ok(()), |list| self.above.flush(list))?;
         for folder in &self.folders {
             self.above.flush_folder(&self.part.join(folder))?;
         }
@@ -152,6 +154,7 @@ impl<S: Files> Site<S> {
         if let Some(file) = theirs.iter().find(needs) {
             return Err(NoSite::NotOurs(Some(file.to_string_lossy().into_owned())));
         }
+        self.list = None;
         if kind(&self.above, &self.name)?.is_some() {
             self.exchange()?;
         } else {
@@ -175,7 +178,7 @@ impl<S: Files> Site<S> {
     fn exchange(&self) -> Result<()> {
         match self.above.rename(&self.part, &self.name, Rename::Swap) {
             // this drive can't do it at once: `put_back` mends what a fall in between leaves
-            Err(e) if e.raw_os_error() == Some(libc::EINVAL) => {
+            Err(e) if calls::is_unknown(&e) => {
                 let old = old(&self.name);
                 self.above.rename(&self.name, &old, Rename::Over)?;
                 if let Err(e) = self.above.rename(&self.part, &self.name, Rename::Over) {
@@ -192,7 +195,7 @@ impl<S: Files> Site<S> {
 impl<S: Files> Drop for Site<S> {
     fn drop(&mut self) {
         if !self.is_done {
-            let _ = self.above.unlock(&self.list);
+            self.list = None;
             let _ = clear(&self.above, &self.part);
         }
     }
@@ -201,9 +204,7 @@ impl<S: Files> Drop for Site<S> {
 /// Never onto something else.
 fn move_over<S: Files>(files: &S, from: &Path, to: &Path) -> Result<()> {
     match files.rename(from, to, Rename::IfFree) {
-        Err(e) if e.raw_os_error() == Some(libc::EINVAL) && kind(files, to)?.is_none() => {
-            files.rename(from, to, Rename::Over)
-        }
+        Err(e) if calls::is_unknown(&e) && kind(files, to)?.is_none() => files.rename(from, to, Rename::Over),
         moved => moved,
     }
 }
@@ -232,6 +233,11 @@ fn kind<S: Files>(files: &S, path: &Path) -> Result<Option<Kind>> {
 /// So that no list, whoever wrote it, leads out of the folder.
 fn is_way(way: &str) -> bool {
     !way.contains(['\\', '\n', '\r', '\0']) && way.split('/').all(|part| !matches!(part, "" | "." | ".."))
+}
+
+/// As the list has it, whatever this system puts between folders.
+fn with_slashes(way: &Path) -> String {
+    way.iter().map(|part| part.to_string_lossy()).collect::<Vec<_>>().join("/")
 }
 
 /// What its list says. `None`: it has none, so nothing in it is ours.
@@ -265,9 +271,9 @@ fn contents<S: Files>(files: &S, folder: &Path) -> std::result::Result<Contents,
     while let Some(here) = folders.get(at).cloned() {
         for one in files.list(&folder.join(&here))? {
             let way = here.join(&one.name);
-            let said = way.to_string_lossy();
+            let said = with_slashes(&way);
             let is_known = match one.kind {
-                Kind::File => ours.contains(&*said) || *said == *LIST && has_list || LITTER.contains(&&*one.name),
+                Kind::File => ours.contains(&said) || said == LIST && has_list || LITTER.contains(&&*one.name),
                 Kind::Folder => {
                     let within = format!("{said}/");
                     ours.range(within.clone()..).next().is_some_and(|way| way.starts_with(&within))
@@ -276,7 +282,7 @@ fn contents<S: Files>(files: &S, folder: &Path) -> std::result::Result<Contents,
             };
             match one.kind {
                 Kind::File if !is_known && has_list && at == 0 => theirs.push(way),
-                _ if !is_known => return Err(NoSite::NotOurs(Some(said.into_owned()))),
+                _ if !is_known => return Err(NoSite::NotOurs(Some(said))),
                 Kind::Folder => folders.push(way),
                 _ => found.push(way),
             }
@@ -339,8 +345,8 @@ pub(crate) fn in_graph<S: Files>(system: &S, graph: &Path, name: &str) -> std::r
 mod tests {
     use super::*;
     use crate::machine::Machine;
+    use conformance::system::symlink;
     use std::fs;
-    use std::os::unix::fs::symlink;
 
     fn folder(name: &str) -> PathBuf {
         let all = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/test-site");
@@ -396,7 +402,7 @@ mod tests {
         struct Breaks;
         impl Read for Breaks {
             fn read(&mut self, _: &mut [u8]) -> Result<usize> {
-                Err(Error::from_raw_os_error(libc::ENOSPC))
+                Err(ErrorKind::StorageFull.into())
             }
         }
         let above = folder("given-up");
@@ -467,11 +473,10 @@ mod tests {
     /// The new one stands, but he has to know that pages he has taken back still lie there.
     #[test]
     fn an_old_one_that_cant_be_taken_away_is_told() {
-        use std::os::unix::fs::PermissionsExt;
+        use conformance::system::set_mode;
         let above = folder("stays");
         write(&above, &[("index.html", "1"), ("pages/a.html", "a")]).unwrap();
-        let may =
-            |folder: &str, mode| fs::set_permissions(above.join(folder), fs::Permissions::from_mode(mode)).unwrap();
+        let may = |folder: &str, mode| set_mode(above.join(folder), mode).unwrap();
         may("site/pages", 0o555);
         let told = write(&above, &[("index.html", "2")]);
         may(".site.tine-part/pages", 0o755);

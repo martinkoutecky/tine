@@ -739,6 +739,7 @@ for i, c in enumerate(cases):
         pos = idx + len(w)
 "#;
     let mut child = Command::new("python3")
+        .env("PYTHONUTF8", "1") // Windows has a code page of its own for what comes in and goes out
         .arg("-c")
         .arg(script)
         .stdin(Stdio::piped())

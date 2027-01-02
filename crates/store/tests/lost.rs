@@ -1,7 +1,7 @@
 //! What must not be lost for good, on the real drive: found by a reader (31 December), each red before its repair.
 #![cfg(unix)]
 
-use std::os::unix::fs::PermissionsExt;
+use conformance::system::set_mode;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::{
     fs,
@@ -56,14 +56,14 @@ fn partial_pushes_whole_out() {
     fs::write(&page, "- word\n").unwrap();
     let (s, rx) = start(&p, "g");
     let first = backup(&s, &rx, false);
-    fs::set_permissions(&page, fs::Permissions::from_mode(0o000)).unwrap();
+    set_mode(&page, 0o000).unwrap();
     for i in 0..2 {
         fs::write(p.join("g/pages/b.md"), format!("- {i}")).unwrap();
         backup(&s, &rx, false);
     }
     fs::write(p.join("g/pages/b.md"), "- 2").unwrap();
     let next = backup(&s, &rx, false);
-    fs::set_permissions(&page, fs::Permissions::from_mode(0o600)).unwrap();
+    set_mode(&page, 0o600).unwrap();
     assert_eq!(next.missing, ["pages/a.md"]);
     s.backups();
     loop {
@@ -207,10 +207,10 @@ fn unreadable_kept() {
     let drawer =
         fs::read_dir(p.join("d")).unwrap().flatten().map(|d| d.path().join("kept")).find(|d| d.is_dir()).unwrap();
     let file = fs::read_dir(drawer).unwrap().next().unwrap().unwrap().path();
-    fs::set_permissions(&file, fs::Permissions::from_mode(0o000)).unwrap();
+    set_mode(&file, 0o000).unwrap();
     empty(&s, &rx, None);
     if file.exists() {
-        fs::set_permissions(&file, fs::Permissions::from_mode(0o600)).unwrap();
+        set_mode(&file, 0o600).unwrap();
     }
     assert!(kept(&s, &rx).is_empty(), "Emptied but file still says {:?}", fs::read_to_string(file));
 }

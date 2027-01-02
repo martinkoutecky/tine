@@ -218,10 +218,10 @@ impl From<io::Error> for Why {
     fn from(error: io::Error) -> Why {
         use io::ErrorKind::*;
         let kind = match error.kind() {
-            _ if error.raw_os_error() == Some(libc::ELOOP) => Hindrance::LeadsOut,
+            _ if calls::is_link_in_the_way(&error) => Hindrance::LeadsOut,
+            _ if calls::is_busy(&error) => Hindrance::Busy,
             StorageFull | QuotaExceeded | FileTooLarge => Hindrance::Full,
             PermissionDenied | ReadOnlyFilesystem => Hindrance::NotAllowed,
-            ResourceBusy | ExecutableFileBusy | WouldBlock => Hindrance::Busy,
             CrossesDevices => Hindrance::LeadsOut,
             _ => Hindrance::Failed,
         };

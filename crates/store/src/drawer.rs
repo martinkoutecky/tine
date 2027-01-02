@@ -6,7 +6,7 @@ use crate::desk::{Emptying, UpTo, Whose};
 use crate::graph::{Graph, id_of, uuid};
 use crate::log::is_missing;
 use crate::{FilePath, Hindrance, Kept, KeptId, NotOpened, Number, Ticket, Unplaced, Why};
-use calls::{Drive, Files, Make, Open, Rename, Stat, System, read_all, write_all};
+use calls::{Drive, Files, Make, Open, Rename, Stat, System, knows_no_locks, read_all, write_all};
 use std::collections::BTreeMap;
 use std::io::{Error, ErrorKind, Result};
 use std::path::{Path, PathBuf};
@@ -24,7 +24,7 @@ struct Known {
     mark: String,
     graph_id: Option<String>,
     drive: Option<String>,
-    folder: Option<u64>,
+    folder: Option<u128>,
     path: String,
 }
 
@@ -537,11 +537,6 @@ fn best_of<S: Files>(system: &S, lines: &[Known], now: &Now) -> Option<(usize, F
     best.filter(|(_, fit)| *fit > Fit::Another)
 }
 
-pub(crate) fn knows_no_locks(e: &Error) -> bool {
-    e.kind() == ErrorKind::Unsupported
-        || matches!(e.raw_os_error(), Some(libc::EOPNOTSUPP | libc::ENOLCK | libc::ENOSYS))
-}
-
 /// Folders in which something was made (`true`), or may have been by one who died before the flush. Those above come first.
 #[derive(Default)]
 struct Names(BTreeMap<PathBuf, bool>);
@@ -645,7 +640,8 @@ fn find<S: System>(
         Some((at, fit)) => (at, fit, false),
         None => {
             let mark = new_mark(system);
-            let name: String = now.path.rsplit('/').next().unwrap_or_default().chars().take(40).collect();
+            let name: String =
+                Path::new(&now.path).file_name().unwrap_or_default().to_string_lossy().chars().take(40).collect();
             let drawer = format!("{}-{mark}", name.replace(|c: char| !c.is_alphanumeric(), "_"));
             lines.push(Known { drawer, mark, ..now.clone() });
             (lines.len() - 1, Fit::Sure, true)
@@ -692,7 +688,7 @@ fn new_mark<S: System>(system: &S) -> String {
 mod tests {
     use super::*;
 
-    fn known(drive: Option<&str>, folder: Option<u64>, path: &str) -> Known {
+    fn known(drive: Option<&str>, folder: Option<u128>, path: &str) -> Known {
         let (drawer, mark, graph_id) = ("home-abc".into(), "abc".into(), Some("one".into()));
         Known { drawer, mark, graph_id, drive: drive.map(String::from), folder, path: path.into() }
     }
