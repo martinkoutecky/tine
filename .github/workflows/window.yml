@@ -1,0 +1,73 @@
+# The tests that use the real program through its window, on Linux.
+name: window
+on:
+  push:
+    branches: [next]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: window-${{ github.ref }}
+  cancel-in-progress: false
+env:
+  CARGO_TERM_COLOR: never
+  CARGO_INCREMENTAL: 0
+  CARGO_PROFILE_DEV_DEBUG: 0
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: debian:12
+    timeout-minutes: 60
+    steps:
+      - run: apt-get -qq update && apt-get -qq install -y git curl ca-certificates build-essential pkg-config libwebkit2gtk-4.1-dev libssl-dev xz-utils >/dev/null
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24 }
+      - name: build
+        shell: bash
+        run: |
+          set -e
+          curl -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none; . "$HOME/.cargo/env"
+          rustup target add wasm32-unknown-unknown; npm ci
+          cargo rustc -p near --profile wasm --target wasm32-unknown-unknown --crate-type cdylib
+          cargo run --quiet -p make -- wasm target/wasm32-unknown-unknown/wasm/near.wasm ui/src/surface/near
+          npx tsc -p ui && npx vite build ui --logLevel warn
+          cargo build -p tine
+          mkdir out && cp target/debug/tine-next out/
+      - uses: actions/upload-artifact@v4
+        with: { name: tine-next, path: out/tine-next, retention-days: 3 }
+  thread:
+    needs: build
+    runs-on: ubuntu-latest
+    container: { image: "debian:12", options: --privileged --shm-size=2g }
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix: { part: [0, 1, 2, 3, 4, 5, 6, 7] }
+    steps:
+      - name: what the tests need
+        run: |
+          apt-get -qq update
+          apt-get -qq install -y git curl ca-certificates debian-archive-keyring python3 python3-pip libwebkit2gtk-4.1-0 openbox xvfb xauth x11-utils x11-xkb-utils xdotool dbus dbus-user-session dbus-x11 \
+            strace procps util-linux psmisc poppler-utils ffmpeg imagemagick fonts-dejavu-core fonts-liberation fontconfig gstreamer1.0-plugins-base gstreamer1.0-plugins-good at-spi2-core >/dev/null
+          sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+          useradd -m tester
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with: { name: tine-next, path: out }
+      - name: tests
+        shell: bash
+        run: |
+          set -e
+          python3 -m pip install -q --break-system-packages -r tests/app/requirements.txt
+          chmod +x out/tine-next; chown -R tester .
+          cat > /tmp/go.sh <<'GO'
+          set -e
+          export HOME=/home/tester TINE_BIN="$PWD/out/tine-next" PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 LANG=C.UTF-8 LC_ALL=C.UTF-8 BUILD_RUN_ID=runner
+          git config --global --add safe.directory '*'
+          tests/app/webkit make; echo "with WebKitGTK $(tests/app/webkit which)"
+          files=$(ls tests/app/thread/test_*.py | grep -vE '/test_(everywhere|composition|apart|lived)[.]py' | awk "NR % 8 == $1")
+          exec python3 tests/app/lanes.py -p no:cacheprovider -rfs $files
+          GO
+          setpriv --reuid=tester --regid=tester --init-groups bash /tmp/go.sh ${{ matrix.part }}

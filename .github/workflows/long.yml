@@ -1,0 +1,39 @@
+# The long tests: many runs by chance, and the real program's window. Each on the newest state of this branch.
+name: long
+on:
+  push:
+    branches: [next]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: long-${{ github.ref }}
+  cancel-in-progress: false
+env:
+  CARGO_TERM_COLOR: never
+  CARGO_INCREMENTAL: 0
+  CARGO_PROFILE_DEV_DEBUG: 0
+  CARGO_PROFILE_DEV_OPT_LEVEL: 3
+jobs:
+  core:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        include:
+          - { part: "sim/whole by chance", run: "TIMES=40 cargo test -p sim-whole -- --skip any_time --skip three_windows" }
+          - { part: "sim/whole, at any time", run: "TIMES=40 cargo test -p sim-whole -- any_time" }
+          - { part: "sim/whole, three windows", run: "TIMES=40 cargo test -p sim-whole -- three_windows" }
+          - { part: "authority", run: "TIMES=40 RUNS=2000 cargo test --no-fail-fast -p authority" }
+          - { part: "store", run: "TIMES=20 RUNS=2000 cargo test --no-fail-fast -p store" }
+          - { part: "foreign", run: "TIMES=40 cargo test --no-fail-fast -p foreign" }
+          - { part: "model", run: "RUNS=800 cargo test --no-fail-fast -p sim-model --test follow && cargo test -p sim-model --test cases -- --ignored written_into" }
+          - { part: "acts", run: "ROUNDS=120000 cargo test -p acts --test each -- law::" }
+          - { part: "window rules", run: "RUNS=40000 cargo test -p near --test chance" }
+    name: ${{ matrix.part }}
+    steps:
+      - uses: actions/checkout@v5
+      - run: rustup show
+      - run: ${{ matrix.run }}

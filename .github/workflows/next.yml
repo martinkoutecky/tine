@@ -7,7 +7,7 @@ permissions:
   contents: read
 concurrency:
   group: next-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 env:
   CARGO_TERM_COLOR: never
   CARGO_INCREMENTAL: 0
