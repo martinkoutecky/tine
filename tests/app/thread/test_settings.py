@@ -4,6 +4,10 @@ from tinekit import *
 from test_frame import begin
 
 CONFIG = "logseq/config.edn"
+# the lines of the list that the window shows; those with a `when` stand there only sometimes
+LIST = pathlib.Path(__file__).resolve().parents[3] / "ui/src/shell/settings/list.ts"
+LINES = re.search(r"settings: readonly Line\[\] = \[\n(.*?)\n\];", LIST.read_text(), re.S)[1].split("\n")
+ALWAYS = [re.match(r'  (?:{ \.\.\.)?\w+(?:<[^(]*>)?\((?:"\w+", )?"(\w+)"', line)[1] for line in LINES if " when: " not in line]
 
 
 def look(w):
@@ -230,12 +234,12 @@ def test_settings_pages(apps):
             w.js("document.querySelector('.settings [aria-expanded=false]').scrollIntoView()")
             w.click(".settings [aria-expanded=false]")
             w.js("document.querySelector('.settings > .groups').scrollTop = 0")
-        seen.extend(look(w))
+        seen.extend(w.js("[...document.querySelectorAll('.setting .name[id]')].map(e => e.id.replace('setting-', ''))"))
         if folder := os.environ.get("SETTINGS_PICTURES"):
             w.settle()
             time.sleep(0.3)
             app.picture(pathlib.Path(folder, name + ".png"))
-    assert len(seen) == len(set(seen)) == 66, "65 settings, and the folder"
+    assert sorted(seen) == sorted(ALWAYS), "each of the list is shown once"
     w.click("button[aria-label='Close the settings']")
     app.wait(lambda: not is_open(w), "the close button")
 

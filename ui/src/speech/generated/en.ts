@@ -269,6 +269,8 @@ export const en = {
   "capture.key.None": "You can also give your system a key for this command:",
   "capture.key.Not": "Your system gives programs no such keys. Give it one for this command, in its settings for the keyboard:",
   "capture.key.NotFor": "Your system has not given Tine this key ({why}). Give it one for this command, in its settings for the keyboard:",
+  "capture.key.Taken": "Your system or another program has this key already. Choose another one.",
+  "capture.key.Unread": "Tine can’t use this as a key. It needs Ctrl, Alt or Cmd and one more, as in Ctrl+Alt+N.",
   "capture.key.command": "tine-next capture",
   "capture.name": "Quick capture",
   "capture.notThere": "Not there",

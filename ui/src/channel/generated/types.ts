@@ -535,7 +535,7 @@ to: string, };
 /**
  * The key that opens the box for captures from any program.
  */
-export type CaptureKey = "None" | "Holds" | { "Not": string | null };
+export type CaptureKey = "None" | "Holds" | { "Not": string | null } | "Taken" | "Unread";
 
 export type Captures = { 
 /**

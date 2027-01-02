@@ -34,6 +34,13 @@ export function List<T>(props: {
     if (props.marked === 0) list.scrollTop = 0;
     else line?.scrollIntoView({ block: "nearest" });
   });
+  /** Where the pointer was last. WebKit tells of a move also when the lines move under a pointer that lies still: that marks none. */
+  let lies: string | undefined;
+  const hasMoved = ({ screenX, screenY }: MouseEvent): boolean => {
+    const before = lies;
+    lies = `${screenX} ${screenY}`;
+    return before !== undefined && before !== lies;
+  };
   const parts = createMemo((): readonly Part[] => (props.part ? props.entries.map(props.part) : []));
   /** What stands over the line at `at`: the name of its part, and for how many. */
   const over = (at: number): { readonly name: string; readonly number: number } | null => {
@@ -63,7 +70,7 @@ export function List<T>(props: {
             data-sign={parts()[at()]?.sign}
             data-kind={parts()[at()]?.kind}
             onMouseDown={(e) => e.preventDefault()}
-            onMouseMove={() => props.marked === at() || props.mark(at())}
+            onMouseMove={(e) => hasMoved(e) && props.marked !== at() && props.mark(at())}
             onContextMenu={(e) => (e.preventDefault(), props.menu?.(entry, e))}
             onMouseUp={(e) => e.button < 2 && props.pick(entry, e)}
           >

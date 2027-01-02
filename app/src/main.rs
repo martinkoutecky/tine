@@ -614,6 +614,8 @@ fn made(builder: WebviewWindowBuilder<'_, tauri::Wry, AppHandle>) -> tauri::Resu
     sizes(webview);
     compose_in_the_page(webview)?;
     comes_back_when_dead(webview)?;
+    #[cfg(windows)]
+    closes_by_key(webview)?;
     signs_when_left(webview)?;
     tells_what_is_given(webview)?;
     in_order(webview)?;
@@ -882,6 +884,20 @@ fn comes_back_when_dead(window: &Webview) -> tauri::Result<()> {
     window.with_webview(move |view| {
         if let Err(why) = desk::view::when_dead(&view.controller(), move || has_died(&own)) {
             eprintln!("tine: nobody hears of it if the process of a page ends: {why}");
+        }
+    })
+}
+#[cfg(windows)]
+fn closes_by_key(window: &Webview) -> tauri::Result<()> {
+    let own = window.clone();
+    window.with_webview(move |view| {
+        let closes = move || {
+            let window = own.window();
+            // when the web view has done with the key
+            tauri::async_runtime::spawn(async move { window.close() });
+        };
+        if let Err(why) = desk::view::when_closed_by_key(&view.controller(), closes) {
+            eprintln!("tine: Alt+F4 is left to the web view: {why}");
         }
     })
 }

@@ -267,6 +267,37 @@ def test_a_letter_is_drawn_once(apps):
     assert seen and not [s for s in seen if "quo" in s and "Quito" in s or "Still looking" in s]
 
 
+def test_a_pointer_that_lies_still_marks_no_line(apps):
+    """WebKit tells of a move whenever the lines change under the pointer: Enter would lead to where nobody pointed"""
+    app = begin(apps, "- one\n", **{"pages/Quito.md": "- a quokka\n", "pages/Quokka.md": "- b\n"})
+    w = app.main
+    look_for(w, "quok")
+    app.wait(lambda: w.js("document.querySelectorAll('.picker [role=option]').length") > 2, "the page, a new one, the block")
+    which = "[...document.querySelectorAll('.picker [role=option]')].findIndex(line => line.ariaSelected === 'true')"
+    told = "document.querySelectorAll('.picker [role=option]')[2].dispatchEvent(new MouseEvent('mousemove', { bubbles: true, screenX: %d, screenY: 9 }))"
+    for _ in range(3):
+        w.js(told % 9)
+    assert w.js(which) == 0
+    w.js(told % 10)
+    assert w.js(which) == 2
+
+
+def test_a_line_that_says_the_same_is_not_drawn_again(apps):
+    """a letter costs what it changes on the screen: of up to eighty lines most stay, and one whose marked words change is drawn anew"""
+    app = begin(apps, "- one\n", **{"pages/Quito.md": "- a quokka\n", "pages/Quokka.md": "- b\n"})
+    w = app.main
+    look_for(w, "quok")
+    whole = "!document.querySelector('.picker').innerText.includes('Still looking')"
+    app.wait(lambda: marked(w) == {"quok"} and w.js(whole), "the block, for all four letters")
+    w.js("[...document.querySelectorAll('.picker [role=option]')].map(line => line.stood = line.innerText).length")
+    w.type("k")
+    app.wait(lambda: marked(w) == {"quokk"} and w.js(whole), "the same block, with one letter more marked")
+    got = dict(w.js("[...document.querySelectorAll('.picker [role=option]')].map(line => [line.innerText.split('\\n')[0], line.stood !== undefined])"))
+    assert got["Quokka"] is True and got["Create page: quokk"] is False, got
+    assert [stayed for line, stayed in got.items() if line.startswith("Quito")] == [False], got
+    assert lines(w)[0] == "Quokka" and w.js("document.querySelectorAll('.picker [aria-selected=true]').length") == 1
+
+
 def test_a_new_tab_from_the_box_is_shown_at_once(apps):
     """by key and by the middle button; the page one was on stays in its tab, and links still open behind (Q-result-in-a-new-tab)"""
     app = begin(apps, "- one [[Ferry]]\n- two\n", **FEW)

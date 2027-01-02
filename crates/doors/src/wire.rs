@@ -69,6 +69,8 @@ pub struct Failure {
     pub(crate) rev: Option<String>,
     /// The pages that could be meant; of a link, the graphs.
     pub(crate) candidates: Vec<String>,
+    /// The blocks that would refer to nothing.
+    pub(crate) broken_refs: Box<[String]>,
 }
 
 /// The codes scripts depend on.
@@ -112,7 +114,14 @@ impl From<String> for Failure {
 
 impl Failure {
     pub(crate) fn new(code: Code, message: impl std::fmt::Display) -> Self {
-        Failure { code, message: message.to_string(), handle: None, rev: None, candidates: vec![] }
+        Failure {
+            code,
+            message: message.to_string(),
+            handle: None,
+            rev: None,
+            candidates: vec![],
+            broken_refs: Box::default(),
+        }
     }
 
     pub(crate) fn exit(&self) -> u8 {
@@ -194,6 +203,8 @@ impl Failure {
             rev: Option<&'a str>,
             #[serde(skip_serializing_if = "<[String]>::is_empty")]
             candidates: &'a [String],
+            #[serde(skip_serializing_if = "<[String]>::is_empty")]
+            broken_refs: &'a [String],
             /// `false`: nothing was changed; `null`: nobody knows.
             admitted: Option<bool>,
         }
@@ -202,6 +213,7 @@ impl Failure {
             handle: self.handle.as_deref(),
             rev: self.rev.as_deref(),
             candidates: &self.candidates,
+            broken_refs: &self.broken_refs,
             admitted: (self.code != Code::Uncertain).then_some(false),
         };
         Said { error: Error { code: self.word(), message: &self.message, detail } }

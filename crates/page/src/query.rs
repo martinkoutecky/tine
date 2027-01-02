@@ -122,9 +122,11 @@ pub fn queries(block: &Block, kind: Kind) -> Vec<QueryText> {
         return vec![];
     }
     let marks = paint(block, kind);
-    let is_code = |at: usize| {
-        let holds =
-            |m: &crate::Mark| matches!(m.kind, MarkKind::Code | MarkKind::CodeBlock) && (m.from..m.to).contains(&at);
+    // Literal bodies and lines omitted from display (including comments and exports) cannot ask questions.
+    let is_literal = |at: usize| {
+        let holds = |m: &crate::Mark| {
+            matches!(m.kind, MarkKind::Code | MarkKind::CodeBlock | MarkKind::Fence) && (m.from..m.to).contains(&at)
+        };
         marks.iter().any(holds)
     };
     let (mut found, mut at) = (Vec::new(), 0);
@@ -132,7 +134,7 @@ pub fn queries(block: &Block, kind: Kind) -> Vec<QueryText> {
     for _ in 0..10 * MOST {
         let Some(query) = next(text, at).filter(|_| found.len() < MOST) else { break };
         at = query.part.end;
-        if !is_code(query.part.start) {
+        if !is_literal(query.part.start) {
             found.push(query);
         }
     }

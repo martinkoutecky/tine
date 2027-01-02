@@ -47,7 +47,9 @@ impl PropertyName {
     }
 
     pub fn of(spelled: &str) -> Self {
-        PropertyName(Cow::Owned(name_key(spelled).replace(['_', ' '], "-")))
+        // Logseq reads custom_id and custom-id as id. Property.spelled keeps the file's spelling.
+        let key = name_key(spelled).replace(['_', ' '], "-");
+        if key == "custom-id" { Self::ID } else { PropertyName(Cow::Owned(key)) }
     }
 
     /// The one spelling that stands for all; also the name of the page to which it leads.
@@ -161,7 +163,7 @@ const OWN: [(Whose, &[&str]); 3] = [
             "todo",
         ],
     ),
-    (Whose::Kept, &["created-at", "custom-id", "filters", "last-modified-at", "ls-type", "tine.icon", "updated-at"]),
+    (Whose::Kept, &["created-at", "filters", "last-modified-at", "ls-type", "tine.icon", "updated-at"]),
     (
         Whose::Users,
         &[

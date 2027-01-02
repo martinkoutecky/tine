@@ -269,6 +269,8 @@ export const zh = {
   "capture.key.None": "也可以在系统中为此命令设置快捷键：",
   "capture.key.Not": "系统不允许程序使用此类快捷键。请在系统的键盘设置中为此命令设置快捷键：",
   "capture.key.NotFor": "系统没有将此快捷键交给 Tine（{why}）。请在系统的键盘设置中为此命令设置快捷键：",
+  "capture.key.Taken": "系统或其他程序已占用此快捷键。请换一个。",
+  "capture.key.Unread": "Tine 无法使用这个快捷键。它需要 Ctrl、Alt 或 Cmd 再加一个键，例如 Ctrl+Alt+N。",
   "capture.key.command": "tine-next capture",
   "capture.name": "快速记录",
   "capture.notThere": "不记入此处",

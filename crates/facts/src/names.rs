@@ -16,8 +16,16 @@ use std::sync::Arc;
 /// Those that fit best first; among these, the habits in their order, then days behind pages, the newest first, and pages before
 /// names that are only linked to. Letters without a number mean no day: `a` stands in every April. Then the days come
 /// behind all the others. What only sounds so stands behind what has the letters. A day may be there that nobody has written
-/// on yet (`day_meant`). `links` is still to be counted.
-pub(crate) fn fitting(graph: &Snapshot, lists: &Lists, typed: &str, liking: &Liking, today: Day) -> Vec<Name> {
+/// on yet (`day_meant`). Of the first `most`, which alone are shown, it is said whether they begin so; `links` and what is read
+/// on the pages is still to come.
+pub(crate) fn fitting(
+    graph: &Snapshot,
+    lists: &Lists,
+    typed: &str,
+    liking: &Liking,
+    today: Day,
+    most: usize,
+) -> Vec<Name> {
     let title = &graph.settings.day_title;
     let day_meant = day_meant(typed, today, title);
     let query = Typed::new(typed, graph, liking.by_sound);
@@ -29,7 +37,6 @@ pub(crate) fn fitting(graph: &Snapshot, lists: &Lists, typed: &str, liking: &Lik
             Quality::Sound(how) => Some(how),
             _ => None,
         };
-        r.name.begins = r.name.by_sound == Some(BySound::Begins) || begins_as_meant(&r.name.name, typed);
         let is_beside = r.day.is_some() && !means_day && habit == habits.len();
         (
             (r.name.by_sound.is_some(), is_beside, r.quality, habit, r.day.map(Reverse), r.name.page.is_none(), r.key),
@@ -55,7 +62,11 @@ pub(crate) fn fitting(graph: &Snapshot, lists: &Lists, typed: &str, liking: &Lik
     }
     let mut all: Vec<_> = found.into_iter().map(ranked).collect();
     all.sort_unstable_by(|a, b| a.0.cmp(&b.0)); // no key stands twice
-    all.into_iter().map(|(_, name)| name).collect()
+    let mut names: Vec<Name> = all.into_iter().map(|(_, name)| name).collect();
+    for name in names.iter_mut().take(most) {
+        name.begins = name.by_sound == Some(BySound::Begins) || begins_as_meant(&name.name, typed);
+    }
+    names
 }
 
 /// What was typed, ready to be sought in many names.
@@ -227,7 +238,7 @@ pub(crate) fn named(graph: &Snapshot, lists: &Lists, names: &[String]) -> Vec<Na
             name: name.clone(),
             alias_of: own.map(str::to_owned),
             page,
-            is_empty: page.is_some_and(is_empty(graph)),
+            is_empty: false,
             is_day: day.is_some(),
             icon: None,
             by_sound: None,
@@ -329,7 +340,6 @@ fn gathered(
 ) -> Vec<Row> {
     let title = &graph.settings.day_title;
     let mut rows: HashMap<String, Row> = HashMap::new();
-    let is_empty = is_empty(graph);
     let mut put = |name: &str, page: PageId, alias_of: Option<&str>| {
         let Some(quality) = is_asked(name) else { return };
         let day = Day::named(name, title);
@@ -349,7 +359,7 @@ fn gathered(
             name: name.to_owned(),
             alias_of,
             page: Some(page),
-            is_empty: is_empty(page),
+            is_empty: false,
             is_day: day.is_some(),
             icon: None,
             by_sound: None,
@@ -367,10 +377,13 @@ fn gathered(
     rows.retain(|_, row| is_there(row.name.page));
     // a key is one of the spellings, that of a day too
     for (key, used) in &those.linked {
+        if rows.contains_key(*key) {
+            continue;
+        }
         let Some(quality) = is_asked(key) else { continue };
         let leads_to_a_page =
             || matches!(graph.directory.page_named(used.spelling()), Answer::Is(page) if is_there(page));
-        if rows.contains_key(*key) || !is_a_name(used.spelling()) || leads_to_a_page() {
+        if !is_a_name(used.spelling()) || leads_to_a_page() {
             continue;
         }
         let day = Day::named(used.spelling(), title);
@@ -393,7 +406,7 @@ fn gathered(
 
 /// A name that was only looked at has a page in memory, without a file and without a word.
 /// Of a page whose file is still to be read, or cannot be, nobody knows it.
-fn is_empty(graph: &Snapshot) -> impl Fn(PageId) -> bool {
+pub(crate) fn is_empty(graph: &Snapshot) -> impl Fn(PageId) -> bool {
     let is_read = |page| !graph.reading && graph.not_read.iter().all(|(other, _)| *other != page);
     move |page| is_read(page) && graph.pages.get(page).is_some_and(|p| !has_words(p))
 }

@@ -14,7 +14,7 @@ export function meaningful(typed: string): string {
 
 /** Exact match on a command's words (either raw or without small filler words). */
 export const isExactCommand = (words: string, typed: string, q: string): boolean =>
-  (holds(words, typed) && holds(typed, words)) || (holds(meaningful(words), q) && holds(q, meaningful(words)));
+  (holds(typed, words) && holds(words, typed)) || (holds(q, meaningful(words)) && holds(meaningful(words), q));
 
 /** Chinese is written without blanks, and one leaves out what does not matter: 删除页面 for 删除此页面. */
 export function inOrder(name: string, typed: string): boolean {
@@ -33,14 +33,16 @@ export function inOrder(name: string, typed: string): boolean {
 /**
  * The smaller, the better the fit; undefined: it does not fit. -1: it is one of its names; 0: one has the same words; 1: a name begins so, letter for letter;
  * 2: without the small words; 3: every typed word stands somewhere in what it is found by; 4: the Chinese signs stand in a
- * name, in this order.
+ * name, in this order. `found` has the names in it.
  */
 export function fit(names: readonly string[], found: string, typed: string): number | undefined {
   const q = meaningful(typed);
-  if (names.some((name) => nameKey(pageName(name)) === nameKey(pageName(typed.trim())))) return -1;
+  // whatever fits better holds the words too, and most commands hold none of them
+  if (!holds(found, q)) return names.some((name) => inOrder(name, typed)) ? 4 : undefined;
+  const own = nameKey(pageName(typed));
+  if (names.some((name) => nameKey(pageName(name)) === own)) return -1;
   if (names.some((name) => isExactCommand(name, typed, q))) return 0;
   if (names.some((name) => begins(name, typed))) return 1;
   if (names.some((name) => begins(meaningful(name), q))) return 2;
-  if (holds(found, q)) return 3;
-  return names.some((name) => inOrder(name, typed)) ? 4 : undefined;
+  return 3;
 }

@@ -1004,7 +1004,23 @@ impl Near {
     /// What to draw how in a row; asked for the rows on the screen only. Positions are those of the row's text.
     /// Without a section: as the outline shows the block.
     pub fn marks(&self, section: u32, block: BlockId) -> Vec<Mark> {
-        self.said(section, block).map(|s| s.marks(&self.held.settings)).unwrap_or_default()
+        let Some(said) = self.said(section, block) else { return vec![] };
+        let mut marks = said.marks(&self.held.settings);
+        // Keep a missing source readable. A page embed still has its name as a link.
+        if !said.embeds.is_empty() {
+            for shown in &self.embeds {
+                if shown.holder.section == section
+                    && shown.holder.block == block
+                    && let Some(nth) = shown.nth
+                    && let Some(page::Embed { part, source: Source::Block(_) }) = said.embeds.get(nth)
+                {
+                    let from = said.on_screen(part.start).units();
+                    let to = said.on_screen(part.end).units();
+                    marks.push(Mark { from, to, kind: page::MarkKind::Sign });
+                }
+            }
+        }
+        marks
     }
     /// Which way a row is read; asked for the same rows. `None`: no word of it says that yet.
     pub fn direction(&self, section: u32, block: BlockId) -> Option<Direction> {

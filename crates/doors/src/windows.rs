@@ -183,6 +183,10 @@ pub enum CaptureKey {
     Holds,
     /// This desktop gives programs no such keys, or he has not agreed; what it says of that.
     Not(Option<String>),
+    /// Another program has it, or the system itself.
+    Taken,
+    /// What he wrote is no key that could be held.
+    Unread,
 }
 
 /// The icon in the system tray, or the menu bar (chapter 19).

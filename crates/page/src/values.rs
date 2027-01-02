@@ -25,10 +25,9 @@ pub fn links_in_values(block: &Block, kind: Kind, properties: &PropertyLinks) ->
         found.extend(marks.into_iter().map(|m| Mark { from: m.from + value.start, to: m.to + value.start, ..m }));
     };
     for part in parts_of(block, kind) {
-        match part {
-            ast::Block::Properties { entries, .. } => entries.iter().for_each(|e| read(own(e.key), own(e.value))),
-            ast::Block::Directive { key: Some(key), value_span: Some(value), .. } => read(own(key), own(value)),
-            _ => {}
+        // parts_of already groups the directives at the head as properties. In the body they are markup.
+        if let ast::Block::Properties { entries, .. } = part {
+            entries.iter().for_each(|e| read(own(e.key), own(e.value)));
         }
     }
     found

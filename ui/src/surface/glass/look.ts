@@ -853,7 +853,9 @@ class Look {
       const isLast = n === last;
       if (at < to) for (const [kind, words] of [["Quote", quotation], ["CodeBlock", code]] as const) if (around.some((m) => m.kind === kind)) made.push(words.range(at, to));
       const look = lineOf(state, g, n === from, chosen && { ...chosen, isLast: chosen.isLast && isLast }, around.length ? dressOf(around, written) : PLAIN, around.some(({ kind }) => kind === "CodeBlock") ? "ltr" : dir);
-      const more = isLast ? " end" : isInChips(n) ? " in-chips" : "";
+      // Even the only line of an Org head may already stand in the page title.
+      const hidden = isInChips(n) && (!isLast || (g.state === "Head" && this.asked.inRow.kindAt(g.section) === "Org"));
+      const more = hidden ? " in-chips" : isLast ? " end" : "";
       made.push(line(more ? { ...look, name: look.name + more } : look).range(at));
     }
   }

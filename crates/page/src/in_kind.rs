@@ -6,6 +6,7 @@ use crate::format::link_signs;
 use crate::lines::is_in_quote;
 use crate::meaning::meaning;
 use crate::paint::paint;
+use crate::reference::id_in_name;
 use crate::{Kind, Mark, MarkKind, Patch, PropertyName, is_address, picture_type, set_property};
 use rules::{Block, BlockId, Stamp};
 use std::ops::Range;
@@ -256,7 +257,7 @@ impl Here<'_> {
     }
 
     /// `[words](address)`, `[words]([[Page]])`, `[words](((id)))`; in Org `[[address][words]]`, `[[Page][words]]`,
-    /// `[[id:id][words]]`. A link that has only its target is the same in both, but for a file or an address.
+    /// `[[id:id][words]]`. A link that has only its target is the same in both, but for a block, a file or an address.
     fn link(&self, mark: &Mark) -> Vec<Patch> {
         let said = &self.text[mark.from..mark.to];
         let whole = |text: String| vec![Patch { part: mark.from..mark.to, text }];
@@ -265,6 +266,9 @@ impl Here<'_> {
             let Some((target, words)) = link.split_once("][") else {
                 let is_file = ["../", "./", "file:"].iter().any(|begin| link.starts_with(begin));
                 let (opens, closes) = link_signs(self.to, link);
+                if let Some(id) = id_in_name(link) {
+                    return whole(format!("(({id}))"));
+                }
                 return match link.rsplit('/').next() {
                     _ if is_address(link) => whole(link.to_owned()),
                     Some(_) if is_file && picture_type(link).is_some() => whole(format!("!{opens}{closes}")),
@@ -272,7 +276,7 @@ impl Here<'_> {
                     _ => vec![],
                 };
             };
-            let id = crate::reference::id_in_name(target);
+            let id = id_in_name(target);
             let (opens, closes) = match (&mark.kind, id) {
                 (_, Some(id)) => ("[".to_owned(), format!("]((({id})))")),
                 (MarkKind::PageLink(name), _) => ("[".to_owned(), format!("]([[{name}]])")),

@@ -47,7 +47,7 @@ pub(crate) struct Said {
     pub(crate) worked: Arc<[Worked]>,
     pub(crate) id: Option<GivenId>,
     /// What is embedded in it.
-    pub(crate) embeds: Vec<Source>,
+    pub(crate) embeds: Vec<Embed>,
     is_embed: bool,
     pub(crate) author: Option<Arc<str>>,
     query: Option<QueryText>,
@@ -102,7 +102,6 @@ impl Said {
         let embeds = embeds(&block, kind);
         let is_all = |e: &Embed| matches!(e.source, Source::Block(_)) && text.trim() == &block.text()[e.part.clone()];
         let is_embed = embeds.first().is_some_and(is_all);
-        let embeds = embeds.into_iter().map(|e| e.source).collect();
         let is_grid = is_grid(&block, kind);
         let query = || queries(&block, kind).into_iter().next().or_else(|| table_of_children(&block, kind));
         let query = if is_grid { None } else { query() };

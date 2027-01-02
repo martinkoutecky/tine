@@ -2,8 +2,9 @@
 //! again for whoever means them, the file first of all. Where they then stand is said here alone: under the line under which they
 //! stood, or where they are read as the block's own. A page has them hidden; what `read` gives, the versions of a file and all that
 //! `foreign` compares have them standing. Whether a word is in a block *at all* asks `whole_text`.
+use crate::meaning::print;
 use crate::own_lines::{own_in_file, own_said, way_back};
-use crate::{Clock, Kind, Meaning, OwnLine, Property, Quiet, meaning};
+use crate::{Clock, Kind, Meaning, OwnLine, Print, Property, PropertyName, Quiet, meaning, visible};
 use rules::{Block, Change, Edit, Fate, Letters, Page, PageId, Run, Spot, Stamp, Stamps, TYPED_BEFORE};
 use std::ops::Range;
 use std::sync::Arc;
@@ -305,6 +306,16 @@ pub(crate) fn said_apart(block: &Block) -> Vec<Block> {
         }
     }
     all
+}
+
+/// A fingerprint of all that goes when the block goes: its words with each blank, and its hidden lines. Only whether it is folded
+/// and its `id::` don't count, which come and go without anybody having written.
+pub fn print_of_all(block: &Block, kind: Kind) -> Print {
+    let (words, apart) = (visible(block, kind), said_apart(block));
+    let may_go = |p: &Property| p.name == PropertyName::ID || p.name == PropertyName::COLLAPSED;
+    let counts = |line: &&Block| !meaning(line, kind).properties.iter().any(may_go);
+    let hidden = apart.iter().filter(counts).flat_map(|line| [line.text().as_bytes(), b"\0"]);
+    print([words.as_bytes(), b"\0"].into_iter().chain(hidden))
 }
 
 /// What they say. They have no place in the text.
