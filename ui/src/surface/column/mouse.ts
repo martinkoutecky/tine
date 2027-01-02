@@ -48,7 +48,8 @@ export class Mouse implements Pressable {
     const { mark, at } = on;
     const plain = by.button === 0 && !by.ctrlKey && !by.metaKey && !by.shiftKey;
     if (mark === "Language") return plain && !this.glass().isWhole(at) && this.pressCode(at, by);
-    if (typeof mark === "string" || (plain && this.glass().target.caret?.block === at.block)) return false; // where one writes, a click puts the cursor
+    const isWritten = this.glass().target.caret?.block === at.block && !this.window.pageOf(at.section)?.read_only;
+    if (typeof mark === "string" || (plain && isWritten)) return false; // where one writes, a click puts the cursor
     if ("State" in mark) return plain && this.aims.aimAt(at.section, [at.block]) !== null && this.onClick(by, () => this.switchState(at));
     if ("Check" in mark) return plain && this.inRow.boxAt(at) !== null && this.onClick(by, () => this.tickBox(at));
     if ("Priority" in mark) return plain && this.pressPriority(at, by);

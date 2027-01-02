@@ -37,10 +37,12 @@ const steps = {
     mkdirSync(resolve(top, folder), { recursive: true });
     run("cargo", ["run", "--quiet", "-p", "make", "--", "types", `${folder}/types.ts`]);
   },
-  // through the target's own folder: the file has the name of the crate
-  wasm: (folder = "ui/src/surface/near") => {
-    run("cargo", ["rustc", "--quiet", "-p", "near", "--profile", "wasm", "--target", WEB, "--crate-type", "cdylib"]);
-    run("cargo", ["run", "--quiet", "-p", "make", "--", "wasm", join(target, WEB, "wasm/near.wasm"), folder]);
+  // for the window, and for published sites; through the target's own folder: the file has the name of the crate
+  wasm: (folder?: string) => {
+    for (const [crate, its] of [["near", "ui/src/surface/near"], ["reader", "ui/src/channel/live/made"]] as const) {
+      run("cargo", ["rustc", "--quiet", "-p", crate, "--profile", "wasm", "--target", WEB, "--crate-type", "cdylib"]);
+      run("cargo", ["run", "--quiet", "-p", "make", "--", "wasm", join(target, WEB, `wasm/${crate}.wasm`), folder ?? its]);
+    }
   },
   window: () => {
     node("node_modules/typescript/bin/tsc", "-p", "ui");

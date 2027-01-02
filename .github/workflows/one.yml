@@ -1,0 +1,29 @@
+# One command on a system that we have no computer for: the line "Run: ..." of the commit's message.
+name: one
+on:
+  push:
+    branches: [one-windows, one-mac]
+permissions:
+  contents: read
+concurrency:
+  group: one-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  CARGO_TERM_COLOR: never
+  CARGO_INCREMENTAL: 0
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
+  RUST_BACKTRACE: 1
+jobs:
+  one:
+    name: ${{ github.ref_name == 'one-mac' && 'mac (one)' || 'windows (windows-latest, one)' }}
+    runs-on: ${{ github.ref_name == 'one-mac' && 'macos-latest' || 'windows-latest' }}
+    timeout-minutes: 60
+    defaults: { run: { shell: bash } }
+    steps:
+      - run: git config --global core.autocrlf false && git config --global core.symlinks true
+      - uses: actions/checkout@v5
+      - uses: Swatinem/rust-cache@v2
+        with: { shared-key: one, cache-on-failure: true }
+      - name: the command
+        run: |
+          set +e; c=$(git log -1 --format=%B | sed -n 's/^Run: //p'); echo "===== $c"; eval "$c"; e=$?; echo "===== ended with $e"; exit $e

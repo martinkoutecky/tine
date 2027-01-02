@@ -1,6 +1,6 @@
 // One split: its row of tabs with back and forward, and the column under it.
 import { type JSX, Show as When } from "solid-js";
-import type { Split } from "../channel";
+import { isPublished, type Split } from "../channel";
 import { isMirrored, say } from "../speech";
 import type { Do, Target } from "./do";
 import { type Box, WHOLE } from "./areas";
@@ -69,9 +69,11 @@ export function SplitView(props: { readonly frame: Frame; readonly do: Do; reado
             <IconButton of="right" {...props.do.button("ui/toggle-right-sidebar")} pressed={frame.isOpen("right")} />
             <span class="divides" />
             <More />
-            <div class="spare">
-              <IconButton of="cog" {...props.do.button("ui/toggle-settings")} />
-            </div>
+            <When when={!isPublished}>
+              <div class="spare">
+                <IconButton of="cog" {...props.do.button("ui/toggle-settings")} />
+              </div>
+            </When>
           </div>
         </When>
         <When when={!(isMirrored() ? isLeft() : isRight())}>

@@ -173,6 +173,8 @@ pub struct Shown {
     pub made: Option<BlockId>,
     /// The same place, or letters, by their stamps: for when this window's `near` is no more.
     pub place: Option<Stamped>,
+    /// Where an answer leaves the cursor, also if his stays where he is by now: for what he typed behind that wish, before he went on.
+    pub behind: Option<Stamped>,
     /// The blocks that an act left selected instead of a cursor, in the one place where they are so (C14).
     pub selected: Option<Selected>,
     /// The row in which an Undo or a Redo changed something: it is to be seen (C14).

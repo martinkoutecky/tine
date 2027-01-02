@@ -24,6 +24,7 @@ facts = { path = "crates/facts" }
 desk = { path = "crates/desk" }
 doors = { path = "crates/doors" }
 near = { path = "crates/near" }
+reader = { path = "crates/reader" }
 sim-signs = { path = "sim/signs" }
 sim-world = { path = "sim/world" }
 sim-model = { path = "sim/model" }

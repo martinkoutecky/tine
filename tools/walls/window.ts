@@ -68,7 +68,7 @@ function* valuesIn(css: string, look: string): Generator<{ readonly line: number
   for (const m of bare.matchAll(/(?<![\w-])(--[\w-]+)\s*:/g)) if (its.has(m[1]!) && !free.has(m[1]!)) yield { line: bare.slice(0, m.index).split("\n").length, what: m[1]! };
 }
 
-export const isMade = (path: string): boolean => /^ui\/src\/(channel\/generated|speech\/generated|surface\/near)\//.test(path);
+export const isMade = (path: string): boolean => /^ui\/src\/(channel\/generated|speech\/generated|surface\/near|channel\/live\/made)\//.test(path);
 
 export function checkWindow(root: string, paths: string[], directions: Directions): WindowResult {
   const result: WindowResult = { refusals: [], publicText: "", lines: new Map() };

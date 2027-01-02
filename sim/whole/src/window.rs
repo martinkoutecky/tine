@@ -322,7 +322,7 @@ impl Window {
     }
 
     fn follows(&mut self) {
-        let pages = self.near.pages();
+        let pages = self.near.follows();
         if pages != self.listens_to {
             self.listens_to = pages.clone();
             self.says(Message::Listen { sender: self.me, pages });

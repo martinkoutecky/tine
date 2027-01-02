@@ -3,6 +3,7 @@
 import { computed } from "./computed";
 import { filterOff, filterOn } from "./computed-error";
 import { type Accessor, createSignal, For, type JSX, type Setter, Show as When } from "solid-js";
+import { isPublished } from "../channel";
 import type { Answer, AnswerLabels, AnswerLook, Arranged, AskedQuery, BlockId, Core, Field, FieldRow, Group, Half, Hit, LeftOut, LookChange, Name as Named, NotRun, PageId, PageName as Name, QueryRow, QueryText, Search, Section, SortBy } from "../channel";
 import { compareWords, say, sayCount, sayNumber } from "../speech";
 import { type Column, type Part, said, searchFor } from "../surface";
@@ -448,7 +449,7 @@ export class Query implements ShownQuery {
   };
 
   get isRead(): boolean {
-    return !this.stands.written;
+    return isPublished || !this.stands.written;
   }
   get isUnder(): boolean {
     return this.stands.query.language === "Under";

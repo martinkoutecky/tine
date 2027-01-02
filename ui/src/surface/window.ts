@@ -13,7 +13,7 @@ import { Find, type Finding } from "./find";
 import { Picture } from "./picture";
 import { hearDrops } from "./dropping";
 import { say } from "../speech";
-import { type DrawBox, type DrawSlot, type Habits, type Offer, type Point, fallenTurn, hasWaited, pressAgain, type Turn, type WaitingKey, wordsOf, writeIn } from "./glass";
+import { type DrawBox, type DrawSlot, type Habits, type Offer, type Point, fallenTurn, hasWaited, pressAgain, type Turn, turnNow, type WaitingKey, wordsOf, writeIn } from "./glass";
 import { said, Window as Near } from "./near/near.js";
 
 /** So long without a word from the core, what is unanswered is sent again; the shorter time when the window is at the back (N13). */
@@ -258,6 +258,7 @@ export class Window {
   private playsSoon = false;
   /** The turn of what all wait for: an answer of the core. */
   waitsFrom = 0;
+  private hasWaited = false;
   /** The column whose cursor another has for what had waited there. */
   private lent: Column | null = null;
   private readonly asked = new Map<string, ((page: PageId) => void)[]>();
@@ -442,7 +443,7 @@ export class Window {
       for (let next: Column | null; !this.isGone && (next = this.columns.reduce(first, null)); ) this.in(next, (column) => column.playsNext());
       if (this.isGone) return;
       this.each((column) => column.rested());
-      if (!this.columns.some((c) => c.waitsForAnswer)) this.givesBack();
+      if (!this.waits) this.givesBack();
       this.isTakenIn();
     });
   }
@@ -584,7 +585,7 @@ export class Window {
   follow(): void {
     this.finding?.changed();
     for (const source of this.near.sought()) this.core.tell("Page" in source ? { PageOf: source.Page } : { PageOfBlock: source.Block });
-    const pages = this.near.pages();
+    const pages = this.near.follows();
     if (pages.length === this.followed.length && pages.every((p, i) => p === this.followed[i])) return;
     this.followed = pages;
     this.core.tell({ Listen: pages });
@@ -875,7 +876,12 @@ export class Window {
     this.core.answersStand(() => {
       if (mine !== this.answersAsked) return;
       // behind all that came with it, and is drawn together
-      queueMicrotask(() => !this.isGone && this.shareAll([this.near.answers_stand()]));
+      queueMicrotask(() => {
+        if (this.isGone) return;
+        const shown = this.near.answers_stand();
+        this.knows(shown);
+        this.shareAll([shown]);
+      });
     });
   }
 
@@ -911,13 +917,26 @@ export class Window {
   hasKept(): void {
     this.deeds++;
   }
+  /** A wish has to be answered before one sees where the cursor is: for all columns, also one that has begun since (W6). */
+  get waits(): boolean {
+    return !this.isGone && (this.tries(() => this.near.waits()) ?? false);
+  }
   /** Where the cursor of this window is, in whichever column. */
   get cursor(): Pick<Shown, "caret" | "anchor"> {
     return { caret: this.caret, anchor: this.anchor };
   }
   private knows({ place, caret, anchor }: Shown): void {
     [this.place, this.caret, this.anchor] = [place, caret, anchor];
+    this.waitsNow();
     alone(() => standsAt(place, caret));
+  }
+  /** Something was heard, or he has left a page for which an Undo waited: the keys go on, also where nothing is drawn of it. Not from `follow`:
+   *  who only ends looking at something is to play no key (H3). */
+  waitsNow(): void {
+    const { waits, hasWaited } = this;
+    this.hasWaited = waits;
+    if (waits && !hasWaited) this.waitsFrom = turnNow();
+    if (!waits && hasWaited) this.plays();
   }
 
   /**
@@ -1121,7 +1140,7 @@ export class Window {
 }
 
 /** Nothing has changed. */
-export const NOTHING: Shown = { rows: [], embeds: false, caret: null, made: null, anchor: null, place: null, selected: null, undone: null, elsewhere: [], changed_there: [], asks_answers: false, waits: false, told: [], refused: [], refused_by: null, called_off: [], step: null, settled: [] };
+export const NOTHING: Shown = { rows: [], embeds: false, caret: null, made: null, anchor: null, place: null, behind: null, selected: null, undone: null, elsewhere: [], changed_there: [], asks_answers: false, waits: false, told: [], refused: [], refused_by: null, called_off: [], step: null, settled: [] };
 
 /** What two changes, one after the other, come to on the screen. Where the cursor is, the later one says. */
 export function inOne(a: Shown, b: Shown): Shown {
@@ -1133,6 +1152,7 @@ export function inOne(a: Shown, b: Shown): Shown {
     caret: isElsewhere ? b.caret : a.caret,
     selected: isElsewhere ? b.selected : a.selected,
     undone: b.undone ?? a.undone,
+    behind: b.behind ?? a.behind,
     told: [...a.told, ...b.told],
   };
 }

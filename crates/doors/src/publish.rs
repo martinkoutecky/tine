@@ -1,6 +1,6 @@
 //! Publishing (chapter 15, N11): which pages, drawn by `facts` from a view without the others, with their files, into a folder by
 //! `outside::Site`. It is written whole or not at all, and just before it takes its place the graph is asked once more.
-use crate::device::InLanguage;
+use crate::device::{Device, InLanguage};
 use crate::windows::Windows;
 use crate::words;
 use authority::{Connection, News, PageId, Running, Snapshot, Told};
@@ -11,10 +11,12 @@ use facts::{
 use page::{GroupBy, ReadOnly};
 use queries::{LeftOut, NotRun, WhyLeftOut};
 use serde::{Deserialize, Serialize};
+use std::borrow::Cow;
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{ErrorKind, Read};
 use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 use std::time::{Duration, Instant, SystemTime};
 use store::outside::{self, NoSite};
 use ts_rs::TS;
@@ -39,6 +41,8 @@ pub(crate) struct Publishing {
     pub comments: bool,
     /// By which the pages were found, if the readers are to see it.
     pub query: Option<String>,
+    /// Beside the plain pages goes what makes a reading Tine of them in a browser (`LIVE`).
+    pub is_live: bool,
     /// All files that belong to the pages, together, in MiB.
     pub most: u64,
     pub language: InLanguage,
@@ -85,6 +89,26 @@ pub(crate) enum Unasked {
     NotRun(NotRun),
     LeftOut(LeftOut),
     NotAllOfIt,
+}
+
+/// What the window's build made for a published site (`ui/vite.config.ts`): ways and bytes. The program has it, and sets it at its start;
+/// in tests there is none.
+pub type LiveFiles = Vec<(String, Cow<'static, [u8]>)>;
+static LIVE: OnceLock<fn() -> LiveFiles> = OnceLock::new();
+pub fn publishes_with(files: fn() -> LiveFiles) {
+    LIVE.get_or_init(|| files);
+}
+/// The folder in the site for all that only the live site needs.
+const LIVE_IN: &str = "live";
+const LIVE_PAGE: &str = "live/index.html";
+
+/// What its worker reads beside the material (ui/src/channel/live/worker.ts).
+#[derive(Serialize)]
+struct LiveSite<'a> {
+    name: &'a str,
+    version: &'a str,
+    language: InLanguage,
+    device: Device,
 }
 
 const MIB: u64 = 1 << 20;
@@ -176,7 +200,7 @@ fn write(
     folder: &Path,
     wanted: &Publishing,
 ) -> Result<Option<(outside::Site, Files, PublishedSite)>, NotDone> {
-    let Publishing { selected, seen, place, name, comments, query, most, language } = wanted;
+    let Publishing { selected, seen, place, name, comments, query, is_live, most, language } = wanted;
     let publication = publication(running, graph, selected, *comments)?;
     if seen.as_ref().is_some_and(|seen| *seen != publication.pages.iter().map(|(page, _)| *page).collect()) {
         return Err(NotDone::Changed);
@@ -199,9 +223,39 @@ fn write(
     let beside = OfGraph { graph: running, seen: RefCell::default() };
     let has_own_style = matches!(beside.of(OWN_STYLE), Attachment::Copied);
     let comments = *comments;
-    let site = Site { publication: &publication, name, clock, words: &words, comments, query, has_own_style };
+    let live_files = LIVE.get().filter(|_| *is_live);
+    let live = live_files.map(|_| LIVE_PAGE);
+    let site = Site { publication: &publication, name, clock, words: &words, comments, query, has_own_style, live };
     let drawn = site.draw(&beside, &mut |way, text| written.put(way, &mut text.as_bytes())).map_err(failed)?;
     written.put(facts::STYLE, &mut style().as_bytes()).map_err(failed)?;
+    if let Some(files) = live_files {
+        // how Tine is set on this computer is nobody's business
+        let device = Device {
+            pinyin: *language == InLanguage::Chinese,
+            workspaces: false,
+            help_button: false,
+            ..Device::default()
+        };
+        let live = LiveSite { name, version: crate::places::VERSION, language: *language, device };
+        let json = |what: serde_json::Result<String>| what.expect("it can be written as JSON").into_bytes();
+        let own = [
+            ("pages.json", json(serde_json::to_string(&drawn.material))),
+            ("site.json", json(serde_json::to_string(&live))),
+        ];
+        let own = own.map(|(way, bytes)| (way.to_owned(), Cow::Owned(bytes)));
+        for (way, bytes) in files().into_iter().chain(own) {
+            let way = format!("{LIVE_IN}/{way}");
+            if way.starts_with(facts::FORMULAS) && !drawn.has_formulas {
+                continue;
+            }
+            let bytes = if way == LIVE_PAGE {
+                site.live_page(&String::from_utf8_lossy(&bytes)).into_bytes().into()
+            } else {
+                bytes
+            };
+            written.put(&way, &mut &*bytes).map_err(failed)?;
+        }
+    }
 
     let seen = beside.seen.into_inner();
     let size = |file: &String| seen.get(file).map_or(0, |(size, _)| *size);
@@ -353,6 +407,9 @@ fn words_of(language: InLanguage) -> SiteWords {
         query: say("site.query"),
         too_large: say("site.tooLarge"),
         answer_there: say("site.answerThere"),
+        live: say("site.live"),
+        live_waits: say("site.liveWaits"),
+        plain: say("site.plain"),
     }
 }
 
@@ -544,6 +601,7 @@ impl Windows {
                 name: place.name.clone(),
                 comments: choice.comments,
                 query: choice.query.as_ref().filter(|_| choice.shows_query).map(|query| query.text.clone()),
+                is_live: true,
                 most: place.most,
                 language: self.device.now().spoken(),
             })
@@ -594,6 +652,7 @@ mod tests {
             name: "site".into(),
             comments: true,
             query: None,
+            is_live: false,
             most: USUAL_MOST,
             language: InLanguage::English,
         };

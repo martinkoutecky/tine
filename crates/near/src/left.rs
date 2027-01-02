@@ -276,11 +276,7 @@ impl Near {
 
     /// The Undo that was awaited, if nothing of it can come any more: cursor or selection go there, unless the user has gone on.
     pub(crate) fn comes_back(&mut self, shown: &mut Shown) -> Option<UndoneBy> {
-        let is_coming = |a: &Awaited| {
-            let mut pages = self.sections.values().map(|s| s.page).filter(|p| self.held.shown.get(*p).is_none());
-            pages.any(|page| a.by.touched.iter().any(|t| t.0 == page))
-        };
-        self.awaited.as_ref().filter(|a| a.answers_stand && !is_coming(a))?;
+        self.awaited.as_ref().filter(|a| !self.is_coming(a))?;
         let Awaited { mut by, since, .. } = self.awaited.take()?;
         by.is_late |= since != (self.last_number(), self.cursor.map(|c| (c.section, c.spot)));
         if let Some(left) = by.left.take().filter(|_| !by.is_late) {
@@ -289,9 +285,16 @@ impl Near {
         Some(by)
     }
 
+    /// Something of it may still come: an answer, or a page that one shows.
+    fn is_coming(&self, a: &Awaited) -> bool {
+        let mut pages = self.sections.values().map(|s| s.page).filter(|p| self.held.shown.get(*p).is_none());
+        !a.answers_stand || pages.any(|page| a.by.touched.iter().any(|t| t.0 == page))
+    }
+
     /// Keys wait for what only the core can do, and for the place to which an Undo leads.
-    pub(crate) fn waits(&self) -> bool {
-        self.held.waits() || self.awaited.as_ref().is_some_and(|a| !a.by.is_late && a.by.left.is_some())
+    pub fn waits(&self) -> bool {
+        let leads = |a: &Awaited| !a.by.is_late && a.by.left.is_some() && self.is_coming(a);
+        self.held.waits() || self.awaited.as_ref().is_some_and(leads)
     }
 
     /// The user waits no longer: what still comes changes the text, and neither his cursor nor what he sees.

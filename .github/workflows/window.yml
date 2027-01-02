@@ -50,7 +50,7 @@ jobs:
         run: |
           apt-get -qq update
           apt-get -qq install -y git curl ca-certificates debian-archive-keyring python3 python3-pip libwebkit2gtk-4.1-0 openbox xvfb xauth x11-utils x11-xkb-utils xdotool dbus dbus-user-session dbus-x11 \
-            strace gdb file procps util-linux psmisc poppler-utils ffmpeg imagemagick fonts-dejavu-core fonts-liberation fontconfig gstreamer1.0-plugins-base gstreamer1.0-plugins-good at-spi2-core >/dev/null
+            strace gdb file procps util-linux psmisc poppler-utils ffmpeg imagemagick fonts-dejavu-core fonts-liberation fontconfig gstreamer1.0-plugins-base gstreamer1.0-plugins-good at-spi2-core libglib2.0-bin >/dev/null
           sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
           useradd -m tester
           mkdir -m 1777 /tmp/cores; echo '/tmp/cores/%e.%p' > /proc/sys/kernel/core_pattern  # a process that falls leaves its core in a file, quickly

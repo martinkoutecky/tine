@@ -74,7 +74,7 @@ let last = 0;
 /** What is being done and had waited, in whichever column; null: nothing that had. */
 let playing: Turn | null = null;
 /** Of what comes of it, or comes now. */
-const turnNow = (): number => playing?.n ?? ++last;
+export const turnNow = (): number => playing?.n ?? ++last;
 /** `near` has fallen over this: it comes first when there is another. */
 export const fallenTurn = (what: Waiting): Turn => ({ ...turned(what, turnNow()), fell: (playing?.fell ?? 0) + 1 });
 const turned = (what: Waiting, n: number): Turn => (typeof what === "string" ? { n, what, pressed: pressedAt() } : { n, what });

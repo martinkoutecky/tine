@@ -411,3 +411,5 @@ split.isBorder = مرز {page}
 split.isSplit = بخش {n} از {all}: {page}
 # en: This window is too narrow for two splits side by side. Make it wider first.
 split.noRoom = این پنجره برای دو بخش کنار هم بیش از حد باریک است. نخست آن را پهن‌تر کنید.
+# en: Plain page
+left.plainPage = صفحهٔ ساده

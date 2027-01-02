@@ -44,8 +44,6 @@ A block is named PAGE/POS~FP as a read prints it, or by its id. The graph: -g GR
 On writes, but not on page rename: --run ID (or TINE_RUN). --author NAME (or TINE_AUTHOR, else agent) or --no-author: whose
 blocks are new.
 ";
-/// Of chapter 16, but not built yet: refused, never half done.
-const LATER: &[(&str, &str)] = &[("export", "live")];
 /// The answer as data.
 pub(crate) const AS_DATA: &str = "--json";
 /// The options that go with every command and have a value.
@@ -128,9 +126,6 @@ fn command(word: &str, words: &mut Words, as_data: bool) -> Result<Option<Call>,
         _ => {
             let names: Vec<&str> = called.iter().filter_map(|entry| entry.name().nth(1)).collect();
             let second = words.need(&format!("{word} {}", names.join(", ")))?;
-            if LATER.contains(&(word, &second)) {
-                return Err(format!("`{word} {second}` is not built yet"));
-            }
             let found = called.into_iter().find(|entry| entry.name().nth(1) == Some(&second));
             found.ok_or_else(|| format!("there is no command `{word} {second}`"))?
         }
@@ -207,6 +202,16 @@ mod tests {
         (&["run", "end", "7"], &[&["-m", "all of it"]]),
         (&["run", "revert", "7"], &[&["--author", "bot"]]),
         (&["export", "static", "/h"], &[&["--output", "/o"], &["--name", "n"], &["--all-pages"], &["--no-comments"]]),
+        (
+            &["export", "live", "/h"],
+            &[
+                &["--output", "/o"],
+                &["--name", "n"],
+                &["--all-pages"],
+                &["--no-comments"],
+                &["--attachment-limit-mib", "5"],
+            ],
+        ),
         (&["export", "query", "/h"], &[&["--query", "(todo now)"], &["--name", "n"], &["--force"]]),
         (&["export", "query", "/h", "((6a3f0c1e-9901-4c2b-9d5a-7e10b2c49901))"], &[&["--attachment-limit-mib", "5"]]),
         (&["export", "query", "/h"], &[&["--page", "A"]]),

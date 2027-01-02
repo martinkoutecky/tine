@@ -2423,7 +2423,7 @@ more: boolean, };
 /**
  * Why a page is shown and not written in (T14).
  */
-export type ReadOnly = "MergeMarkers" | "NoText" | "NotWritableBack" | { "FileOf": string } | { "CannotRead": string } | "LeftOut" | { "BreaksTine": string } | "NoSettings";
+export type ReadOnly = "MergeMarkers" | "NoText" | "NotWritableBack" | { "FileOf": string } | { "CannotRead": string } | "LeftOut" | { "BreaksTine": string } | "Published" | "NoSettings";
 
 /**
  * Logical rectangle of a child reader webview inside its notes window.
@@ -2961,6 +2961,10 @@ made: BlockId | null,
  * The same place, or letters, by their stamps: for when this window's `near` is no more.
  */
 place: Stamped | null, 
+/**
+ * Where an answer leaves the cursor, also if his stays where he is by now: for what he typed behind that wish, before he went on.
+ */
+behind: Stamped | null, 
 /**
  * The blocks that an act left selected instead of a cursor, in the one place where they are so (C14).
  */

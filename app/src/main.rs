@@ -1136,7 +1136,13 @@ fn on_a_mac(app: &AppHandle) {
     });
 }
 
+/// The window's files among other things. They stand in the program once, as this stands here once.
+fn context() -> tauri::Context {
+    tauri::generate_context!()
+}
+
 fn main() -> ExitCode {
+    doors::publishes_with(publish::live_files);
     let (all, first) = match doors::start(std::env::args().skip(1), cannot::engine) {
         Start::Done(code) => return code,
         Start::Cannot(why) => {
@@ -1259,7 +1265,7 @@ fn main() -> ExitCode {
             graphs(app.handle()).run_plugins_with(Arc::new(plugins::WebViews(plugins)));
             Ok(())
         })
-        .build(tauri::generate_context!());
+        .build(context());
     let app = match app {
         Ok(app) => app,
         Err(e) => {

@@ -2,7 +2,7 @@
 // the components only draw it. What a column shows is told to it at the change, not by watching.
 import { batch, createSignal, type Accessor } from "solid-js";
 import { createStore, produce, unwrap } from "solid-js/store";
-import { alone, each } from "../channel";
+import { alone, each, isPublished } from "../channel";
 import type { About, Arrangement, BlockId, Core, Device, DeviceSetting, GivenId, Holding, Letters, Line, OpenHow, PageId, PageName, Parked, PdfFile, ReferencesOf, Section, Setting, Settings, Show, Split, Tab, Visit, Waypoint, Woken, Workspaces, WorkspaceWish, Zoomed } from "../channel";
 import { isMirrored, say } from "../speech";
 import { type Column, type Goal, nameKey, type Window } from "../surface";
@@ -653,6 +653,21 @@ export class Frame {
   /** `aim`: there on it. */
   go(to: Show, how: How = "here", aim: Aim | null = null): void {
     if (this.isBox) return this.goesFromBox(to);
+    const page = isPublished && typeof to === "object" && "Page" in to ? to.Page : null;
+    if (page === null) this.goes(to, how, aim);
+    else void this.isThere(page).then((is) => is && this.goes(to, how, aim));
+  }
+  /** In a published site a name without a page leads nowhere, as on the plain pages. */
+  private isThere(name: PageName): Promise<boolean> {
+    return new Promise((is) => {
+      const asking = this.core.ask({ Named: { names: [name] } }, 1, (answer) => {
+        if (answer?.whole === "StillLooking") return;
+        is(answer !== null && "Names" in answer.rows && answer.rows.Names.some((one) => one.page !== null));
+        queueMicrotask(() => asking.end());
+      });
+    });
+  }
+  private goes(to: Show, how: How, aim: Aim | null): void {
     this.setOver(null);
     if (how === "tab") this.openTab(tabOn(to, aim), false);
     else if (how === "front") this.openTab(tabOn(to, aim), true);

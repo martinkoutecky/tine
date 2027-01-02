@@ -326,6 +326,7 @@ pub(crate) fn why_read_only(why: &ReadOnly) -> String {
         ReadOnly::NoSettings => words::read_only_no_settings(),
         ReadOnly::NoText => words::read_only_no_text(),
         ReadOnly::NotWritableBack => words::read_only_not_writable_back(),
+        ReadOnly::Published => words::read_only_published(),
     }
 }
 

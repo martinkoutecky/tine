@@ -99,6 +99,7 @@ export class Column implements Hands, Ground {
     };
     this.waits = new Waits({
       arriving: () => this.visit.onItsWay,
+      answer: () => this.window.waits,
       isAny: () => this.glass.hasWaiting,
       turn: () => this.glass.turn(),
       changed: () => this.keysWait(),
@@ -162,6 +163,7 @@ export class Column implements Hands, Ground {
       this.draws(() => this.glass.leaves());
     }
     this.stand.release();
+    this.window.waitsNow();
     this.held.forgets();
     this.tells.forgets();
     this.window.follow();
@@ -330,7 +332,7 @@ export class Column implements Hands, Ground {
   }
   /** What of these changes is drawn now; the rest waits. */
   private drawable(rows: readonly Rows[]): Rows[] {
-    if (this.visit.isBefore) { // he sees those there for a moment only
+    if (this.visit.isBefore && !this.visit.isSeenBefore) { // he sees those there for a moment only
       this.held.holds(rows.map((r) => r.section));
       return [];
     }
@@ -341,7 +343,7 @@ export class Column implements Hands, Ground {
   /** A page that another column has too is there already: no news will bring its rows. */
   private present(): void {
     const rows = this.whole(this.stand.roots.map((s) => s.section));
-    if (rows.length) this.shown({ ...NOTHING, rows, waits: this.waits.forAnswer });
+    if (rows.length) this.shown({ ...NOTHING, rows });
   }
 
   /** Where the user is, to be given to `show` again. */
@@ -372,11 +374,15 @@ export class Column implements Hands, Ground {
 
   private seesBehind(): void {
     const { caret, anchor } = this.glass.target;
-    if (!this.held.isEmpty) this.fromElsewhere(this.part({ rows: [], caret, anchor, selected: null, waits: this.waits.forAnswer }));
+    if (!this.held.isEmpty) this.fromElsewhere(this.part({ rows: [], caret, anchor, selected: null }));
   }
 
   /** Somebody else changed something, or this window in another column. */
   shown(shown: Shown): void {
+    const { behind } = shown;
+    const { kept } = this.where;
+    // what was typed behind a wish goes where its answer leaves the cursor, though he himself is elsewhere by now
+    if (behind && kept && this.isAside && pageOf(kept) === pageOf(behind) && (this.glass.next ?? 0) > this.window.waitsFrom) this.where.takes(behind);
     if (this.rests(shown)) return;
     const { section, caret } = this.glass.target;
     const drawing = this.part(shown);
@@ -477,7 +483,7 @@ export class Column implements Hands, Ground {
     const { caret, anchor } = this.window.cursor;
     const selected = !caret && section !== null && blocks.length ? { section, blocks: [...blocks] } : null;
     this.drawHeads();
-    this.draw(this.part({ rows: [], caret, anchor, selected, waits: this.waits.forAnswer }), "stays");
+    this.draw(this.part({ rows: [], caret, anchor, selected }), "stays");
     if (top) this.draws(() => this.glass.scrollTo(top.section, top.block, top.above));
     if (hadFocus) this.glass.focus();
     this.window.follow(); // what is sought is marked again
@@ -500,9 +506,9 @@ export class Column implements Hands, Ground {
   }
 
   /** Out of sight nothing is drawn, unless something is to come of it here but other rows. */
-  private rests({ rows, caret, selected, undone, waits }: Shown): boolean {
+  private rests({ rows, caret, selected, undone }: Shown): boolean {
     const isMeant = [caret, selected, undone].some((at) => at && this.stand.has(at.section));
-    if (!this.isAway || isMeant || waits || this.waits.forAnswer || this.visit.arriving || this.visit.going || this.owes || this.glass.target.section !== null) return false;
+    if (!this.isAway || isMeant || this.window.waits || this.visit.arriving || this.visit.going || this.owes || this.glass.target.section !== null) return false;
     this.held.holds(rows.map((r) => r.section));
     return true;
   }
@@ -834,9 +840,7 @@ export class Column implements Hands, Ground {
     }
   }
 
-  private part({ rows, caret, anchor, selected, waits }: Pick<Shown, "rows" | "caret" | "anchor" | "selected" | "waits">): Drawing {
-    if (waits && !this.waits.forAnswer) this.window.waitsFrom = this.glass.turn();
-    this.waits.forAnswer = waits;
+  private part({ rows, caret, anchor, selected }: Pick<Shown, "rows" | "caret" | "anchor" | "selected">): Drawing {
     this.keysWait();
     this.begins.changed(false);
     if (this.stand.hasFeet || this.stand.areDays) queueMicrotask(() => this.tidies());
@@ -882,10 +886,6 @@ export class Column implements Hands, Ground {
   get isArriving(): boolean {
     return this.visit.arriving !== null;
   }
-  /** For the core: nobody in the window goes on before it has come. */
-  get waitsForAnswer(): boolean {
-    return this.waits.forAnswer;
-  }
   get hasKeys(): boolean {
     return this.takes && !this.isAside;
   }
@@ -928,19 +928,19 @@ export class Column implements Hands, Ground {
   private endsWait(): void {
     this.offersBack();
     this.waits.givesUp();
-    const { isBefore } = this.visit;
-    this.visit.stops();
-    if (isBefore) this.staysForNow();
-    if (this.waits.forAnswer) this.draw(this.part(this.window.looked(this.window.near.waits_no_longer(), this)), "stays");
+    if (this.visit.isBefore) this.staysForNow();
+    else this.visit.stops();
+    if (this.window.waits) this.draw(this.part(this.window.looked(this.window.near.waits_no_longer(), this)), "stays");
     if (this.isAside) return this.close();
     this.window.givesBack();
     this.waits.ends();
-    this.feetAfterPaint();
+    if (!this.visit.isBefore) this.feetAfterPaint();
     this.keysWait();
   }
-  /** What he was leaving is drawn again, as it is by now: the next pages come when they come. */
+  /** What he was leaving is drawn again, as it is by now: the next pages come when they come. He doesn't write there, as the tab has their name
+   *  already: what he types now waits for them again. */
   private staysForNow(): void {
-    this.drawHeads();
+    this.visit.isSeenBefore = true;
     this.seesBehind();
     this.draws(() => this.glass.anew());
   }

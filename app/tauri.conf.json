@@ -12,7 +12,7 @@
   "bundle": {
     "active": false,
     "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.png", "icons/icon.icns", "icons/icon.ico"],
-    "publisher": "Tine Next",
+    "publisher": "Martin Koutecký",
     "copyright": "Copyright (C) 2026 Martin Koutecký",
     "license": "AGPL-3.0-only",
     "category": "Productivity",
@@ -26,7 +26,9 @@
       "webviewInstallMode": { "type": "downloadBootstrapper" },
       "nsis": {
         "installMode": "currentUser",
+        "installerHooks": "../tools/package/installer.nsh",
         "installerIcon": "icons/icon.ico",
+        "uninstallerIcon": "icons/icon.ico",
         "sidebarImage": "../tools/package/installer-side.bmp",
         "headerImage": "../tools/package/installer-head.bmp"
       }

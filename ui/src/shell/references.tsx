@@ -1,6 +1,7 @@
 // What links to a page, under it (chapter 04): the core says which blocks, the column shows each as a section to write in,
 // and here is what stands between them: the head with its number, the names of the pages, the way down to a block.
 import { type Accessor, createSignal, type JSX, type Setter, Show as When } from "solid-js";
+import { isPublished } from "../channel";
 import type { Core, Filters, PageName, Settings } from "../channel";
 import { say, sayCount, sayNumber } from "../speech";
 import type { Column, Part } from "../surface";
@@ -150,7 +151,7 @@ export class References implements Giver {
           <button class="quiet narrow" classList={{ drawn: !this.isNarrowed() }} title={say("references.narrow")} aria-pressed={this.isNarrowed()} onClick={() => openFilters(this.core, this.narrowing())}>
             <span>{this.isNarrowed() ? narrowedBy(this.words, this.answer()?.filters ?? NONE) : say("references.narrow")}</span>
           </button>
-          <When when={this.count()}>
+          <When when={!isPublished && this.count()}>
             <button class="quiet drawn take" title={say("take.export")} onClick={() => openTake(this.frame, { LinksTo: { page: this.page, words: this.words, filters: this.filters() } })}>
               <span>{say("take.export")}</span>
             </button>

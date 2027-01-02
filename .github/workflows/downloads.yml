@@ -144,9 +144,10 @@ jobs:
           exe="/Applications/Tine Next.app/Contents/MacOS/$(plutil -extract CFBundleExecutable raw "/Applications/Tine Next.app/Contents/Info.plist")"
           # as downloaded: macOS asks once whether to open it; a picture of what it says, then Open is pressed
           xattr -w com.apple.quarantine "0083;00000000;Safari;" "/Applications/Tine Next.app"; (open "/Applications/Tine Next.app" &) ; sleep 20; screencapture -x asked.png || true
+          # (macOS runs a downloaded app from a place of its own, so the path isn't the one in Applications)
           osascript -e 'tell application "System Events" to tell process "CoreServicesUIAgent" to click button "Open" of window 1' || true; sleep 5
-          pgrep -f "^$exe" > /dev/null || osascript -l JavaScript -e 'ObjC.import("CoreGraphics"); const at = $.CGPointMake(571, 365); for (const what of [5, 1, 2]) { $.CGEventPost(0, $.CGEventCreateMouseEvent(null, what, at, 0)); delay(0.2) }' || true
-          sleep 20; screencapture -x opened.png || true; pgrep -f "^$exe"
+          pgrep -f "/Tine Next.app/Contents/MacOS/" > /dev/null || osascript -l JavaScript -e 'ObjC.import("CoreGraphics"); const at = $.CGPointMake(571, 365); for (const what of [5, 1, 2]) { $.CGEventPost(0, $.CGEventCreateMouseEvent(null, what, at, 0)); delay(0.2) }' || true
+          sleep 20; screencapture -x opened.png || true; pgrep -f "/Tine Next.app/Contents/MacOS/"
           perl -e 'alarm 60; exec @ARGV' "$exe" --version
       - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4

@@ -1,5 +1,5 @@
-import { cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { cpSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { relative, resolve } from "node:path";
 import { defineConfig, type Plugin } from "vite";
 import solid from "vite-plugin-solid";
 import { drawLargePictures } from "./large-pictures";
@@ -8,10 +8,11 @@ import { ownNames } from "./own-names";
 import { publicNames } from "./public-names";
 
 /** All engines of spec/19 read woff2: the other forms of KaTeX's letters would only make the app larger. */
+const onlyWoff2 = (css: string): string => css.replace(/,url\([^)]*\)\s*format\("(woff|truetype)"\)/g, "");
 const woff2Only: Plugin = {
   name: "woff2-only",
   enforce: "pre",
-  transform: (code, id) => (id.endsWith("katex.min.css") ? code.replace(/,url\([^)]*\)\s*format\("(woff|truetype)"\)/g, "") : null),
+  transform: (code, id) => (id.endsWith("katex.min.css") ? onlyWoff2(code) : null),
 };
 
 /**
@@ -165,14 +166,48 @@ const pdfAssets: Plugin = {
   },
 };
 
+/** KaTeX as a script that runs in a page from disk, too, for the plain pages of a published site (crates/facts/src/formulas.js). */
+const formulas: Plugin = {
+  name: "formulas",
+  closeBundle() {
+    const from = resolve(import.meta.dirname, "../node_modules/katex/dist");
+    const to = resolve(import.meta.dirname, "dist/formulas");
+    const read = (file: string): string => readFileSync(resolve(from, file), "utf8");
+    mkdirSync(to, { recursive: true });
+    writeFileSync(resolve(to, "formulas.js"), `${read("katex.min.js")}\n${read("contrib/mhchem.min.js")}`);
+    writeFileSync(resolve(to, "formulas.css"), onlyWoff2(read("katex.min.css")));
+    cpSync(resolve(from, "fonts"), resolve(to, "fonts"), { recursive: true, filter: (file) => !/\.(woff|ttf)$/.test(file) });
+  },
+};
+
+/** Which files a published site needs (`live.html` and all that it names), for `app/src/publish.rs`: one in a line. */
+const filesOfLive: Plugin = {
+  name: "files-of-live",
+  closeBundle() {
+    const out = resolve(import.meta.dirname, "dist");
+    const all = readdirSync(resolve(out, "assets")).map((name) => `assets/${name}`);
+    const needed = new Set(["live.html"]);
+    for (const file of needed) {
+      if (!/\.(html|js|css)$/.test(file)) continue;
+      const text = readFileSync(resolve(out, file), "utf8");
+      for (const other of all) if (text.includes(other.slice("assets/".length))) needed.add(other);
+    }
+    const ofFormulas = readdirSync(resolve(out, "formulas"), { recursive: true, withFileTypes: true }).filter((one) => one.isFile());
+    for (const one of ofFormulas) needed.add(relative(out, resolve(one.parentPath, one.name)));
+    writeFileSync(resolve(out, "live.txt"), [...needed].join("\n"));
+  },
+};
+
 export default defineConfig({
   root: import.meta.dirname,
+  base: "./", // a published site lies anywhere on its host
+  worker: { format: "es" },
   // pdf.js's modern build asks for Safari 26.2
   resolve: { alias: [
     { find: /^pdfjs-dist$/, replacement: "pdfjs-dist/legacy/build/pdf.mjs" },
     { find: /^pdfjs-dist\/web\/pdf_viewer\.mjs$/, replacement: "pdfjs-dist/legacy/web/pdf_viewer.mjs" },
   ] },
-  plugins: [ownNames(resolve(import.meta.dirname, "..")), woff2Only, solid(), oneLayer, pdfAssets],
+  plugins: [ownNames(resolve(import.meta.dirname, "..")), woff2Only, solid(), oneLayer, pdfAssets, formulas, filesOfLive],
   css: { postcss: { plugins: [publicNames()] } }, // after `@import`, so each sheet that takes in look.css has them
   // The oldest engines of spec/19: iOS 15.4 and macOS 12.3; the last web view for Android 7.
   build: {
@@ -186,6 +221,7 @@ export default defineConfig({
         player: resolve(import.meta.dirname, "player.html"),
         pdf: resolve(import.meta.dirname, "pdf.html"),
         plugin: resolve(import.meta.dirname, "plugin.html"),
+        live: resolve(import.meta.dirname, "live.html"),
       },
     },
   },

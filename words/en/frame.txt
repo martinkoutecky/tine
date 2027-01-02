@@ -80,6 +80,7 @@ menu.auto = Auto
 
 left.program = Tine Next
 left.newPage = New page
+left.plainPage = Plain page
 left.graph = The graph {graph}
 left.name = Left sidebar
 left.recent = Recent

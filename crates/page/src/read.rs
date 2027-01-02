@@ -24,6 +24,8 @@ pub enum ReadOnly {
     LeftOut,
     /// Tine, of this version, breaks down over what the file holds.
     BreaksTine(String),
+    /// It is read in a published site (chapter 15), and nobody writes there.
+    Published,
     /// The graph's settings cannot be read, so nobody knows how its files are to be written.
     NoSettings,
 }

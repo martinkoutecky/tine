@@ -6,6 +6,9 @@ site.pages = Pages
 site.linksBack = Links to this page
 site.query = Found by this query
 site.answerThere = Answer on the plain page
+site.live = Open with search and folding
+site.liveWaits = This opens once it has loaded. It needs JavaScript and a web server; from a folder on your computer, read the plain pages.
+site.plain = Plain pages
 site.tooLarge = This page brings in too much from others to be shown here.
 
 publish.title = Publish as a website

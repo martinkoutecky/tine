@@ -175,10 +175,16 @@ impl Near {
         self.chosen_in.retain(|_, n| !gone_set.contains(n));
         self.inside.retain(|_, (n, _)| n.is_none_or(|n| !gone_set.contains(&n)));
         self.finding.without(&gone);
-        self.let_go();
     }
-    /// All pages the core has to be asked to `listen` for: those shown, and those with something unanswered. Ask again
-    /// whenever something was wished, heard, shown or hidden. What was shown first comes first, and so does today: each is drawn
+    /// The pages the core is to be asked to `listen` for, in place of those before. Ask again whenever something was wished, heard,
+    /// shown or hidden. All others are let go here and nowhere else: the core sends a page only to who did not follow it before,
+    /// so one that was let go without its knowledge would never come again.
+    pub fn follows(&mut self) -> Vec<PageId> {
+        let pages = self.pages();
+        self.let_go(&pages);
+        pages
+    }
+    /// Those shown, and those with something unanswered. What was shown first comes first, and so does today: each is drawn
     /// when it comes, and an older day alone in the window would be seen before it.
     pub fn pages(&self) -> Vec<PageId> {
         let shown = self.sections.values().flat_map(|s| s.left.iter().copied().chain([s.page]));
@@ -198,6 +204,13 @@ impl Near {
         match news {
             News::Page(news) => self.hear_page(news),
             News::Accepted(mut news) => {
+                if let Left::At(spot) = news.cursor
+                    && self.my_number(news.answers).is_some()
+                {
+                    let block = spot.block;
+                    shown.behind =
+                        Some(Stamped { section: 0, block, spot, letters: None, is_before: false, waited: None });
+                }
                 if undone.as_ref().is_some_and(|u| u.is_late) {
                     news.cursor = Left::Stays; // he writes elsewhere by now (W6)
                 }
@@ -276,7 +289,6 @@ impl Near {
             | News::FileStays { .. }
             | News::FromTrash { .. } => {}
         }
-        self.let_go();
         let answers_stand = undone.is_none();
         let undone = undone.or_else(|| self.comes_back(&mut shown));
         let mut shown = self.draw(shown);
@@ -1334,8 +1346,8 @@ impl Near {
     }
 
     /// Pages of which nothing is shown or unanswered (W7).
-    fn let_go(&mut self) {
-        let wanted: HashSet<PageId> = self.pages().into_iter().collect();
+    fn let_go(&mut self, wanted: &[PageId]) {
+        let wanted: HashSet<PageId> = wanted.iter().copied().collect();
         let gone: Vec<PageId> = self.held.shown.iter().map(|p| p.id).filter(|p| !wanted.contains(p)).collect();
         if gone.is_empty() {
             return;

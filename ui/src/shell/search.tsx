@@ -1,7 +1,7 @@
 // The one box to jump and to search (chapter 07): pages and days by name, blocks by their words, commands. With nothing typed
 // it lists the pages visited last. The core finds and orders; a new page is offered here, as every name leads to one (P6).
 import { createSignal, type JSX } from "solid-js";
-import type { Answer, Hit, PageId, PageName, Question, Section, Show } from "../channel";
+import { type Answer, type Hit, isPublished, type PageId, type PageName, type Question, type Section, type Show } from "../channel";
 import { inEnglish, say, sayCount } from "../speech";
 import { begins, pageName, said } from "../surface";
 import type { Do } from "./do";
@@ -89,7 +89,7 @@ function pages(typed: string, [its, all]: readonly (Answer | null | undefined)[]
   const [begin, hold, soundSo, holdSound] = [step(false, true), step(false, false), step(true, true), step(true, false)];
   const [ahead, behind] = soundSo.length ? [[...begin, ...hold, ...soundSo], holdSound] : [begin, [...hold, ...holdSound]];
   const first = isCalledSo ? [...places, ...ahead] : [...ahead, ...places];
-  return [...first, anew, ...behind, ...more];
+  return [...first, ...(isPublished ? [] : [anew]), ...behind, ...more];
 }
 
 function blocks(answers: readonly (Answer | null | undefined)[], at: number): readonly Line[] {

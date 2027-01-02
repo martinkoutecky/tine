@@ -176,3 +176,5 @@ refused.Cell.OnlyShown = این فقط نمایش داده می‌شود و نم
 refused.Cell.ReadsOtherwise = در آن صورت فایل چیز دیگری می‌گفت. چیزی نوشته نشد.
 # en: One block stands there twice and was to say two things. Nothing was written.
 refused.Cell.TwoValues = یک بلوک دو بار آنجا آمده و قرار بود دو چیز متفاوت بگوید. چیزی نوشته نشد.
+# en: this is a published website
+readOnly.Published = این یک وب‌سایت منتشرشده است

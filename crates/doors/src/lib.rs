@@ -68,7 +68,7 @@ pub use print::{
     PreparedPrint, PrintMargins, PrintOutcome, PrintPayload, PrintRefusal, PrintRequest, PrintSides, PrintSize,
     PrintStart, PrintTarget,
 };
-pub use publish::{PublishChoice, PublishRequest, PublishedSite, SitePlace, ToPublish};
+pub use publish::{LiveFiles, PublishChoice, PublishRequest, PublishedSite, SitePlace, ToPublish, publishes_with};
 pub use styles::{OwnStyles, StylesTrouble};
 pub use styles_written::{StylesHeld, StylesOf, StylesTyped, StylesWent};
 pub use turns::Turns;

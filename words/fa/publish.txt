@@ -131,3 +131,11 @@ publish.cli.private = منتشر نشده، چون خصوصی نشان شده‌
 publish.cli.missing = این فایل‌ها پیدا نشدند و وبگاه تنها نامشان را نشان می‌دهد: {files}
 # en: these pages bring in too much from others, so the website has no text of them: {pages}
 publish.cli.tooLarge = این صفحه‌ها از صفحه‌های دیگر بیش از اندازه می‌آورند، پس وبگاه متنشان را ندارد: {pages}
+# en: Answer on the plain page
+site.answerThere = پاسخ در صفحهٔ ساده
+# en: Open with search and folding
+site.live = باز کردن با جست‌وجو و تا کردن
+# en: This opens once it has loaded. It needs JavaScript and a web server; from a folder on your computer, read the plain pages.
+site.liveWaits = پس از بارگذاری باز می‌شود. به جاوااسکریپت و یک وب‌سرور نیاز دارد؛ اگر از پوشه‌ای در رایانهٔ خود می‌خوانید، صفحه‌های ساده را بخوانید.
+# en: Plain pages
+site.plain = صفحه‌های ساده

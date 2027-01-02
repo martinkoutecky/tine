@@ -1190,6 +1190,9 @@ pub(crate) fn read_only_no_text() -> String {
 pub(crate) fn read_only_not_writable_back() -> String {
     "its file could not be written back as it is".into()
 }
+pub(crate) fn read_only_published() -> String {
+    "this is a published website".into()
+}
 pub(crate) fn refused_breaks_tine(version: &str) -> String {
     format!("Tine {version} breaks down over that, by a fault of its own. Nothing was done.")
 }
@@ -1501,11 +1504,14 @@ pub(crate) fn of_site(language: InLanguage, key: &str) -> &'static str {
         "reference.isGone" => ["this block is gone", "此块已不存在", "این بلوک دیگر وجود ندارد"],
         "seek.ofBlocks" => ["Blocks", "块", "بلوک‌ها"],
         "seek.ofPages" => ["Pages", "页面", "صفحه‌ها"],
-        "site.answerThere" => ["Answer on the plain page", "Answer on the plain page", "Answer on the plain page"],
+        "site.answerThere" => ["Answer on the plain page", "答案见普通页面", "پاسخ در صفحهٔ ساده"],
         "site.favourites" => ["Favorites", "收藏", "علاقه‌مندی‌ها"],
         "site.journals" => ["Journals", "日志", "روزنگار"],
         "site.linksBack" => ["Links to this page", "链接到此页的内容", "پیوندها به این صفحه"],
+        "site.live" => ["Open with search and folding", "打开可搜索、可折叠的版本", "باز کردن با جست‌وجو و تا کردن"],
+        "site.liveWaits" => ["This opens once it has loaded. It needs JavaScript and a web server; from a folder on your computer, read the plain pages.", "加载完成后即会打开。这需要 JavaScript 和网络服务器；若从本机文件夹打开，请阅读普通页面。", "پس از بارگذاری باز می‌شود. به جاوااسکریپت و یک وب‌سرور نیاز دارد؛ اگر از پوشه‌ای در رایانهٔ خود می‌خوانید، صفحه‌های ساده را بخوانید."],
         "site.pages" => ["Pages", "页面", "صفحه‌ها"],
+        "site.plain" => ["Plain pages", "普通页面", "صفحه‌های ساده"],
         "site.query" => ["Found by this query", "由此查询找到", "یافته‌شده با این پرس‌وجو"],
         "site.tooLarge" => ["This page brings in too much from others to be shown here.", "此页面从其他页面引入的内容过多，无法在此显示。", "این صفحه از صفحه‌های دیگر بیش از آن می‌آورد که اینجا نشان داده شود."],
         "take.label.comment" => ["Comment", "批注", "یادداشت حاشیه"],

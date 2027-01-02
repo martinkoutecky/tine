@@ -2,7 +2,7 @@
 import "./common.css"; // first: what a part says of itself comes after it
 import { createEffect, createMemo, createRoot, on } from "solid-js";
 import { render } from "solid-js/web";
-import { type BlockId, connect, installedFonts, whenNotCopied, type PageId, type PageName, type Waiting } from "../channel";
+import { type BlockId, connect, installedFonts, isPublished, whenNotCopied, type PageId, type PageName, type Waiting } from "../channel";
 import { type Aim, type Around, type Column, type Link, listensToHand, nameOf, pageName, type Point, said, start, takesKeys, titleAt, whyReadOnly, Window } from "../surface";
 import { codeOf, isMirrored, langTag, type Language, say, sayCount, sayList, speakIn } from "../speech";
 import { isInTable } from "./answer-table";
@@ -260,7 +260,7 @@ const around: Around = {
   pins: () => (!device.pins_parents ? 0 : frame.narrow() ? 3 : 10),
   open: (column, block, by) => frame.zoom(column, block, howOf(by)),
   way: (column, section, page, way) => wayTo(frame, all, column, section, page, way),
-  offers: (page) => [...signsAtTitle(page, all), ...signsOf(page, all), offerToCarry(frame, page)].filter((one) => one !== null),
+  offers: (page) => [...(isPublished ? [] : signsAtTitle(page, all)), ...signsOf(page, all), offerToCarry(frame, page)].filter((one) => one !== null),
   title: (_, section, page, end) => writtenTitle(frame, section, page, end),
   openedAsBefore: (page) => notices.put("openedAsBefore", say("notice.openedAsBefore", { page: said(page) })),
   noFile: (page) => notices.put("noFile", say("notice.noFile", { page: said(page) }), { passes: "soon" }),

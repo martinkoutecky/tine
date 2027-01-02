@@ -1,6 +1,6 @@
 // The left side bar: the way around the graph (chapters 07 and 10).
 import { For, type JSX, Show as When } from "solid-js";
-import type { PageName, Show } from "../channel";
+import { isPublished, type PageName, plainAddress, type Show } from "../channel";
 import { say, sayNumber } from "../speech";
 import type { Do } from "./do";
 import { Favourites } from "./favourites";
@@ -83,12 +83,14 @@ export function Left(props: { readonly frame: Frame; readonly do: Do; readonly g
     <nav class="side left" aria-label={say("left.name")}>
       <header>
         <WorkspaceLine frame={frame} />
-        <strong>{say("left.program")}</strong>
+        <strong>{isPublished ? props.graph : say("left.program")}</strong>
         <div>
+          <When when={!isPublished}>
           <button class="graph-switch" title={say("graphs.menu")} aria-label={say("left.graph", { graph: props.graph })} onClick={() => openGraphs(frame)}>
             <Icon of="graph" />
             <span><bdi>{props.graph}</bdi></span>
           </button>
+          </When>
           <IconButton of="close" {...props.do.button("ui/toggle-left-sidebar")} />
         </div>
       </header>
@@ -110,10 +112,12 @@ export function Left(props: { readonly frame: Frame; readonly do: Do; readonly g
         <PageRow frame={frame} show={view("all-pages")} of={null} />
       </div>
       <footer>
-        <button onClick={() => props.do.choose("go/new-page")}>
-          <Icon of="plus" />
-          {say("left.newPage")}
-        </button>
+        <When when={!isPublished} fallback={<a class="plain-page" href="../index.html" onClick={(e) => (e.currentTarget.href = plainAddress())}>{say("left.plainPage")}</a>}>
+          <button onClick={() => props.do.choose("go/new-page")}>
+            <Icon of="plus" />
+            {say("left.newPage")}
+          </button>
+        </When>
       </footer>
     </nav>
   );

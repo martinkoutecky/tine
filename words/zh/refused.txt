@@ -176,3 +176,5 @@ refused.Cell.OnlyShown = 此处仅供显示，无法写入。未写入任何内�
 refused.Cell.ReadsOtherwise = 那样文件表达的内容会不同。未写入任何内容。
 # en: One block stands there twice and was to say two things. Nothing was written.
 refused.Cell.TwoValues = 同一个块在这里出现两次，且要写入两个不同的值。未写入任何内容。
+# en: this is a published website
+readOnly.Published = 这是已发布的网站

@@ -1,6 +1,6 @@
 // The favourites in the left side bar (chapter 07), and what one does with them.
 import { createMemo, createSignal, For, type JSX, Show as When } from "solid-js";
-import type { GivenId, Hit, PageName, SectionPage, Show } from "../channel";
+import { type GivenId, type Hit, isPublished, type PageName, type SectionPage, type Show } from "../channel";
 import { say } from "../speech";
 import { type Aim, type Column, idAsWritten, type Offer, said } from "../surface";
 import { arrangeByPage, canLand, type Favourite, foldHeading, forLogseq, keep, keepNoMore, type Landing, put } from "./arranged";
@@ -126,14 +126,14 @@ export function Favourites(props: { readonly frame: Frame; readonly do: Do }): J
           <div
             style={{ "--level": row.depth }}
             classList={{ before: lands(at, "before"), into: lands(at, "into"), behind: lands(at, "behind") }}
-            onPointerDown={(e) => drag(e, { under: (now) => under(now, row), show: setLanding, land: (to) => put(frame, row, to) })}
+            onPointerDown={(e) => !isPublished && drag(e, { under: (now) => under(now, row), show: setLanding, land: (to) => put(frame, row, to) })}
           >
             <RowOf frame={frame} do={props.do} row={row} blockAt={blockAt} />
           </div>
         )}
       </For>
     </div>
-    <When when={rows().length}>
+    <When when={!isPublished && rows().length}>
       <button class="new-heading" onClick={() => props.do.choose("favourites/new-heading", { favourites: frame.favourites() })}>
         {say("command.favourites/new-heading")}
       </button>

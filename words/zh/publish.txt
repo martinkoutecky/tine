@@ -131,3 +131,11 @@ publish.cli.private = 标为私密、未发布：{pages}
 publish.cli.missing = 以下文件缺失，网站只显示它们的名称：{files}
 # en: these pages bring in too much from others, so the website has no text of them: {pages}
 publish.cli.tooLarge = 以下页面从其他页面引入的内容过多，网站中没有它们的正文：{pages}
+# en: Answer on the plain page
+site.answerThere = 答案见普通页面
+# en: Open with search and folding
+site.live = 打开可搜索、可折叠的版本
+# en: This opens once it has loaded. It needs JavaScript and a web server; from a folder on your computer, read the plain pages.
+site.liveWaits = 加载完成后即会打开。这需要 JavaScript 和网络服务器；若从本机文件夹打开，请阅读普通页面。
+# en: Plain pages
+site.plain = 普通页面

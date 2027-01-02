@@ -19,6 +19,11 @@ export type PdfNotice =
   | { readonly OpenPdf: { readonly file: PdfFile; readonly page: number | null; readonly how: OpenHow } }
   | { readonly OutsidePdf: { readonly path: string; readonly address: string | null } };
 
+/** This is no window of the app but a published site in a browser (`live/tauri.ts`): one reads here, and changes nothing. */
+export const isPublished: boolean = document.documentElement.dataset["published"] !== undefined;
+/** In a published site: where this place stands among the plain pages. */
+export const plainAddress = (): string => `../${location.hash.slice(1) || "index.html"}`;
+
 /** A link to it for other programs; rejects with a sentence that says why there is none. */
 export const linkTo = (to: LinkTo): Promise<string> => invoke<string>("link_to", { to });
 /** The fonts of this device; `isFixed`: each letter as wide as every other. */
@@ -236,7 +241,7 @@ export async function connect(): Promise<Core> {
       const { file, version } = m.File;
       const shown = files.get(file);
       if (!shown) return;
-      const address = (shown.address = version === null ? null : fileUrl(`${file}?${version}`));
+      const address = (shown.address = !version?.startsWith("data:") ? version === null ? null : fileUrl(`${file}?${version}`) : version);
       each(shown.takers, (take) => take(address));
       return;
     }

@@ -31,6 +31,11 @@ export class Journal {
   /** There are older ones than those shown. */
   private more = false;
   private begun = false;
+  private come!: (names: readonly PageName[]) => void;
+  private hasCome = false;
+  private isOver = false;
+  private readonly place: Where | null;
+  private readonly hasTemplate: boolean;
   private readonly undo: () => void;
   private notice: HTMLElement | null = null;
   private stopNotice: (() => void) | null = null;
@@ -44,14 +49,9 @@ export class Journal {
   /** `goToday`: he wants to see today. `hasTemplate`: days begin with one. */
   constructor(core: Core, column: Column, element: HTMLElement, place: Where | null, goToday: () => void, hasTemplate: boolean) {
     [this.core, this.column, this.element] = [core, column, element];
-    let come: (names: readonly PageName[]) => void;
-    this.first = new Promise((resolve) => (come = resolve));
-    this.asking = this.ask(today(), (answer) => {
-      if (hasTemplate && !this.mayBegin && answer.whole === "StillReading" && this.days[0]?.page === null) this.mayBegin = window.setTimeout(() => this.puts(() => say("journal.templateMayCome")), LONG);
-      const isThere = !place || this.days.some((d) => isSamePage(d.name, place.top.page));
-      if (isThere || (!this.more && answer.whole !== "StillLooking")) come(this.days.map((d) => d.name));
-      else if (this.more) this.asking.most((this.most *= 2));
-    });
+    this.first = new Promise((resolve) => (this.come = resolve));
+    [this.place, this.hasTemplate] = [place, hasTemplate];
+    this.asking = this.ask(today());
     const newDay = onNewDay((day) => this.turns(day, goToday));
     const heard = new AbortController();
     element.addEventListener("scroll", () => this.scrolled(), { capture: true, signal: heard.signal });
@@ -64,8 +64,10 @@ export class Journal {
     this.tell();
   }
 
+  /** What was typed for its days before they came is written there all the same, so these are asked for until they come. */
   end(): void {
-    this.asking.end();
+    this.isOver = true;
+    if (this.hasCome) this.asking.end();
     this.undo();
     this.isRead();
     this.hideNotice();
@@ -104,15 +106,29 @@ export class Journal {
     return this.element.querySelector(".cm-scroller");
   }
 
-  private ask(day: Day, first?: (answer: Answer) => void): Asking {
+  private ask(day: Day): Asking {
     return this.core.ask({ Days: { today: day, ahead: false } }, this.most, (answer) => {
-      if (!answer || !("Names" in answer.rows)) return; // it broke down over the question: what is shown stays
+      // it broke down over the question: what is shown stays, and nobody waits for the first ones
+      if (!answer || !("Names" in answer.rows)) return this.comes([]);
       this.days = answer.rows.Names;
       this.more = answer.more > 0;
       if (this.mayBegin && answer.whole !== "StillReading") this.isRead();
       if (this.begun) this.tell();
-      else first?.(answer);
+      else if (!this.hasCome) this.begins(answer);
     });
+  }
+  /** Not before the day is there on which he was. */
+  private begins({ whole }: Answer): void {
+    if (this.hasTemplate && !this.isOver && !this.mayBegin && whole === "StillReading" && this.days[0]?.page === null) this.mayBegin = window.setTimeout(() => this.puts(() => say("journal.templateMayCome")), LONG);
+    const { place } = this;
+    const isThere = !place || this.days.some((d) => isSamePage(d.name, place.top.page));
+    if (isThere || (!this.more && whole !== "StillLooking")) this.comes(this.days);
+    else if (this.more) this.asking.most((this.most *= 2));
+  }
+  private comes(days: readonly Name[]): void {
+    this.hasCome = true;
+    this.come(days.map((d) => d.name));
+    if (this.isOver) this.asking.end();
   }
 
   private tell(): void {

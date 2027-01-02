@@ -33,6 +33,9 @@ fn words() -> SiteWords {
         query: "Found by".into(),
         too_large: "too large".into(),
         answer_there: "there".into(),
+        live: "Live".into(),
+        live_waits: "It opens soon.".into(),
+        plain: "Plain pages".into(),
     }
 }
 
@@ -58,6 +61,7 @@ fn drawn(publication: &Publication, there: &[&str]) -> (Files, Drawn) {
         comments: true,
         query: None,
         has_own_style: false,
+        live: None,
     };
     let mut files = Files::new();
     let drawn = site.draw(&There(there), &mut |way, text| {
@@ -540,6 +544,7 @@ fn readers_see_the_query_if_so_wished() {
         comments: true,
         query: None,
         has_own_style: false,
+        live: None,
     };
     for (query, holds) in [(None, 0), (Some("(and [[A]] <b>)"), 1)] {
         site.query = query;
@@ -588,6 +593,7 @@ fn a_large_site() {
         comments: true,
         query: None,
         has_own_style: false,
+        live: None,
     };
     let (mut all, mut slowest) = (0, (std::time::Duration::ZERO, 0, String::new()));
     let mut before = std::time::Instant::now();
@@ -700,6 +706,29 @@ fn a_remark_goes_from_where_nobody_looks() {
 
 /// Of a page that is published: what its plain page doesn't show doesn't stand in the material of the live site either, and what
 /// it does show is there.
+/// Properties whose lines his own rows don't show, by `:block-hidden-properties`. That they say a word which is also seen changes nothing.
+#[test]
+fn a_property_that_he_hides_is_not_told() {
+    let set = settings("{:block-hidden-properties #{:kanarek :mood}}");
+    let small = Small::with(
+        set,
+        &[
+            (
+                "pages/Open.md",
+                "public:: true\nkanarek:: a\nmood:: kanarek\n\n- hi\n  kanarek:: hi\n  mood:: kanarek\n- two",
+            ),
+            ("pages/Front.md", "---\npublic: true\nkanarek: a\nmood: kanarek\n---\n- hi"),
+            (
+                "pages/Org.org",
+                "#+public: true\n#+kanarek: a\n\n* hi\n:PROPERTIES:\n:kanarek: hi\n:mood: kanarek\n:END:",
+            ),
+        ],
+    );
+    let files = site(&small);
+    assert!(files.keys().filter(|way| way.starts_with("pages/")).count() > 1, "{:?}", files.keys());
+    assert_eq!((leaks(&files, "kanarek"), leaks(&files, "mood")), (vec![], vec![]));
+}
+
 #[test]
 fn the_live_site_says_no_more_than_the_plain_one() {
     let hidden: &[(&str, &str)] = &[
@@ -894,6 +923,38 @@ fn no_folder_is_told_for_a_title() {
             ]);
             let (files, _) = drawn(&published(&small), &[]);
             assert!(leaks(&files, "kanarek").is_empty(), "{one}: {:?}", files.keys());
+        }
+    }
+}
+
+/// Else no page has one, and nothing else may run even there.
+#[test]
+fn only_what_draws_formulas_runs_beside_a_live_site() {
+    let (formula, none) = ("public:: true\n\n- $x^2$ <script>a()</script>", "public:: true\n\n- `data-tex=\"` [[F]]");
+    let small = Small::of(&[("pages/F.md", formula), ("pages/N.md", none)]);
+    let (publication, words) = (published(&small), words());
+    for live in [None, Some("live/index.html")] {
+        let site = Site {
+            publication: &publication,
+            name: "My site",
+            clock: clock(),
+            words: &words,
+            comments: true,
+            query: None,
+            has_own_style: false,
+            live,
+        };
+        let mut files = Files::new();
+        let put = &mut |way: &str, text| Ok::<_, ()>(_ = files.insert(way.to_owned(), text));
+        assert!(site.draw(&There(&[]), put).unwrap().has_formulas);
+        for (way, text) in &files {
+            let runs = usize::from(live.is_some() && way == "pages/F.html");
+            assert_eq!(text.matches("<script").count(), runs, "{way}");
+            assert_eq!(text.contains("script-src 'none'"), runs == 0, "{way}");
+            assert_eq!(text.contains("live/index.html#"), live.is_some(), "{way}");
+        }
+        if live.is_some() {
+            assert!(files["pages/F.html"].contains("href=\"../live/index.html#pages/F.html\""));
         }
     }
 }
