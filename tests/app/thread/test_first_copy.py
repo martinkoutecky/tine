@@ -225,14 +225,3 @@ def test_a_command_waits_for_it_too(apps, cli):
     wait(lambda: "from outside" in (graph / "pages/a.md").read_text(), "it is saved")
     [copy] = [p for p in pathlib.Path(tine.env["XDG_DATA_HOME"]).rglob("*-first-copy*")]
     assert (copy / "pages/a.md").read_bytes() == before["pages/a.md"]
-
-
-def test_the_website_of_a_query_waits_for_it_too(apps, cli):
-    """it goes into the graph past the store, and comes first in a folder that nobody has opened"""
-    graph = graph_of(apps, notes=40)
-    (graph / "pages/task.md").write_text("- TODO this\n")
-    tine = cli(graph, TINE_TEST_COPY="yes", TINE_TEST_COPY_MS=50)
-    tine.ok("export", "query", "--query", "(task TODO)", "--name", "q")
-    assert (graph / "published-queries/q/index.html").is_file()
-    [copy] = pathlib.Path(tine.env["XDG_DATA_HOME"]).rglob("*-first-copy*")
-    assert (copy / "pages/n39.md").is_file() and not (copy / "published-queries").exists()

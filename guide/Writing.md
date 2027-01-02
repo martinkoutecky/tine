@@ -3,7 +3,7 @@ icon:: 📖
 - # Writing and outlining
 - Each bullet is a **block**. Press `Enter` for a new block and `Shift+Enter` for a new line inside the block (in document mode, `Enter` starts a new line unless you change that in Settings).
 - Press `Tab` to indent a block under the one above it, and `Shift+Tab` to outdent it. Move blocks with `Alt+Shift+Up` and `Alt+Shift+Down`, or drag a bullet.
-- Press `Ctrl+Up` to collapse a block's children and `Ctrl+Down` to expand them. The small number behind a collapsed block says how many blocks are under it, all levels together (**Show how much is folded** in Settings switches it off). Press `Escape`, then `t` `o` (without a space) to collapse or expand the whole page. Click any bullet or press `Ctrl+.` to zoom into that block alone, and `Ctrl+Shift+.` to zoom back out.
+- Press `Ctrl+Up` to collapse a block's children and `Ctrl+Down` to expand them; press `Escape`, then `t` `o` (without a space) to collapse or expand the whole page. Click any bullet or press `Ctrl+.` to zoom into that block alone, and `Ctrl+Shift+.` to zoom back out.
 - Press `Escape` to select the whole block, `Ctrl+A` to grow the selection step by step, `Ctrl+D` to duplicate, `Ctrl+Shift+J` to join selected plain blocks into one, `Ctrl+Z` to undo, and `Ctrl+Shift+Z` (or `Ctrl+Y`) to redo.
 - ## Live outline example
 	- Parent block (click its arrow to collapse or expand, or click its bullet to zoom in)

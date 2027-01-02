@@ -24,18 +24,17 @@ import { type Bar, type Landing, landingAt, lineUnder, type RowOf, scrollsAt } f
 import { drawn, type Group, type Kin, Layout, layoutOf, type Place, whole, withItsRow } from "./layout";
 import { type Looks, looks, titleAt } from "./look";
 import { after, inOrder, redraw } from "./redraw";
-import { behindAt, besideDrawn, boxOfLines } from "./row-box";
 import { pinHeight, pinned } from "./pinned";
 import { answerWith } from "./answers";
 import { clickOrDrag } from "./grip";
 import { emptyPair, paired, type Paired, widenedBefore } from "./pairs";
 import { type OnPicture, pictureOfBox, pictureUnder, pull } from "./picture";
-import { Boxes, boxesAnew, type DrawSlot, wordsOfBox } from "./slots";
+import { Boxes, boxesAnew, type DrawSlot, isBeside, wordsOfBox } from "./slots";
 import { Fit } from "./fit";
 import type { Endings } from "./dress";
 import { thread } from "./thread";
 import { asks, bringTo, drawsCaretAnew, handOn, heldStill, isOpened, keepsInSight, shine, topmost, withoutRoom } from "./still";
-import { inBox, isBoxAt } from "./table";
+import { boxOfLines, inBox, isBoxAt } from "./table";
 import { type Copyable, Copying } from "./copying";
 import { isBracket, isReference, markOf, pageOf, placeAt, referenceAround, typedAs } from "./words";
 
@@ -1022,15 +1021,6 @@ export class Glass {
     return this.stopped(e);
   }
 
-  /** What stands beside the words, in the row or beside a box in its place, and means something when it is pressed: it is no place for the
-   *  cursor then. The space round it is of the row. */
-  private pressBehind(e: MouseEvent): boolean {
-    const at = behindAt(e.target);
-    const layout = layoutOf(this.view.state);
-    const place = at && layout.place(this.view.state.doc, this.view.posAtDOM(at.box));
-    return !!place && this.hands.mouse.press({ beside: this.caretAt(layout, place), what: at!.what }, e);
-  }
-
   /** The box of a task, whoever writes beside it. */
   private pressTick(e: MouseEvent): boolean {
     const box = e.target instanceof Element && !inBox(e) ? e.target.closest(".tick.of-row") : null;
@@ -1065,7 +1055,7 @@ export class Glass {
 
   /** Not on what stands between the rows, a title say, or beside them. */
   private isOnRow(e: Pick<MouseEvent, "clientY" | "target">): boolean {
-    if (besideDrawn(e.target)) return true;
+    if (isBeside(e.target) && e.target.closest(".above.row")) return true;
     const height = e.clientY - this.view.documentTop;
     const line = this.view.lineBlockAtHeight(height);
     const type = height < line.bottom ? partAt(line, height).type : null;
@@ -1153,10 +1143,9 @@ export class Glass {
     }
     if (this.pressPicture(e) || this.pressTick(e)) return this.stopped(e);
     if (isOnScrollBar(e)) return true; // the browser scrolls, and the cursor stays
-    if (this.pressBehind(e)) return this.stopped(e);
     const boxed = inBox(e);
     if (boxed) return this.pressInBox(boxed, e);
-    const beside = besideDrawn(e.target);
+    const beside = isBeside(e.target) ? e.target.closest<HTMLElement>(".above.row") : null;
     if (beside) return this.pressBeside(beside, e);
     if (!e.shiftKey && this.pressBetween(e)) return this.stopped(e);
     if (e.detail > 1 && this.hit && e.button === 0 && !e.shiftKey) return false; // `clickedAgain`
@@ -1171,6 +1160,13 @@ export class Glass {
     const caret = this.caretAt(layout, place);
     const atSign = this.pressSign(e, position, caret);
     if (atSign !== null) return atSign;
+    // what stands beside the words is no place for the cursor, whatever the press means there
+    const besideWords = e.target instanceof HTMLElement && e.target.closest<HTMLElement>(".slot[data-source='']");
+    if (besideWords && besideWords !== e.target) { // the space round it is of the row
+      const at = layout.place(state.doc, this.view.posAtDOM(besideWords)) ?? place;
+      if (e.button === 0) this.hands.mouse.press({ beside: this.caretAt(layout, at), what: besideWords.dataset["what"] ?? "" }, e);
+      return this.stopped(e);
+    }
     if (e.button === 0 && this.pressGuide(e, layout, place.row)) return this.stopped(e);
     const now = focusOf(state);
     const mark = this.markUnder(e);

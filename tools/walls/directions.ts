@@ -21,7 +21,6 @@ export const RULES = {
   over: "a box that lies over the window says which kind it is, `ref={over(\"bar\")}`: who is on top stands in ui/src/shell/parts/over.css, and what lies in the page has a z-index under 9 (design/17, H14)",
   own: "each part has names of its own: the sheet that `x.tsx` takes in speaks of what is made there, `.name:of(y)` of what another file makes; what all have is in ui/src/shell/common.css (ui/own-names.ts, design/26-look.md)",
   value: "a name of ui/src/shell/look.css has its value there; give what is meant here a name of its own, or write in look.css that a place may set it",
-  kept: "what `attr(x)` reads stands in the list of `:host([x])` at the top of ui/src/surface/glass/glass.css, or for the shell of ui/src/shell/common.css: else WebKitGTK goes on showing the old word",
   press: "return the promise to Action, Buttons or the command that began it (design/17)",
   once: "WebKit never gives a MessageChannel back: one is made for the whole window, beside all functions (`afterPaint`)",
   long: "a page everybody reads who builds here grows with each of them: whoever adds a sentence takes one out, or puts it beside the code it is about (HOW.md, 4). Tables and code don't count",

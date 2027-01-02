@@ -78,9 +78,8 @@ impl<'a> Draft<'a> {
         match done {
             Ok(()) => {
                 let given = &self.wish.given.cursor;
-                let cursor = self.cursor.unwrap_or_else(|| {
-                    given.after(self.before, &self.pages, self.wish.given.within, &self.settings.quiet)
-                });
+                let cursor =
+                    self.cursor.unwrap_or_else(|| given.after(self.before, &self.pages, self.wish.given.within));
                 Outcome::Edited(Edited { edit: self.edit, cursor, told: self.told })
             }
             Err(Stop::Refused(reason)) => Outcome::Refused(reason),
@@ -468,10 +467,6 @@ impl<'a> Draft<'a> {
     /// about leaves an empty row above it (chapter 05), and a command is told.
     pub(crate) fn properties_stay(&mut self, is_command: bool, drops: bool) -> Done {
         for page in self.pages.differing(self.before) {
-            let begins_beyond = |pages: &Pages| pages.get(page).is_some_and(|p| p.begins_beyond());
-            if begins_beyond(&self.pages) && !begins_beyond(self.before) {
-                return Err(Stop::NotHere); // he saw its beginning, and what stands there now isn't held
-            }
             let Some((first, _)) = head_to_be(self.page(page)?) else { continue };
             let was = self.before.get(page);
             if was.and_then(|was| head_to_be(was)).is_some_and(|(before, _)| before == first) {

@@ -12,10 +12,9 @@ import { coloursOf, type Dress, dressOf, groundOf, hasFromRight, Instead, instea
 import { areSameOffers, focusField, focusOf, isChosen, isPutUnder, looksAnew, type Offer, pressedField, type Section, sectionsField, sectionsOf, writtenAt, writtenRow } from "./focus";
 import { lookOfFound, setFound } from "./found";
 import { type Group, type Layout, layoutField, layoutOf, withinRows } from "./layout";
-import { type Behind, type Holds, RowBox } from "./row-box";
 import { lengthOf } from "./sheet";
 import { type Boxes, boxesAnew, kindOf, nthOf } from "./slots";
-import { type AskedByTables, type Stretch, tables } from "./table";
+import { type AskedByTables, tables } from "./table";
 import { guideOf, GUIDES } from "./thread";
 import { type Asks, bracket, type Bracketed, bracketsIn, drawWords, endingOf, isBareTag, pathOf, typedAs, wearMark, wordsOf, wornBy } from "./words";
 
@@ -254,21 +253,6 @@ function onlyDates(text: string, marks: readonly Mark[]): ReadonlySet<number> {
   return lines;
 }
 
-/**
- * What stands behind the first line of a row, whoever draws that line: the row, or a box in its place. Who adds a kind that no text says adds
- * it here. `marks`: where one writes none, and the dates stand as they are written.
- */
-function behind({ says, boxes }: Asked, { section, block, worked, hidden, id }: Group, text: string, marks: readonly Mark[]): readonly Behind[] {
-  const lines = onlyDates(text, marks);
-  const dates = marks.flatMap((mark): Behind[] => {
-    const which = dateIn(mark);
-    if (which === null || !lines.has(text.lastIndexOf("\n", mark.from) + 1)) return [];
-    return [{ name: `date ${mark.from}`, widget: new DateChip(mark, which, says.dateName(which), text.slice(mark.from, mark.to)) }];
-  });
-  const kinds: SlotKind[] = [...(worked.length ? [{ Worked: worked }] : []), ...(hidden ? [{ Hidden: hidden }] : []), ...(id === null ? [] : [{ Referred: id }])];
-  return [...dates, ...kinds.map((what) => ({ name: kindOf(what), widget: boxes.inRow({ section, block, what, nth: 0 }, "") }))];
-}
-
 /** What a page says of itself and its title shows already: its name and its icon. By where these lines begin. */
 const SHOWN_ABOVE = new Set(["icon", "title"]);
 const shownAbove = (text: string, marks: readonly Mark[]): ReadonlySet<number> =>
@@ -441,21 +425,18 @@ class Between {
   }
 }
 
-/** A query whose box stands for its row: that says nothing else, no date either. */
-const NO_WORDS = { text: "", marks: [] };
-
 /**
  * From the state, as CodeMirror takes no boxes between lines from a plugin of the view. What stands above the sections. A section without a row has nothing above it either; a box alone goes to the next one, or to
  * the end. Those put under a row stand there in their order, and one box may stand in the place of its text.
  */
-const headings = (asked: Asked): Extension => [
+const headings = (boxes: Boxes): Extension => [
   heights,
   EditorView.decorations.compute(["doc", "selection", layoutField, sectionsField, focusField, pressedField, onlyCodeField, heights], (state) => {
-    const [layout, { boxes }] = [layoutOf(state), asked];
+    const layout = layoutOf(state);
     if (!layout.groups.length && sectionsOf(state).some((s) => s.section !== null)) return Decoration.none; // on their way
     const chosen = chosenIn(state);
     const between = new Between();
-    const stands: Range<Decoration>[] = [];
+    const inPlace: Range<Decoration>[] = [];
     let above: WidgetType[] = [];
     /** Behind the last of what stands under the row so far. */
     const ends = new Map<number, number>();
@@ -472,11 +453,11 @@ const headings = (asked: Asked): Extension => [
       const next = own ?? ends.get(holder) ?? holder + 1;
       if (box && under!.instead === "row" && !ends.has(holder) && rowWithSigns(state) !== holder) {
         if (isFirst) between.begins(holder, new Edge(answer, true));
-        const line = (): LineLook => lineOf(state, { ...g, look: { ...g.look, ground: null } }, true, chosen(holder), PLAIN, null, answer, true);
-        stands.push(inPlace(asked, state, holder, { from: 0, to: layout.text(state.doc, holder).length }, "drawn", boxes.above(box.name, box.draw), line, NO_WORDS));
+        const line = lineOf(state, { ...g, look: { ...g.look, ground: null } }, true, chosen(holder), PLAIN, null, answer, true);
+        inPlace.push(Decoration.replace({ widget: boxes.above(box.name, box.draw, line), block: true }).range(layout.start(state.doc, holder), layout.end(state.doc, holder)));
       } else if (box) {
         const line = lineOf(state, { ...g, depth: g.depth + 1, look: { ...g.look, ground: null } }, false, chosen(holder), PLAIN, null, answer, true);
-        const widgets = [...(isFirst ? [new Edge(answer, true)] : []), new RowBox("drawn", line, boxes.above(box.name, box.draw), [])];
+        const widgets = [...(isFirst ? [new Edge(answer, true)] : []), boxes.above(box.name, box.draw, line)];
         if (own === undefined) between.ends(next, ...widgets);
         else between.begins(next, ...widgets);
       }
@@ -507,22 +488,9 @@ const headings = (asked: Asked): Extension => [
     if (inBox) above.push(new Edge(answerOf(state, inBox)!, false));
     between.begins(layout.groups.length, ...above);
     for (const [holder, answer] of answers) between.ends(ends.get(holder)!, new Edge(answer, false));
-    return Decoration.set([...between.draw(state, layout), ...stands], true);
+    return Decoration.set([...between.draw(state, layout), ...inPlace], true);
   }),
 ];
-
-/**
- * `box` stands for the lines in which this part of a row's text lies, and looks as the first of them: `line`, which is told whether the
- * row begins there, and whether it ends with the last.
- */
-function inPlace(asked: Asked, state: EditorState, row: number, of: Stretch, holds: Holds, box: WidgetType, line: (begins: boolean, ends: boolean) => LineLook, { text, marks }: Pick<Known, "text" | "marks">): Range<Decoration> {
-  const [layout, { doc }] = [layoutOf(state), state];
-  const { from } = doc.lineAt(layout.position(doc, { row, at: of.from }));
-  const { to } = doc.lineAt(layout.position(doc, { row, at: of.to }));
-  const begins = from === layout.start(doc, row);
-  const widget = new RowBox(holds, line(begins, to === layout.end(doc, row)), box, begins ? behind(asked, layout.groups[row]!, text, marks) : []);
-  return Decoration.replace({ widget, block: true }).range(from, to);
-}
 
 /** Behind a block and all under it. */
 function endOf({ groups }: Layout, row: number): number {
@@ -757,11 +725,6 @@ class Look {
     // of a folded block the row may hold the first line alone (02): what stands behind it is not drawn
     const shownMarks = now.marks.flatMap((m) => (m.from >= text.length ? [] : [{ ...m, to: Math.min(m.to, text.length) }]));
     const marks = boxes.length ? shownMarks.filter((m) => !boxes.some((s) => s.from <= m.from && m.to <= s.to)) : shownMarks;
-    const firstEnd = (text + "\n").indexOf("\n");
-    const behindIt = layout.start(state.doc, row) + pastCuts(firstEnd, g.cuts, true);
-    for (const { name, widget } of behind(this.asked, g, text, withCursor ? [] : shownMarks)) {
-      if (stands(name, { from: firstEnd, to: firstEnd })) made.push(Decoration.widget({ widget, side: 2 }).range(behindIt));
-    }
     this.letters(view, layout, row, withCursor, now, marks, stands, made);
     this.codes.draw(view, { layout, row, text, marks: shownMarks, isLeftAlone: this.asked.isLeftAlone(g) }, (code) => this.lookIn(state, layout, row, chosen, withCursor, now.marks.filter(isOfLines), code), made, wrappers);
     const why = g.ends && !withCursor ? this.asked.says.notShown(g.ends) : null;
@@ -810,8 +773,11 @@ class Look {
 
   /** The parts of the row in whose place a box is drawn. */
   private boxes({ state }: EditorView, layout: Layout, row: number, known: Known, stands: Stands, made: Range<Decoration>[]): readonly Slot[] {
-    const { text, slots } = known;
+    const { text } = known;
     const g = layout.groups[row]!;
+    const firstEnd = text.includes("\n") ? text.indexOf("\n") : text.length;
+    const behind: SlotKind[] = [...(g.worked.length ? [{ Worked: g.worked }] : []), ...(g.id === null ? [] : [{ Referred: g.id }])];
+    const slots: readonly Slot[] = behind.length ? [...known.slots, ...behind.map((what) => ({ from: firstEnd, to: firstEnd, what }))] : known.slots;
     if (!slots.length) return slots;
     const start = layout.start(state.doc, row);
     const at = writtenAt(state);
@@ -888,9 +854,11 @@ class Look {
         }
       }
       const date = dateIn(mark);
-      if (date !== null && !withCursor && !inChips.has(text.lastIndexOf("\n", from) + 1) && state.doc.lineAt(a).to >= b) {
-        made.push(Decoration.replace({ widget: new DateChip(mark, date, this.asked.says.dateName(date), source) }).range(a, b));
-        continue;
+      if (date !== null && !withCursor && state.doc.lineAt(a).to >= b) {
+        const widget = new DateChip(mark, date, this.asked.says.dateName(date), source);
+        const isLine = inChips.has(text.lastIndexOf("\n", from) + 1);
+        made.push(isLine ? Decoration.widget({ widget, side: 1 }).range(state.doc.lineAt(start).to) : Decoration.replace({ widget }).range(a, b));
+        if (!isLine) continue;
       }
       const name = pathOf(kind);
       if (name !== null) {
@@ -947,16 +915,10 @@ export function looks(asked: Asked): Looks {
       drawWords(box, text, marks, from, to, asked, { slots, put });
       return () => undo.forEach((u) => u());
     },
-    inPlace: (state, row, of, holds, box, { chosen, way, words, ...is }) => {
-      const line = (begins: boolean, ends: boolean): LineLook => {
-        const look = lineOf(state, layoutOf(state).groups[row]!, begins, chosen && { ...chosen, isLast: chosen.isLast && ends }, PLAIN, way);
-        return words ? { ...look, data: { ...look.data, "data-first": String(words[0]), "data-at": String(words[1]) } } : look;
-      };
-      return inPlace(asked, state, row, of, holds, box, line, is);
-    },
+    line: (state, g, isFirst, chosen, dir) => lineOf(state, g, isFirst, chosen, PLAIN, dir),
   };
   return {
-    extension: [onlyCodeField, plugin, EditorView.blockWrappers.of((view) => view.plugin(plugin)?.wrappers ?? BlockWrapper.set([])), EditorView.bidiIsolatedRanges.of((view) => view.plugin(plugin)?.apart() ?? Decoration.none), seenInItsBox, edgeKeys, headings(asked), tables(tableLooks)],
+    extension: [onlyCodeField, plugin, EditorView.blockWrappers.of((view) => view.plugin(plugin)?.wrappers ?? BlockWrapper.set([])), EditorView.bidiIsolatedRanges.of((view) => view.plugin(plugin)?.apart() ?? Decoration.none), seenInItsBox, edgeKeys, headings(asked.boxes), tables(tableLooks)],
     atRest: (view) => {
       const look = new Look(view, asked);
       return () => look.anew(view);

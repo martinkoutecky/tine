@@ -282,10 +282,8 @@ impl<W: Writer> Authority<W> {
                     return Outcome::Refused(waits);
                 }
                 let cursor = match place {
-                    Cursor::Stays => {
-                        wish.given.cursor.after(&self.pages, &after, wish.given.within, &self.settings.quiet)
-                    }
-                    place => place.in_sight(&after, wish.given.within, &self.settings.quiet),
+                    Cursor::Stays => wish.given.cursor.after(&self.pages, &after, wish.given.within),
+                    place => place.in_sight(&after, wish.given.within),
                 };
                 // with what others have written there since, the page stays
                 let stays = |page: &PageId| after.get(*page).is_some_and(|p| p.file.is_some());

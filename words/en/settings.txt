@@ -236,8 +236,6 @@ setting.workflow.now = LATER, NOW, DONE
 setting.workflow.todo = TODO, DOING, DONE
 setting.pinsParents = Keep the blocks above in sight
 setting.pinsParents.about = While you scroll, the blocks that the topmost row stands under stay at the top of the page.
-setting.countsFolded = Show how much is folded
-setting.countsFolded.about = Behind a folded block a small number says how many blocks are under it, all levels together.
 setting.wrapsCode = Break long lines of code
 setting.wrapsCode.about = Otherwise they go on to the right, and code scrolls sideways.
 

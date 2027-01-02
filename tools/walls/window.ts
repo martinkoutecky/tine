@@ -70,13 +70,6 @@ function* valuesIn(css: string, look: string): Generator<{ readonly line: number
 
 export const isMade = (path: string): boolean => /^ui\/src\/(channel\/generated|speech\/generated|surface\/near|channel\/live\/made)\//.test(path);
 
-/** What `attr(…)` reads in a sheet and the list of its side does not name (glass.css says why), with its line. */
-function* forgottenIn(root: string, path: string, css: string): Generator<{ readonly line: number; readonly what: string }> {
-  const bare = css.replace(/\/\*[^]*?\*\//g, (left) => left.replace(/[^\n]/g, " "));
-  const list = path.startsWith("ui/src/surface/") ? "ui/src/surface/glass/glass.css" : "ui/src/shell/common.css";
-  for (const m of bare.matchAll(/\battr\(\s*([\w-]+)/g)) if (!readFileSync(join(root, list), "utf8").includes(`:host([${m[1]}])`)) yield { line: bare.slice(0, m.index).split("\n").length, what: m[0] + ")" };
-}
-
 export function checkWindow(root: string, paths: string[], directions: Directions): WindowResult {
   const result: WindowResult = { refusals: [], publicText: "", lines: new Map() };
   const mine = paths.filter((p) => p.startsWith("ui/src/") && !isMade(p));
@@ -85,7 +78,6 @@ export function checkWindow(root: string, paths: string[], directions: Direction
     const css = readFileSync(join(root, p), "utf8");
     for (const { line, what } of sheetOf(root, join(root, p), css, parts).wrong) result.refusals.push({ file: p, line, rule: "own", what });
     for (const { line, what } of valuesIn(css, look)) result.refusals.push({ file: p, line, rule: "value", what });
-    for (const { line, what } of forgottenIn(root, p, css)) result.refusals.push({ file: p, line, rule: "kept", what });
   }
   for (const p of mine) {
     if (/\.(ts|tsx|css)$/.test(p) && !/\.test\.tsx?$/.test(p)) result.lines.set(p, countLines(readFileSync(join(root, p), "utf8")));

@@ -100,11 +100,10 @@ class Day:
 
     def into_a_row(self, c):
         """answers whether it is a row of the page itself"""
-        self.click(c, ".cm-line.row")
+        own = self.w.js(OF_PAGES)
+        n = self.click(c, ".cm-line.row")
         self.w.press("End")
-        # asked now: references that come just before the click move the numbers of the rows
-        at = self.w.js("[...document.querySelectorAll('.cm-line.row')].findIndex((l) => l.contains(getSelection().anchorNode))")
-        return at in self.w.js(OF_PAGES)
+        return n in own
 
     # --- comparing
     def rest(self):
