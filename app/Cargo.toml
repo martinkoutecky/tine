@@ -15,12 +15,10 @@ doors.workspace = true
 httparse.workspace = true
 open.workspace = true
 tauri.workspace = true
-tokio.workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]
 gdkwayland.workspace = true
 gtk.workspace = true
-ksni.workspace = true
 webkit2gtk.workspace = true
 
 [target.'cfg(not(target_os = "linux"))'.dependencies]
@@ -28,7 +26,6 @@ dark-light.workspace = true
 fontdb.workspace = true
 desk.workspace = true
 rfd.workspace = true
-tauri = { workspace = true, features = ["tray-icon"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 mac.workspace = true

@@ -68,13 +68,13 @@ pub use print::{
     PreparedPrint, PrintMargins, PrintOutcome, PrintPayload, PrintRefusal, PrintRequest, PrintSides, PrintSize,
     PrintStart, PrintTarget,
 };
-pub use publish::{LiveFiles, PublishChoice, PublishRequest, PublishedSite, SitePlace, ToPublish, publishes_with};
+pub use publish::{PublishChoice, PublishRequest, PublishedSite, SitePlace, ToPublish};
 pub use styles::{OwnStyles, StylesTrouble};
 pub use styles_written::{StylesHeld, StylesOf, StylesTyped, StylesWent};
 pub use turns::Turns;
 pub use windows::{
     About, Begin, CaptureKey, Closing, Died, ForTheApp, FromWindow, IsAt, LinkTo, NotYet, Opening, Planned, Show,
-    ToWindow, Tray, Windows, Zoomed, leads_to_no_file,
+    ToWindow, Windows, Zoomed, leads_to_no_file,
 };
 
 pub use workspaces::{Woken, Workspace, WorkspaceWish, Workspaces};

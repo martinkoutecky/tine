@@ -222,7 +222,7 @@ mod tests {
         let drawers = drawers("open");
         let guide = made(&drawers, false, "1");
         let graph = crate::graph::Graph::hold(Machine::default(), &guide).unwrap();
-        let open = Drawer::open(&graph, &drawers, false, &|| false).ok().unwrap();
+        let open = Drawer::open(&graph, &drawers, false).ok().unwrap();
         made(&drawers, false, "2");
         assert_eq!(read(guide.join("pages/a.md")), "- a 1\n");
         drop(open);

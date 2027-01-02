@@ -80,11 +80,7 @@ arranged: Arranged | null, };
 /**
  * What is said of the answer to a query, in the words of the window; `{n}`, `{of}` and `{part}` are gaps.
  */
-export type AnswerLabels = { pages: string, blocks: string, 
-/**
- * How many were found: one, and any other number.
- */
-count_one: string, count_other: string, sampled: string, not_counted: string, 
+export type AnswerLabels = { pages: string, blocks: string, sampled: string, not_counted: string, 
 /**
  * A block has more queries than are asked.
  */
@@ -96,11 +92,7 @@ not_run_why: { [key in string]: string }, left_out_why: { [key in string]: strin
 /**
  * The filter is wrong in some row, so all are there.
  */
-filter_off: string, 
-/**
- * How the window writes numbers: its signs from nought to nine, and what stands between thousands.
- */
-digits: string, thousands: string, };
+filter_off: string, };
 
 /**
  * Nothing where nobody has said it. What is empty says that there is to be none.
@@ -898,20 +890,12 @@ workspaces: boolean,
 /**
  * How large everything is, in hundredths of what it is at first.
  */
-size: number, 
-/**
- * An icon in the system tray or the menu bar (chapter 19); the other two hold only with it.
- */
-tray: boolean, 
-/**
- * A window that is minimised goes there.
- */
-tray_minimized: boolean, starts_in_tray: boolean, };
+size: number, };
 
 /**
  * One of them. In the file each stands in a line of its own: `{"Look":"Dark"}`.
  */
-export type DeviceSetting = { "Look": Look } | { "Colours": Theme } | { "Themes": Array<MadeTheme> } | { "Accent": number | null } | { "OwnAccent": string } | { "Style": Style | null } | { "TextFont": string | null } | { "TitleFont": string | null } | { "CodeFont": string | null } | { "Width": number } | { "WideWidth": number | null } | { "Wide": boolean } | { "OneGuide": boolean } | { "Thread": Thread } | { "ThreadWidth": number } | { "ThreadColour": ThreadColour } | { "EmbedsShaded": boolean } | { "EmbedSources": boolean } | { "CountsFolded": boolean } | { "WebLinks": WebLinks } | { "MissingLinks": MissingLinks } | { "Authors": AuthorMarks } | { "Language": Spoken } | { "OutlineFromRight": boolean | null } | { "Habits": boolean } | { "VideoPaste": boolean } | { "Pinyin": boolean } | { "Backups": number } | { "ClosesPairs": boolean } | { "OwnWordsFirst": boolean } | { "BlankBehindLink": boolean } | { "ReferenceZooms": boolean } | { "Arrows": Arrows } | { "WrapsCode": boolean } | { "PinsParents": boolean } | { "DocumentMode": boolean } | { "UndoesHere": boolean } | { "CarriesFrom": number } | { "CarriesOutline": boolean } | { "CarriesHeading": boolean } | { "OffersToCarry": boolean } | { "FileNames": string } | { "DrawioProgram": string } | { "ExcalidrawProgram": string } | { "ShortNames": boolean } | { "CaptureEnterFiles": boolean } | { "CaptureReady": boolean } | { "CaptureKey": string } | { "PdfTone": PdfTone } | { "HelpButton": boolean } | { "Tray": boolean } | { "TrayMinimized": boolean } | { "StartsInTray": boolean } | { "Workspaces": boolean } | { "Size": number };
+export type DeviceSetting = { "Look": Look } | { "Colours": Theme } | { "Themes": Array<MadeTheme> } | { "Accent": number | null } | { "OwnAccent": string } | { "Style": Style | null } | { "TextFont": string | null } | { "TitleFont": string | null } | { "CodeFont": string | null } | { "Width": number } | { "WideWidth": number | null } | { "Wide": boolean } | { "OneGuide": boolean } | { "Thread": Thread } | { "ThreadWidth": number } | { "ThreadColour": ThreadColour } | { "EmbedsShaded": boolean } | { "EmbedSources": boolean } | { "WebLinks": WebLinks } | { "MissingLinks": MissingLinks } | { "Authors": AuthorMarks } | { "Language": Spoken } | { "OutlineFromRight": boolean | null } | { "Habits": boolean } | { "VideoPaste": boolean } | { "Pinyin": boolean } | { "Backups": number } | { "ClosesPairs": boolean } | { "OwnWordsFirst": boolean } | { "BlankBehindLink": boolean } | { "ReferenceZooms": boolean } | { "Arrows": Arrows } | { "WrapsCode": boolean } | { "PinsParents": boolean } | { "DocumentMode": boolean } | { "UndoesHere": boolean } | { "CarriesFrom": number } | { "CarriesOutline": boolean } | { "CarriesHeading": boolean } | { "OffersToCarry": boolean } | { "FileNames": string } | { "DrawioProgram": string } | { "ExcalidrawProgram": string } | { "ShortNames": boolean } | { "CaptureEnterFiles": boolean } | { "CaptureReady": boolean } | { "CaptureKey": string } | { "PdfTone": PdfTone } | { "HelpButton": boolean } | { "Workspaces": boolean } | { "Size": number };
 
 export type Direction = "LeftToRight" | "RightToLeft";
 
@@ -975,11 +959,7 @@ embeds_shaded: boolean,
 /**
  * An embedded block says from which page it is.
  */
-embed_sources: boolean, 
-/**
- * Behind a folded block stands how many blocks are under it (chapter 02).
- */
-counts_folded: boolean, web_links: WebLinks, 
+embed_sources: boolean, web_links: WebLinks, 
 /**
  * Links to pages not made yet.
  */
@@ -1013,15 +993,7 @@ within: number,
 /**
  * The one that was put under a row (`put_under`), if it is that or stands in it.
  */
-told: number | null, 
-/**
- * The row under which it stands.
- */
-holder: Holding, 
-/**
- * What that row's text embeds: the first, or a later one. `None`: it was put there.
- */
-nth: number | null, page: SectionPage, };
+told: number | null, page: SectionPage, };
 
 export type Ends = "Waiting" | "Gone" | "InItself" | "TooDeep";
 
@@ -1083,8 +1055,6 @@ with: Array<PageName>,
  */
 without: Array<PageName>, };
 
-export type FirstCopy = { "Whole": { folder: string, missing: Array<string>, links: Array<string>, } } | { "Stuck": { why: string, has_notes: boolean, } };
-
 /**
  * Hides what stands under some blocks, and shows it under others; one step, also for a whole page.
  */
@@ -1124,7 +1094,7 @@ export type FromWindow = { "Measure": { activity: "Opening" | "Window" | "Search
 /**
  * What this number asked is not shown any more; what was found for it is used if that serves this one.
  */
-instead_of: number | null, } } | { "AskedNoMore": number } | { "DoAnswersStand": number } | "Given" | { "LastNumber": { request: number, number: number, } } | "Without" | { "Undelete": PageId } | { "FileShown": string } | { "FileShownNoMore": string } | { "BringsNoMore": number } | { "ClosesBehind": Array<string> } | { "CallOff": number } | { "Approve": string } | { "NotHere": string } | { "LeavesOffered": number } | "KeptTexts" | "Backups" | { "Shelves": string | null } | { "WouldDelete": PageId } | { "WouldRestore": BackupId } | "LeaveRestoreCut" | "LeaveFirstCopy" | { "OldTexts": PageId } | { "OldText": [PageId, OldText] } | "LooksNoMore" | { "Empty": PageId | null } | { "LookedBack": PageId } | "ShowBackups" | "ShowDiagnostics" | { "Forget": KeptId } | "Trash" | { "FromTrash": string } | "Copied" | { "InFront": boolean } | { "Arranged": { 
+instead_of: number | null, } } | { "AskedNoMore": number } | { "DoAnswersStand": number } | "Given" | { "LastNumber": { request: number, number: number, } } | "Without" | { "Undelete": PageId } | { "FileShown": string } | { "FileShownNoMore": string } | { "BringsNoMore": number } | { "ClosesBehind": Array<string> } | { "CallOff": number } | { "Approve": string } | { "NotHere": string } | { "LeavesOffered": number } | "KeptTexts" | "Backups" | { "Shelves": string | null } | { "WouldDelete": PageId } | { "WouldRestore": BackupId } | "LeaveRestoreCut" | { "OldTexts": PageId } | { "OldText": [PageId, OldText] } | "LooksNoMore" | { "Empty": PageId | null } | { "LookedBack": PageId } | "ShowBackups" | "ShowDiagnostics" | { "Forget": KeptId } | "Trash" | { "FromTrash": string } | "Copied" | { "InFront": boolean } | { "Arranged": { 
 /**
  * The one with a name that it has, or had when this was so.
  */
@@ -1140,7 +1110,7 @@ is_sure: boolean, how: OpenHow,
 /**
  * Came from inside a PDF: even web and mail links ask first (chapter 11).
  */
-from_pdf: boolean, } } | { "OutsidePdf": string } | { "ApproveOutsidePdf": string } | "Quit" | "Closed" | "MayBeHidden" | "MustBeSeen" | { "Git": GitAction };
+from_pdf: boolean, } } | { "OutsidePdf": string } | { "ApproveOutsidePdf": string } | "Quit" | "Closed" | { "Git": GitAction };
 
 export type GitAction = "Show" | { "On": { seconds: number, top: string, } } | { "Create": { seconds: number, } } | "Off" | "Now" | { "Unlock": number };
 
@@ -1746,7 +1716,7 @@ pages: Array<[Page, Page]>, } } | { "Next": { number: number, } } | { "YourLast"
 /**
  * The how-manieth of this run: all hear the same ones, and who keeps names for several follows each once.
  */
-number: number, pages: Array<[PageName, PageName]>, } } | { "StepsGone": Array<Step> } | { "Unsaved": Array<Unsaved> } | { "Kept": Array<KeptText> } | { "Slip": { to: string, goes_to: PageName, } } | { "Backups": BackupList } | { "Shelves": { Ok : Array<Shelf> } | { Err : string } } | { "WouldRestore": { backup: BackupId, would: { Ok : WouldRestore } | { Err : string }, } } | { "WouldDelete": { page: PageId, would: WouldDelete | null, } } | { "RestoreCut": RestoreCut | null } | { "FirstCopy": FirstCopy | null } | { "OldTexts": { page: PageId, texts: Array<OldTextSeen>, failed: string | null, } } | { "OldText": { page: PageId, from: OldText, beside: { Ok : Array<Compared> } | { Err : string }, } } | { "Emptied": { page: PageId | null, failed: string | null, } } | { "WordsWent": Array<WentFrom> } | { "Trash": { Ok : Array<InTrash> } | { Err : string } } | { "FromTrash": { 
+number: number, pages: Array<[PageName, PageName]>, } } | { "StepsGone": Array<Step> } | { "Unsaved": Array<Unsaved> } | { "Kept": Array<KeptText> } | { "Slip": { to: string, goes_to: PageName, } } | { "Backups": BackupList } | { "Shelves": { Ok : Array<Shelf> } | { Err : string } } | { "WouldRestore": { backup: BackupId, would: { Ok : WouldRestore } | { Err : string }, } } | { "WouldDelete": { page: PageId, would: WouldDelete | null, } } | { "RestoreCut": RestoreCut | null } | { "OldTexts": { page: PageId, texts: Array<OldTextSeen>, failed: string | null, } } | { "OldText": { page: PageId, from: OldText, beside: { Ok : Array<Compared> } | { Err : string }, } } | { "Emptied": { page: PageId | null, failed: string | null, } } | { "WordsWent": Array<WentFrom> } | { "Trash": { Ok : Array<InTrash> } | { Err : string } } | { "FromTrash": { 
 /**
  * As `InTrash::name`.
  */
@@ -1900,7 +1870,7 @@ is_box: boolean,
 /**
  * Whether the key for it holds in the whole system.
  */
-capture_key: CaptureKey, tray: Tray, };
+capture_key: CaptureKey, };
 
 export type Opens = "Page" | "Tag" | "Block" | "Language" | "Box" | "Placeholder" | "Property" | "Value" | "Command";
 
@@ -2429,7 +2399,7 @@ more: boolean, };
 /**
  * Why a page is shown and not written in (T14).
  */
-export type ReadOnly = "MergeMarkers" | "NoText" | "NotWritableBack" | { "FileOf": string } | { "CannotRead": string } | "LeftOut" | { "BreaksTine": string } | "Published" | "NoSettings";
+export type ReadOnly = "MergeMarkers" | "NoText" | "NotWritableBack" | { "FileOf": string } | { "CannotRead": string } | "LeftOut" | { "BreaksTine": string } | "NoSettings";
 
 /**
  * Logical rectangle of a child reader webview inside its notes window.
@@ -2611,11 +2581,7 @@ section: number, block: BlockId, depth: number, text: string, look: BlockLook,
 /**
  * It has blocks under it, and they are not shown.
  */
-folded: boolean, has_children: boolean, 
-/**
- * So many blocks are folded away under it, all levels together; what it embeds counts, too. 0: it is open.
- */
-hidden: number, state: RowState, 
+folded: boolean, has_children: boolean, state: RowState, 
 /**
  * In an embed's first row: whose bullet it has. What is done to the whole block is done to that one (W14).
  */
@@ -2972,10 +2938,6 @@ made: BlockId | null,
  */
 place: Stamped | null, 
 /**
- * Where an answer leaves the cursor, also if his stays where he is by now: for what he typed behind that wish, before he went on.
- */
-behind: Stamped | null, 
-/**
  * The blocks that an act left selected instead of a cursor, in the one place where they are so (C14).
  */
 selected: Selected | null, 
@@ -3051,7 +3013,7 @@ export type Size = "Own" | { "Part": number } | { "Wide": number } | { "High": n
  */
 export type Slot = { from: number, to: number, what: SlotKind, };
 
-export type SlotKind = { "Picture": { file: string, name: string, size: Size, drawing: DrawingKind | null, } } | { "Media": { file: string, video: boolean, size: Size, grip: boolean, } } | { "Player": { site: string, source: string, } } | { "Moment": number } | { "Formula": { tex: string, display: boolean, opens: number, closes: number, } } | { "Calculated": { line: number, beside: Beside, } } | { "Code": { asks_language: boolean, } } | { "Tree": PageName } | { "Upcoming": null } | { "Worked": Array<Worked> } | { "Reference": GivenId } | { "Referred": GivenId } | { "Hidden": number };
+export type SlotKind = { "Picture": { file: string, name: string, size: Size, drawing: DrawingKind | null, } } | { "Media": { file: string, video: boolean, size: Size, grip: boolean, } } | { "Player": { site: string, source: string, } } | { "Moment": number } | { "Formula": { tex: string, display: boolean, opens: number, closes: number, } } | { "Calculated": { line: number, beside: Beside, } } | { "Code": { asks_language: boolean, } } | { "Tree": PageName } | { "Upcoming": null } | { "Worked": Array<Worked> } | { "Reference": GivenId } | { "Referred": GivenId };
 
 /**
  * What stands directly under these blocks gets an order, each with everything under it. Which one, the window says by the
@@ -3294,7 +3256,7 @@ private: Array<string>, };
  */
 export type ToReader = { "Load": { address: string, name: string, outside: boolean, page: number | null, kept: string | null, search: string | null, tone: PdfTone, dress: Dress, language: InLanguage, size: number, } } | { "Jump": { page: number, } } | { "Dress": { tone: PdfTone, dress: Dress, language: InLanguage, size: number, } } | { "Command": ReaderCommand } | "Focus";
 
-export type ToWindow = { "Git": GitStatus } | "BoxShown" | { "CaptureKey": CaptureKey } | { "Tray": Tray } | "Hide" | { "DeviceResult": { ticket: number, result: "Invalid" | "TooLarge" | { "Copy": { stable: boolean, text: string, } } | { "Differences": { here: boolean, there: boolean, only_here: Array<string>, only_there: Array<string>, different: Array<string>, } }, } } | { "Inspected": [number, string, boolean, boolean] | null } | { "Saved": boolean | null } | { "Printed": { ticket: number, outcome: PrintOutcome, } } | { "NearPage": { page: PageId, news: string, } } | { "Near": string } | { "News": News } | { "YourLast": { request: number, sign: number, } } | { "LastChanges": Array<[PageId, number | null]> } | "AllRead" | { "Workspaces": Workspaces } | { "Woken": Woken } | "NotWoken" | { "Recent": Array<PageName> } | { "WordsWent": Array<PageName> } | { "Device": Device } | { "OwnStyles": OwnStyles } | { "StylesHeld": StylesHeld } | { "StylesWent": [StylesOf, StylesWent] } | { "DeviceNotSet": string } | { "NoTheme": NoTheme } | { "AskFirst": string } | { "AskFirstPdf": { address: string, shown: string, how: OpenHow, } } | { "OpenPdf": { file: PdfFile, page: number | null, how: OpenHow, } } | { "OutsidePdf": { path: string, address: string | null, } } | { "NotOpened": string } | { "DrawingNotOpened": { file: string, kind: DrawingKind, program: string | null, } } | { "OpenedAsBefore": PageName } | { "NoFile": PageName } | { "Answer": { number: number, answer: Answer | null, } } | { "AnswersStand": number } | { "File": { file: string, version: string | null, } } | { "Dropped": { x: number, y: number, files: Array<Offered>, } } | { "Attachments": Outside | null } | { "CloseWithoutFiles": number } | { "NotAdded": [string, string] } | { "WaitsFor": Array<string> } | { "NeverCame": Array<NeverCame> } | { "Plugins": Array<PluginShown> } | { "PluginFailed": [string, PluginFailed] } | "CameBack" | "Gone" | { "Closing": number } | { "Go": [Show, BlockId | null] } | { "OfLink": { says: string, link: string | null, } } | { "StillUnsaved": { graph: string, pages: Array<string>, } };
+export type ToWindow = { "Git": GitStatus } | "BoxShown" | { "CaptureKey": CaptureKey } | { "DeviceResult": { ticket: number, result: "Invalid" | "TooLarge" | { "Copy": { stable: boolean, text: string, } } | { "Differences": { here: boolean, there: boolean, only_here: Array<string>, only_there: Array<string>, different: Array<string>, } }, } } | { "Inspected": [number, string, boolean, boolean] | null } | { "Saved": boolean | null } | { "Printed": { ticket: number, outcome: PrintOutcome, } } | { "NearPage": { page: PageId, news: string, } } | { "Near": string } | { "News": News } | { "YourLast": { request: number, sign: number, } } | { "LastChanges": Array<[PageId, number | null]> } | "AllRead" | { "Workspaces": Workspaces } | { "Woken": Woken } | "NotWoken" | { "Recent": Array<PageName> } | { "WordsWent": Array<PageName> } | { "Device": Device } | { "OwnStyles": OwnStyles } | { "StylesHeld": StylesHeld } | { "StylesWent": [StylesOf, StylesWent] } | { "DeviceNotSet": string } | { "NoTheme": NoTheme } | { "AskFirst": string } | { "AskFirstPdf": { address: string, shown: string, how: OpenHow, } } | { "OpenPdf": { file: PdfFile, page: number | null, how: OpenHow, } } | { "OutsidePdf": { path: string, address: string | null, } } | { "NotOpened": string } | { "DrawingNotOpened": { file: string, kind: DrawingKind, program: string | null, } } | { "OpenedAsBefore": PageName } | { "NoFile": PageName } | { "Answer": { number: number, answer: Answer | null, } } | { "AnswersStand": number } | { "File": { file: string, version: string | null, } } | { "Dropped": { x: number, y: number, files: Array<Offered>, } } | { "Attachments": Outside | null } | { "CloseWithoutFiles": number } | { "NotAdded": [string, string] } | { "WaitsFor": Array<string> } | { "NeverCame": Array<NeverCame> } | { "Plugins": Array<PluginShown> } | { "PluginFailed": [string, PluginFailed] } | "CameBack" | "Gone" | { "Closing": number } | { "Go": [Show, BlockId | null] } | { "OfLink": { says: string, link: string | null, } } | { "StillUnsaved": { graph: string, pages: Array<string>, } };
 
 export type TodaySection = { 
 /**
@@ -3331,11 +3293,6 @@ value: string,
  * So many values can't be counted.
  */
 left_out: number, };
-
-/**
- * The icon in the system tray, or the menu bar (chapter 19).
- */
-export type Tray = "None" | { "Stands": { sees_minimized: boolean, } } | "Not";
 
 /**
  * Something else comes in the place of a reference to a block; that block stays as it is (chapter 04).

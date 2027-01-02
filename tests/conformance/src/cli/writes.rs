@@ -520,21 +520,17 @@ pub fn run(tine: &Tine, report: &mut Report) {
             ("pages/C.md", "public:: true\ntitle:: <script>a()</script>\" onclick=\"a()\n\n- [[A]]\n"),
             ("assets/b.svg", "<svg xmlns=\"http://www.w3.org/2000/svg\" onload=\"a()\"><script>a()</script></svg>"),
         ]);
-        for kind in ["static", "live"] {
-            let out = tine.empty();
-            let (graph, parent) = (g.path.to_string_lossy().into_owned(), out.path.to_string_lossy().into_owned());
-            let o = g.ok(&["export", kind, &graph, "--output", &parent, "--name", "site"])?;
-            let mut site = out.tree();
-            // what Tine brings along; the notes stand there as a text that nothing takes for a page
-            site.retain(|way, _| !way.starts_with("site/live/"));
-            if site.keys().filter(|way| way.ends_with(".html")).count() < 5 {
-                return Err(o.wrong("three pages, and those that lead to them"));
-            }
-            for (way, bytes) in &site {
-                let text = String::from_utf8_lossy(bytes);
-                if let Some(what) = what_runs(&text) {
-                    return Err(o.wrong(format!("{way} has {what}")));
-                }
+        let out = tine.empty();
+        let (graph, parent) = (g.path.to_string_lossy().into_owned(), out.path.to_string_lossy().into_owned());
+        let o = g.ok(&["export", "static", &graph, "--output", &parent, "--name", "site"])?;
+        let site = out.tree();
+        if site.keys().filter(|way| way.ends_with(".html")).count() < 5 {
+            return Err(o.wrong("three pages, and those that lead to them"));
+        }
+        for (way, bytes) in &site {
+            let text = String::from_utf8_lossy(bytes);
+            if let Some(what) = what_runs(&text) {
+                return Err(o.wrong(format!("{way} has {what}")));
             }
         }
         Ok(())

@@ -90,7 +90,7 @@ def test_he_writes_on_when_the_table_goes(apps):
     app.wait(lambda: w.js(f"document.querySelector('{BOX}')?.value") == "Adalovelace", "he sees his words")
     assert not w.js("document.querySelector('.writing').matches('.unseen')")
     picture(app, "field-box")
-    saved(app)
+    still(app)
     assert app.read(JOURNAL) == "- after\n", "and they are in no block"
     w.press("Escape")
     app.wait(lambda: not w.js("!!document.querySelector('.writing')"), "the box is gone")
@@ -163,7 +163,7 @@ def test_an_accent_goes_on_in_the_box(apps, dead):
         app.screen.key(ROW[key])
         time.sleep(0.05)
     app.wait(lambda: w.js(f"document.querySelector('{BOX}')?.value") in (f"Adax{dead}a", f"Adax{'e' if dead == 'é' else 'r'}a"), "no letter is lost")
-    saved(app)
+    still(app)
     assert app.read(JOURNAL) == "- after\n"
     print(seen(w))
 
@@ -217,7 +217,7 @@ def test_letters_before_a_question_go_into_no_text(apps):
         w.type(letter)
         time.sleep(0.2)
     w.press("BackSpace")
-    saved(app)
+    still(app)
     assert app.read(JOURNAL) == text
 
 

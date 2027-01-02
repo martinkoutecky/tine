@@ -12,10 +12,6 @@ impl Desk {
         if self.replaced {
             return Next::Wait(NEVER);
         }
-        if self.waits_for_copy() {
-            self.says_why_it_waits(now);
-            return Next::Wait(NEVER);
-        }
         if now < self.may_write_from {
             return Next::Wait(self.may_write_from - now);
         }

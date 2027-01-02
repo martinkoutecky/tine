@@ -17,8 +17,6 @@ pub struct Row {
     /// It has blocks under it, and they are not shown.
     pub folded: bool,
     pub has_children: bool,
-    /// So many blocks are folded away under it, all levels together; what it embeds counts, too. 0: it is open.
-    pub hidden: u32,
     pub state: RowState,
     /// In an embed's first row: whose bullet it has. What is done to the whole block is done to that one (W14).
     pub holder: Option<Holding>,
@@ -175,8 +173,6 @@ pub struct Shown {
     pub made: Option<BlockId>,
     /// The same place, or letters, by their stamps: for when this window's `near` is no more.
     pub place: Option<Stamped>,
-    /// Where an answer leaves the cursor, also if his stays where he is by now: for what he typed behind that wish, before he went on.
-    pub behind: Option<Stamped>,
     /// The blocks that an act left selected instead of a cursor, in the one place where they are so (C14).
     pub selected: Option<Selected>,
     /// The row in which an Undo or a Redo changed something: it is to be seen (C14).
@@ -303,10 +299,6 @@ pub struct Embed {
     pub within: u32,
     /// The one that was put under a row (`put_under`), if it is that or stands in it.
     pub told: Option<u32>,
-    /// The row under which it stands.
-    pub holder: Holding,
-    /// What that row's text embeds: the first, or a later one. `None`: it was put there.
-    pub nth: Option<usize>,
     pub page: SectionPage,
 }
 

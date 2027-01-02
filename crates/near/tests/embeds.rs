@@ -285,30 +285,6 @@ fn a_whole_page() {
     assert_eq!(me.near.pages(), [PAGE], "the source is let go");
 }
 
-/// A folded embed has under it what it shows when it is open: the source's blocks and the holder's own.
-#[test]
-fn a_folded_embed_says_how_many_are_under_it() {
-    let (mut core, mut me) = window(&["- a\n- {{embed ((x))}}\n\t- own\n- {{embed [[p2]]}}\n- b\n", SOURCE]);
-    let hidden = |me: &Screen| me.rows[&1].iter().map(|r| r.hidden).filter(|n| *n > 0).collect::<Vec<_>>();
-    assert!(hidden(&me).is_empty());
-    for text in ["s", "{{embed [[p2]]}}"] {
-        bullet(&mut me, text, |page, block| What::Fold(Fold::one(page, block, true)));
-    }
-    arrives(&mut core, &mut me, &mut []);
-    assert_eq!(hidden(&me), [3, 4]);
-    let holder = holder(&core);
-    me.comes_to(holder);
-    assert_eq!(hidden(&me), [3, 4], "also while one writes in it");
-    let mut you = Screen::of(&core, YOU, &[OTHER]);
-    you.goes_to_the_end();
-    you.enters();
-    you.writes("n");
-    arrives(&mut core, &mut you, &mut [&mut me]);
-    let all = core.pages.get(OTHER).unwrap().blocks().count() as u32;
-    assert!(all > 4);
-    assert_eq!(hidden(&me), [3, all], "the source has more now");
-}
-
 /// Its first letter makes the first block, as on the page itself (W7).
 #[test]
 fn a_page_without_a_block() {
@@ -492,19 +468,6 @@ fn by_chance() {
     }
 }
 
-/// The same block embedded twice, also twice in one text: each says under which row it stands, and as which of that text.
-#[test]
-fn each_says_where_it_stands() {
-    let (_, me) = window(&["- {{embed ((x))}} {{embed ((x))}}\n- {{embed ((x))}}\n", SOURCE]);
-    let blocks: Vec<BlockId> =
-        me.near.rows(1).iter().filter(|r| r.section == 1 || r.holder.is_some()).map(|r| whole(r).1).collect();
-    let mut all: Vec<_> = me.near.embeds().iter().map(|e| (e.holder.section, e.holder.block, e.nth)).collect();
-    all.sort_by_key(|(_, block, nth)| (blocks.iter().position(|b| b == block), *nth));
-    let [first, second] = [blocks[0], *blocks.last().unwrap()];
-    assert_ne!(first, second);
-    assert_eq!(all, [(1, first, Some(0)), (1, first, Some(1)), (1, second, Some(0))]);
-}
-
 /// What answers a query stands under its row, as rows of the pages they come from.
 #[test]
 fn put_under_a_row() {
@@ -526,7 +489,6 @@ fn put_under_a_row() {
     let all = "- a\n- q\n\t- *z\n\t- *s\n\t\t- *t\n\t\t\t- *u\n\t- own\n- b\n";
     assert_eq!(shows(&me), all);
     assert!(me.near.embeds().iter().all(|e| e.told == Some(e.section) && e.within == 1));
-    assert!(me.near.embeds().iter().all(|e| (e.holder.section, e.holder.block, e.nth) == (1, q, None)));
     // in another order, and one alone
     let shown = me.near.put_under(1, q, Some(&[parts[1], parts[0]]));
     me.draw(shown);

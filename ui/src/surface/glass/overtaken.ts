@@ -6,7 +6,7 @@
 // with an earlier time was pressed before the word only if that is still being composed: else it has ended the word itself.
 import type { ChangeSet } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
-import { hearsOwn, readPending } from "./input";
+import { readPending } from "./input";
 import { withItsRow } from "./layout";
 
 /** A word, and what was pressed before it was begun. */
@@ -32,13 +32,13 @@ export class Overtaken {
   constructor(view: EditorView, number: () => number | null, isOver: () => boolean, play: (late: Late) => void) {
     this.isOver = isOver;
     this.play = play;
-    hearsOwn(view, "compositionstart", () => {
+    view.contentDOM.addEventListener("compositionstart", () => {
       readPending(view); // the word before may stand in the page only
       this.place = view.state.selection.main.from;
       this.number = number();
       this.began = this.answered;
     });
-    for (const type of ["compositionend", "input"] as const) hearsOwn(view, type, () => this.look());
+    for (const type of ["compositionend", "input"]) view.contentDOM.addEventListener(type, () => this.look());
   }
 
   /** True: it was overtaken, and is kept. */

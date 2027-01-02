@@ -1,5 +1,4 @@
 use crate::looked::counts;
-use crate::seek::{Seek, in_order};
 use crate::{BlockId, PageId, Run, Stamp};
 use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
@@ -178,18 +177,6 @@ impl Block {
         runs
     }
 
-    /// Those of the letters that are here and in this state, as they stand together, and where in the text each part begins.
-    pub fn those(&self, runs: &[Run], are: impl Fn(&Fate) -> bool) -> Vec<(usize, Run)> {
-        let seek = Seek::of(self, runs.len());
-        let starts = self.starts();
-        let place = |(i, part): (usize, Run)| {
-            let s = &self.stretches[i];
-            let inside = if s.fate == Fate::Stands { part.first.since(s.run.first) as usize } else { 0 };
-            are(&s.fate).then(|| (starts[i] + inside, part))
-        };
-        runs.iter().flat_map(|run| seek.parts(*run)).filter_map(place).collect()
-    }
-
     pub fn hides_any(&self) -> bool {
         self.stretches.iter().any(|s| matches!(s.fate, Fate::Hidden(_)))
     }
@@ -348,12 +335,6 @@ impl Block {
         self.stretches[..stretch].iter().filter(|s| s.fate == Fate::Stands).map(|s| s.run.len as usize).sum()
     }
 
-    /// Where in the text each stretch begins; one that doesn't stand there has no length.
-    fn starts(&self) -> Vec<usize> {
-        let long = |s: &Stretch| if s.fate == Fate::Stands { s.run.len as usize } else { 0 };
-        self.stretches.iter().scan(0, |at, s| Some(std::mem::replace(at, *at + long(s)))).collect()
-    }
-
     pub(crate) fn put(&mut self, anchor: Anchor, letters: Vec<Loose>) {
         self.forget_marks(&letters);
         let from = self.cut(self.point(anchor));
@@ -411,111 +392,43 @@ impl Block {
             Fate::Erased(text) | Fate::Hidden(text) => text,
             Fate::Taken(_) => return within,
         };
-        end_of_character(text, within as usize) as u32
+        (within..).find(|&n| text.is_char_boundary(n as usize)).expect("a stretch ends with a whole character")
     }
 
     pub(crate) fn erase(&mut self, runs: &[Run]) {
-        self.turn(runs, |f| *f == Fate::Stands, Fate::Erased);
+        self.take_from_text(runs, Fate::Erased);
     }
     pub(crate) fn wake(&mut self, runs: &[Run]) {
-        self.turn(runs, |f| matches!(f, Fate::Erased(_)), stands);
+        self.stand_again(runs, |f| matches!(f, Fate::Erased(_)));
     }
     /// These lines are no words any more, or are again.
     pub(crate) fn hide(&mut self, runs: &[Run]) {
-        self.turn(runs, |f| *f == Fate::Stands, Fate::Hidden);
+        self.take_from_text(runs, Fate::Hidden);
     }
     pub(crate) fn show(&mut self, runs: &[Run]) {
-        self.turn(runs, |f| matches!(f, Fate::Hidden(_)), stands);
+        self.stand_again(runs, |f| matches!(f, Fate::Hidden(_)));
     }
 
-    /// Those of these letters that are in the one state are in the other from now on. Goes through the block once, however many.
-    fn turn(&mut self, runs: &[Run], are: fn(&Fate) -> bool, to: fn(String) -> Fate) {
-        let runs = in_order(runs);
-        self.anew(|_, s, said, new| {
-            let from = if are(&s.fate) { runs.partition_point(|r| r.end() <= s.run.first) } else { runs.len() };
-            let mut done = 0;
-            for part in runs[from..].iter().map_while(|r| r.common(s.run)) {
-                let end_of = |letter: Stamp| end_of_character(said, letter.since(s.run.first) as usize);
-                let (from, end) = (end_of(part.first), end_of(part.end()));
-                if from < end {
-                    new.add(s.run, said, done..from, as_it_is(&s.fate));
-                    new.add(s.run, said, from..end, to);
-                    done = end;
-                }
+    fn take_from_text(&mut self, runs: &[Run], to: fn(String) -> Fate) {
+        for run in runs {
+            for i in self.cut_out(*run, |f| *f == Fate::Stands) {
+                let at = self.offset(i);
+                let text = self.text.drain(at..at + self.stretches[i].run.len as usize).collect();
+                self.stretches[i].fate = to(text);
             }
-            done
-        });
+        }
+        self.join_stretches();
     }
-
-    /// New letters, each text behind a letter that stands or is remembered here, or at the start: as if they were put one after
-    /// the other, but the block is gone through once. Returns how many of them were put; the next is no such one.
-    pub(crate) fn put_all(&mut self, texts: &[(Option<Stamp>, Stamp, &str)]) -> usize {
-        let seek = Seek::of(self, texts.len());
-        let starts = self.starts();
-        // what is put in front of a stretch is put at the end of the one before
-        let end_of = |stretch: usize| (stretch, self.stretches[stretch].run.len as usize);
-        let start = self.start().checked_sub(1).map_or((0, 0), end_of);
-        let point = |behind: Option<Stamp>| {
-            let Some(letter) = behind else { return Some(start) };
-            let (i, _) = *seek.parts(Run::new(letter, 1)).first()?;
-            let s = &self.stretches[i];
-            let said = match &s.fate {
-                Fate::Stands => &self.text[starts[i]..][..s.run.len as usize],
-                Fate::Erased(text) | Fate::Hidden(text) => text,
-                Fate::Taken(_) => return None,
-            };
-            let inside = || (i, end_of_character(said, letter.since(s.run.first) as usize + 1));
-            Some(self.past_hidden(i).map_or_else(inside, |behind| end_of(behind - 1)))
-        };
-        let mut texts_at = Vec::new();
-        for &(behind, first, text) in texts {
-            let run = Run::new(first, text.len() as u32);
-            let Some(point) = point(behind).filter(|_| seek.parts(run).is_empty()) else { break };
-            texts_at.push((point, run, text));
-        }
-        let count = texts_at.len();
-        texts_at.reverse(); // what is put later at the same point stands before it
-        texts_at.sort_by_key(|n| n.0);
-        let mut left = texts_at.into_iter().peekable();
-        if self.stretches.is_empty() {
-            self.stretches.push(Stretch { run: Run::new(Stamp::new(0, 0), 0), fate: Fate::Stands }); // to put them in front of
-        }
-        self.anew(|i, s, said, new| {
-            let mut done = 0;
-            while let Some(((_, at), run, text)) = left.next_if(|n| n.0.0 == i) {
-                new.add(s.run, said, done..at, as_it_is(&s.fate));
-                new.add(run, text, 0..text.len(), stands);
-                done = at;
-            }
-            done
-        });
-        count
-    }
-
-    /// Goes through the block once and puts it together anew. `what` is asked of each stretch, by its number and
-    /// with what it says: it adds what stands there now, and answers how far it came; the rest stays as it was.
-    fn anew(&mut self, mut what: impl FnMut(usize, &Stretch, &str, &mut Anew) -> usize) {
-        let old = std::mem::take(&mut self.text);
-        let mut new = Anew { text: String::with_capacity(old.len()), stretches: Vec::new() };
-        let mut at = 0;
-        for (i, s) in std::mem::take(&mut self.stretches).into_iter().enumerate() {
-            let said = match &s.fate {
-                Fate::Stands => {
-                    at += s.run.len as usize;
-                    &old[at - s.run.len as usize..at]
+    fn stand_again(&mut self, runs: &[Run], are: fn(&Fate) -> bool) {
+        for run in runs {
+            for i in self.cut_out(*run, are) {
+                let at = self.offset(i);
+                if let Fate::Erased(text) | Fate::Hidden(text) = &mut self.stretches[i].fate {
+                    self.text.insert_str(at, &std::mem::take(text));
                 }
-                Fate::Erased(text) | Fate::Hidden(text) => text.as_str(),
-                Fate::Taken(_) => "", // others may still come in front of it
-            };
-            match what(i, &s, said, &mut new) {
-                0 => {
-                    new.text.push_str(if s.fate == Fate::Stands { said } else { "" });
-                    new.stretches.push(s);
-                }
-                done => new.add(s.run, said, done..said.len(), as_it_is(&s.fate)),
+                self.stretches[i].fate = Fate::Stands;
             }
         }
-        (self.text, self.stretches) = (new.text, new.stretches);
         self.join_stretches();
     }
 
@@ -568,44 +481,6 @@ impl Block {
             joined
         });
     }
-}
-
-/// A block on its way to be put together from its parts, the first one first.
-struct Anew {
-    text: String,
-    stretches: Vec<Stretch>,
-}
-
-impl Anew {
-    /// Behind all that is there: this part of a run that says `said`.
-    fn add(&mut self, run: Run, said: &str, part: Range<usize>, to: fn(String) -> Fate) {
-        if part.is_empty() {
-            return;
-        }
-        let run = Run::new(run.first.plus(part.start as u32), part.len() as u32);
-        let fate = to(said[part.clone()].to_owned());
-        if fate == Fate::Stands {
-            self.text.push_str(&said[part]);
-        }
-        self.stretches.push(Stretch { run, fate });
-    }
-}
-
-fn stands(_: String) -> Fate {
-    Fate::Stands
-}
-/// Of letters that are here or were erased: the same state, for a part of them.
-fn as_it_is(fate: &Fate) -> fn(String) -> Fate {
-    match fate {
-        Fate::Erased(_) => Fate::Erased,
-        Fate::Hidden(_) => Fate::Hidden,
-        Fate::Stands | Fate::Taken(_) => stands,
-    }
-}
-
-/// The next place from `at` on that is not inside of a character. A stretch ends with a whole one.
-fn end_of_character(text: &str, at: usize) -> usize {
-    (at..).find(|&n| text.is_char_boundary(n)).expect("a stretch ends with a whole character")
 }
 
 impl Loose {

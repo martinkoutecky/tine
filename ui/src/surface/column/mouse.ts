@@ -32,11 +32,8 @@ export class Mouse implements Pressable {
 
   press(on: Pressed, by: MouseEvent): boolean {
     if ("arrow" in on) return this.folds.fold(on.arrow);
-    if ("beside" in on) {
-      const does = this.besides[on.what];
-      if (by.button === 0) does?.(on.beside, by);
-      return !!does;
-    }
+    if ("beside" in on && on.what === "Code") return this.pressCode(on.beside, by);
+    if ("beside" in on) return on.what === "Referred" ? this.pressReferred(on.beside) : this.pressWorked(on.beside);
     if ("picture" in on) {
       const aim = this.aims.aimAtPicture(on.picture);
       if (aim) this.window.around.large(this.column, aim);
@@ -51,8 +48,7 @@ export class Mouse implements Pressable {
     const { mark, at } = on;
     const plain = by.button === 0 && !by.ctrlKey && !by.metaKey && !by.shiftKey;
     if (mark === "Language") return plain && !this.glass().isWhole(at) && this.pressCode(at, by);
-    const isWritten = this.glass().target.caret?.block === at.block && !this.window.pageOf(at.section)?.read_only;
-    if (typeof mark === "string" || (plain && isWritten)) return false; // where one writes, a click puts the cursor
+    if (typeof mark === "string" || (plain && this.glass().target.caret?.block === at.block)) return false; // where one writes, a click puts the cursor
     if ("State" in mark) return plain && this.aims.aimAt(at.section, [at.block]) !== null && this.onClick(by, () => this.switchState(at));
     if ("Check" in mark) return plain && this.inRow.boxAt(at) !== null && this.onClick(by, () => this.tickBox(at));
     if ("Priority" in mark) return plain && this.pressPriority(at, by);
@@ -103,23 +99,17 @@ export class Mouse implements Pressable {
     return true;
   }
 
-  /** What a press does on that which stands beside the words, by its kind. Of one that is not here it is a press on the row; on the others the
-   *  cursor never goes there, also where nothing can be done. */
-  private readonly besides: { readonly [what: string]: ((at: Caret, by: MouseEvent) => void) | undefined } = {
-    Code: (at, by) => void this.pressCode(at, by),
-    Referred: (at) => this.pressReferred(at),
-    Worked: (at) => this.pressWorked(at),
-  };
-
-  private pressWorked({ section, block }: Caret): void {
+  private pressWorked({ section, block }: Caret): boolean {
     const aim = this.aims.aimAt(section, [block]);
     if (aim) this.window.around.worked(this.column, aim);
+    return aim !== null;
   }
 
-  private pressReferred({ section, block }: Caret): void {
+  private pressReferred({ section, block }: Caret): boolean {
     const id = this.inRow.idOf({ section, block });
     const at = this.glass().boxOf({ section, block, at: 0 }, 0);
     if (id) this.window.around.referred(this.column, { section, block }, id, at);
+    return !!id;
   }
 
   private pressPriority({ section, block }: Caret, by: MouseEvent): boolean {

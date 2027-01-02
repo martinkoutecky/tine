@@ -26,7 +26,7 @@ pub use each::*;
 pub use heard::{DayStayed, Hears, Reason, Told, WhyKept};
 pub use links::{lead_nowhere, links_left, links_lost};
 pub use news::{
-    Accepted, Answers, BackupIs, BackupList, BackupSeen, Compared, FirstCopy, Hello, InTrash, KeptText, LinePart, News,
+    Accepted, Answers, BackupIs, BackupList, BackupSeen, Compared, Hello, InTrash, KeptText, LinePart, News,
     OldTextSeen, PageNews, Refused, RestoreCut, Sender, Shelf, Unsaved, Waits, WaitsFor, WentFrom, WhyThere,
     WouldDelete, WouldRestore,
 };

@@ -256,7 +256,7 @@ def test_record_and_see_a_clash_before_saving(apps):
     w.press("ctrl+u", "g")
     app.wait(lambda: "Ctrl+K Ctrl+U G" in dialog(w), "one after another")
     w.press("Escape", "Escape")
-    saved(app)
+    still(app)
     assert outline(app.read(JOURNAL)) == ["one [[Ferry]]", "two", "three"]
     assert app.read(CONFIG) is None
 
@@ -357,7 +357,7 @@ def test_text_and_fixed_keys_in_the_recorder(apps):
     app.wait(lambda: "Fixed key" in dialog(w), "it says why")
     assert w.js("document.querySelector('.record .yes').disabled")
     w.press("Escape", "Escape")
-    saved(app)
+    still(app)
     assert app.read(JOURNAL) == SMALL
 
 

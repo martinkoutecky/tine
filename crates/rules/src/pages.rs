@@ -1,6 +1,5 @@
 use crate::block::Found;
 use crate::looked::counts;
-use crate::seek::Seek;
 use crate::{Block, BlockId, Fate, Letters, Page, PageId, Spot, Standing};
 use std::borrow::Cow;
 use std::sync::Arc;
@@ -241,10 +240,14 @@ impl Pages {
     fn gather(&self, letters: &Letters, found: &mut Vec<Letters>) {
         let Some((page, position)) = self.remembered_block(letters.page, letters.block) else { return };
         let block: &Block = &page.row()[position];
-        let seek = Seek::of(block, letters.runs.len());
         for run in &letters.runs {
-            for (i, part) in seek.parts(*run) {
-                if let Fate::Taken(to) = block.stretches()[i].fate {
+            for s in block.stretches() {
+                let (from, to) = (run.first.max(s.run.first), run.first.plus(run.len).min(s.run.first.plus(s.run.len)));
+                if from >= to {
+                    continue;
+                }
+                let part = crate::Run::new(from, to.since(from));
+                if let Fate::Taken(to) = s.fate {
                     self.gather(&Letters { page: to.page, block: to.block, runs: vec![part] }, found);
                 } else if let Some(there) = found.iter_mut().find(|l| l.block == block.id) {
                     there.runs.push(part);

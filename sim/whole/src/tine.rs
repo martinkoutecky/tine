@@ -137,9 +137,6 @@ impl Writer for Watched {
     fn replace(&self, files: Vec<(FilePath, Arc<[u8]>)>, note: Arc<[u8]>) -> Ticket {
         self.store.replace(files, note)
     }
-    fn strike_copy(&self) {
-        self.store.strike_copy();
-    }
     fn strike(&self) {
         self.store.strike();
     }

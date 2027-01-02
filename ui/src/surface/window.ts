@@ -1,5 +1,5 @@
 // One for each window: holds `near`, sends the wishes, gives each column what is to be drawn in it (W1, T2).
-import type { Woken, Workspaces, Outside, Attach, BlockId, Seen, BackupId, BackupList, Begun, Bringing, CaptureKey, Caret, Compared, Core, DateKind, Device, Done, Embed, Expects, FirstCopy, FromWindow, GitStatus, GivenId, Heard, Holding, InTrash, Incoming, KeptText, Lacks, Moment, NeverCame, News, NoTheme, OldText, OldTextSeen, OwnStyles, StylesHeld, StylesOf, StylesWent, PageId, PageName, PluginFailed, PluginShown, ReadOnly, Reason, RestoreCut, Row, SectionPage, Settings, Shelf, Show, Shown, Stamped, Step, Told, Tray, Unsaved, Waiting, Waypoint, What, WouldDelete, WouldRestore, Zoomed, WhyThere } from "../channel";
+import type { Woken, Workspaces, Outside, Attach, BlockId, Seen, BackupId, BackupList, Begun, Bringing, CaptureKey, Caret, Compared, Core, DateKind, Device, Done, Embed, Expects, FromWindow, GitStatus, GivenId, Heard, Holding, InTrash, Incoming, KeptText, Lacks, Moment, NeverCame, News, NoTheme, OldText, OldTextSeen, OwnStyles, StylesHeld, StylesOf, StylesWent, PageId, PageName, PluginFailed, PluginShown, ReadOnly, Reason, RestoreCut, Row, SectionPage, Settings, Shelf, Show, Shown, Stamped, Step, Told, Unsaved, Waiting, Waypoint, What, WouldDelete, WouldRestore, Zoomed, WhyThere } from "../channel";
 import { alone, each } from "../channel";
 import type { Aim } from "./act";
 import { Clipboard } from "./clipboard";
@@ -13,7 +13,7 @@ import { Find, type Finding } from "./find";
 import { Picture } from "./picture";
 import { hearDrops } from "./dropping";
 import { say } from "../speech";
-import { type DrawBox, type DrawSlot, type Habits, type Offer, type Point, fallenTurn, hasWaited, pressAgain, type Turn, turnNow, type WaitingKey, wordsOf, writeIn } from "./glass";
+import { type DrawBox, type DrawSlot, type Habits, type Offer, type Point, fallenTurn, hasWaited, pressAgain, type Turn, type WaitingKey, wordsOf, writeIn } from "./glass";
 import { said, Window as Near } from "./near/near.js";
 
 /** So long without a word from the core, what is unanswered is sent again; the shorter time when the window is at the back (N13). */
@@ -66,8 +66,6 @@ export interface Around {
   /** What restoring this one would do. */
   /** A restore that ended in the middle; null: that is over. */
   restoreCut(cut: RestoreCut | null): void;
-  /** The copy before the first write; null: there is nothing to say of it any more. */
-  firstCopy(stands: FirstCopy | null): void;
   wouldRestore(it: { backup: BackupId; would: { Ok: WouldRestore } | { Err: string } }): void;
   /** The texts a page had, and one of them, as they were asked for. */
   oldTexts(all: { page: PageId; texts: OldTextSeen[]; failed: string | null }): void;
@@ -141,9 +139,6 @@ export interface Around {
   slip(slip: { readonly to: string; readonly goes_to: PageName }): void;
   /** Whether the key for it holds in the whole system. */
   captureKey(now: CaptureKey): void;
-  tray(now: Tray): void;
-  /** It is to go into the tray, unless something in it waits for him. */
-  hide(): void;
   /** The window is to be closed, and is still taking in what was typed, or waits only for these files. */
   takesIn(files: readonly string[]): void;
   /** The window is to be closed: what is written beside the columns goes to the core now. Else some of it has no answer yet, or he
@@ -224,8 +219,8 @@ export interface Around {
   menuKey(name: string, time: number, column: Column): boolean | "waits";
   /** A key that is no letter and no moving about in this column, by its name (`nameOf`). False: it means nothing; so does a letter that has waited and finds no cursor. */
   key(name: string, column: Column): boolean;
-  /** Draws what stands in a row of this column and is no text (W9). */
-  drawSlot(column: Column): DrawSlot;
+  /** Draws what stands in a row and is no text (W9). */
+  readonly drawSlot: DrawSlot;
 }
 
 export class Window {
@@ -260,7 +255,6 @@ export class Window {
   private playsSoon = false;
   /** The turn of what all wait for: an answer of the core. */
   waitsFrom = 0;
-  private hasWaited = false;
   /** The column whose cursor another has for what had waited there. */
   private lent: Column | null = null;
   private readonly asked = new Map<string, ((page: PageId) => void)[]>();
@@ -445,7 +439,7 @@ export class Window {
       for (let next: Column | null; !this.isGone && (next = this.columns.reduce(first, null)); ) this.in(next, (column) => column.playsNext());
       if (this.isGone) return;
       this.each((column) => column.rested());
-      if (!this.waits) this.givesBack();
+      if (!this.columns.some((c) => c.waitsForAnswer)) this.givesBack();
       this.isTakenIn();
     });
   }
@@ -587,7 +581,7 @@ export class Window {
   follow(): void {
     this.finding?.changed();
     for (const source of this.near.sought()) this.core.tell("Page" in source ? { PageOf: source.Page } : { PageOfBlock: source.Block });
-    const pages = this.near.follows();
+    const pages = this.near.pages();
     if (pages.length === this.followed.length && pages.every((p, i) => p === this.followed[i])) return;
     this.followed = pages;
     this.core.tell({ Listen: pages });
@@ -719,7 +713,6 @@ export class Window {
   private take(message: Heard): void {
     if (message === "Gone") this.gone();
     else if (message === "BoxShown") this.around.boxShown();
-    else if (message === "Hide") this.around.hide();
     else if (message === "CameBack") this.around.cameBack(this.isWhole);
     else if (message === "NotWoken") this.around.notWoken();
     else if (message === "AllRead") document.documentElement.dataset.ready = "complete"; // for the timing (`perf/`)
@@ -732,7 +725,6 @@ export class Window {
     }
     else if ("Closing" in message) this.close(message.Closing);
     else if ("CaptureKey" in message) this.around.captureKey(message.CaptureKey);
-    else if ("Tray" in message) this.around.tray(message.Tray);
     else if ("YourLast" in message) this.isAsked(message.YourLast.request, message.YourLast.sign);
     else if ("LastChanges" in message) {
       for (const [page, time] of message.LastChanges) time === null ? this.changes.delete(page) : this.changes.set(page, time);
@@ -827,7 +819,6 @@ export class Window {
     else if ("Slip" in news) this.around.slip(news.Slip);
     else if ("Shelves" in news) this.around.shelves(news.Shelves);
     else if ("RestoreCut" in news) this.around.restoreCut(news.RestoreCut);
-    else if ("FirstCopy" in news) this.around.firstCopy(news.FirstCopy);
     else if ("WouldDelete" in news) this.wouldBeDeleted(news.WouldDelete);
     else if ("WouldRestore" in news) this.around.wouldRestore(news.WouldRestore);
     else if ("OldTexts" in news) this.around.oldTexts(news.OldTexts);
@@ -879,12 +870,7 @@ export class Window {
     this.core.answersStand(() => {
       if (mine !== this.answersAsked) return;
       // behind all that came with it, and is drawn together
-      queueMicrotask(() => {
-        if (this.isGone) return;
-        const shown = this.near.answers_stand();
-        this.knows(shown);
-        this.shareAll([shown]);
-      });
+      queueMicrotask(() => !this.isGone && this.shareAll([this.near.answers_stand()]));
     });
   }
 
@@ -920,26 +906,13 @@ export class Window {
   hasKept(): void {
     this.deeds++;
   }
-  /** A wish has to be answered before one sees where the cursor is: for all columns, also one that has begun since (W6). */
-  get waits(): boolean {
-    return !this.isGone && (this.tries(() => this.near.waits()) ?? false);
-  }
   /** Where the cursor of this window is, in whichever column. */
   get cursor(): Pick<Shown, "caret" | "anchor"> {
     return { caret: this.caret, anchor: this.anchor };
   }
   private knows({ place, caret, anchor }: Shown): void {
     [this.place, this.caret, this.anchor] = [place, caret, anchor];
-    this.waitsNow();
     alone(() => standsAt(place, caret));
-  }
-  /** Something was heard, or he has left a page for which an Undo waited: the keys go on, also where nothing is drawn of it. Not from `follow`:
-   *  who only ends looking at something is to play no key (H3). */
-  waitsNow(): void {
-    const { waits, hasWaited } = this;
-    this.hasWaited = waits;
-    if (waits && !hasWaited) this.waitsFrom = turnNow();
-    if (!waits && hasWaited) this.plays();
   }
 
   /**
@@ -1143,7 +1116,7 @@ export class Window {
 }
 
 /** Nothing has changed. */
-export const NOTHING: Shown = { rows: [], embeds: false, caret: null, made: null, anchor: null, place: null, behind: null, selected: null, undone: null, elsewhere: [], changed_there: [], asks_answers: false, waits: false, told: [], refused: [], refused_by: null, called_off: [], step: null, settled: [] };
+export const NOTHING: Shown = { rows: [], embeds: false, caret: null, made: null, anchor: null, place: null, selected: null, undone: null, elsewhere: [], changed_there: [], asks_answers: false, waits: false, told: [], refused: [], refused_by: null, called_off: [], step: null, settled: [] };
 
 /** What two changes, one after the other, come to on the screen. Where the cursor is, the later one says. */
 export function inOne(a: Shown, b: Shown): Shown {
@@ -1155,7 +1128,6 @@ export function inOne(a: Shown, b: Shown): Shown {
     caret: isElsewhere ? b.caret : a.caret,
     selected: isElsewhere ? b.selected : a.selected,
     undone: b.undone ?? a.undone,
-    behind: b.behind ?? a.behind,
     told: [...a.told, ...b.told],
   };
 }

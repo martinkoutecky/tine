@@ -105,23 +105,3 @@ test("written on", async () => {
   times.sort((a, b) => a - b);
   console.log(`a letter in 3000 lines: ${times[times.length >> 1]!.toFixed(1)} ms, at most ${times.at(-1)!.toFixed(1)} ms`);
 });
-
-/** As Tab and Shift+Tab do it, until it is read again: no piece is drawn over what it is not. */
-test("each line goes further in or out", async () => {
-  const language = (await languageOf("js"))!;
-  const code = (by: string): string => Array.from({ length: 300 }, (_, n) => `${by}${"  ".repeat(n % 3)}let v${n} = "ž${n}"; // ${n}`).join("\n");
-  const words = (text: string, found: readonly Stretch[]): readonly string[] => found.map(({ from, to, kind }) => `${kind} ${text.slice(from, to)}`);
-  const all = new Coloured(language, code(""));
-  while (!all.stretches(0, code("").length).isAll);
-  const first = words(code(""), all.last);
-  assert.ok(first.length > 1000);
-  for (const by of ["  ", "    ", "  ", ""]) {
-    all.becomes(code(by));
-    assert.deepEqual(words(code(by), all.last), first, JSON.stringify(by));
-  }
-  // what is replaced by something else has no colour until it is read
-  all.becomes("let a");
-  assert.deepEqual(words("let a", all.last).slice(1), []);
-  while (!all.stretches(0, 5).isAll);
-  assert.deepEqual(words("let a", all.last)[0], "tok-keyword let");
-});

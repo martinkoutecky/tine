@@ -1,7 +1,7 @@
 //! A window has the dress of this device from its first moment, before its page is there (chapter 17): never bright in the dark.
 use doors::{Dress, Look, Theme};
 use tauri::webview::Color;
-use tauri::{AppHandle, Manager, WebviewWindowBuilder, Window, Wry};
+use tauri::{AppHandle, WebviewWindowBuilder, Wry};
 
 type Builder<'a> = WebviewWindowBuilder<'a, Wry, AppHandle>;
 
@@ -20,15 +20,6 @@ pub(crate) fn worn<'a>(app: &AppHandle, builder: Builder<'a>, dress: &Dress) -> 
 /// Runs in the page before anything of it is read.
 pub(crate) fn script(dress: &Dress) -> String {
     format!("{}wears({});", include_str!("wears.js"), dress.written())
-}
-
-/// What the window and its readers show first where they grow: anew when the look changes, or the system's.
-pub(crate) fn grounded(window: &Window, dress: &Dress) {
-    let ground = ground(window.app_handle(), dress);
-    let _ = window.set_background_color(ground); // the edge that no picture of the page covers yet
-    for view in window.webviews().iter().filter(|view| !view.label().starts_with(crate::player::PREFIX)) {
-        let _ = view.set_background_color(ground);
-    }
 }
 
 /// What is seen until the page paints. `None`: how dark the system is can't be known here.

@@ -1,4 +1,3 @@
-use crate::utf16::{OnScreen, Said};
 use page::State;
 use rules::{BlockId, PageId, Run, Spot};
 
@@ -26,56 +25,20 @@ pub(crate) struct Came {
     pub(crate) wrote: bool,
 }
 
-/// The letters that are selected, with the cursor at one end. What another puts between them is not among them (R4).
+/// The letters that are selected, with the cursor at one end. What comes to stand between them is not among them (R4).
 #[derive(Clone, Debug)]
 pub(crate) struct Picked {
     pub(crate) runs: Vec<Run>,
     /// The cursor stands before them, not behind them.
     pub(crate) is_before: bool,
-    /// They began where a line does when they were selected.
-    begins_line: bool,
 }
 
 impl Picked {
-    pub(crate) fn new(said: Option<&Said>, runs: Vec<Run>, is_before: bool) -> Self {
-        let begins_line = said.and_then(|said| Some((said, said.place_of(&runs)?))).is_some_and(|(said, part)| {
-            let before = said.words(OnScreen::of(0)..part.start);
-            before.is_empty() || before.ends_with('\n')
-        });
-        Picked { runs, is_before, begins_line }
-    }
-
     pub(crate) fn of(&self, letters: &[Run]) -> Vec<Run> {
-        self.of_these_or(letters, |_| false)
-    }
-    /// In the order of `letters`; of some it is known without looking.
-    fn of_these_or(&self, letters: &[Run], is_picked: impl Fn(&Run) -> bool) -> Vec<Run> {
-        let mut picked = self.runs.clone();
-        picked.sort_unstable_by_key(|r| r.first);
-        let end = |r: &Run| r.first.plus(r.len);
-        let mut found = Vec::new();
-        for run in letters {
-            if is_picked(run) {
-                found.push(*run);
-                continue;
-            }
-            let from = picked.partition_point(|p| end(p) <= run.first);
-            found.extend(picked[from..].iter().take_while(|p| p.first < end(run)).map(|p| {
-                let first = p.first.max(run.first);
-                Run::new(first, end(p).min(end(run)).since(first))
-            }));
-        }
-        found
-    }
-
-    /// What he himself has put between them since is selected with them, as the blanks when lines of code go further in; and if
-    /// they began where a line does, so are the blanks he has put before that.
-    pub(crate) fn takes_his_own(&mut self, said: &Said, me: u32) {
-        let Some(part) = said.place_of(&self.runs) else { return };
-        let before = said.words(OnScreen::of(0)..part.start);
-        let line = before.rfind('\n').map_or(0, |at| at + 1);
-        let only_blanks = before[line..].bytes().all(|b| matches!(b, b' ' | b'\t'));
-        let from = if self.begins_line && only_blanks { OnScreen::behind(&before[..line]) } else { part.start };
-        self.runs = self.of_these_or(&said.letters(from..part.end), |run| run.first.writer() == me);
+        let both = |a: &Run, b: &Run| {
+            let (first, end) = (a.first.max(b.first), a.first.plus(a.len).min(b.first.plus(b.len)));
+            (first < end).then(|| Run::new(first, end.since(first)))
+        };
+        letters.iter().flat_map(|a| self.runs.iter().filter_map(move |b| both(a, b))).collect()
     }
 }

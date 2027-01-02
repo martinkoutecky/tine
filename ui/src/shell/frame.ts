@@ -2,7 +2,7 @@
 // the components only draw it. What a column shows is told to it at the change, not by watching.
 import { batch, createSignal, type Accessor } from "solid-js";
 import { createStore, produce, unwrap } from "solid-js/store";
-import { alone, each, isPublished } from "../channel";
+import { alone, each } from "../channel";
 import type { About, Arrangement, BlockId, Core, Device, DeviceSetting, GivenId, Holding, Letters, Line, OpenHow, PageId, PageName, Parked, PdfFile, ReferencesOf, Section, Setting, Settings, Show, Split, Tab, Visit, Waypoint, Woken, Workspaces, WorkspaceWish, Zoomed } from "../channel";
 import { isMirrored, say } from "../speech";
 import { type Column, type Goal, nameKey, type Window } from "../surface";
@@ -55,14 +55,6 @@ export interface LeftOpen {
 }
 type Left = { left?: LeftOpen };
 const leavesLists = (at: Visit): void => void delete (unwrap(at) as Visit & Left).left;
-/** What the user has opened in the boxes of a tab or of a parked page, each by its place there (`InSlot.place`). It goes where the tab is
- *  carried to, and holds until Tine is closed: the core doesn't keep it. */
-type Opened = { opened?: readonly string[] };
-/** How he has left one of them. */
-export interface LeftBox {
-  readonly isOpen: boolean;
-  keep(isOpen: boolean): void;
-}
 
 const visit = (show: Show, aim: Aim | null = null): Visit => aimed({ show, place: null, kept: null }, aim);
 const tabOn = (show: Show, aim: Aim | null = null): Tab => ({ pinned: false, level: 0, folded: false, visits: [visit(show, aim)], at: 0 });
@@ -653,21 +645,6 @@ export class Frame {
   /** `aim`: there on it. */
   go(to: Show, how: How = "here", aim: Aim | null = null): void {
     if (this.isBox) return this.goesFromBox(to);
-    const page = isPublished && typeof to === "object" && "Page" in to ? to.Page : null;
-    if (page === null) this.goes(to, how, aim);
-    else void this.isThere(page).then((is) => is && this.goes(to, how, aim));
-  }
-  /** In a published site a name without a page leads nowhere, as on the plain pages. */
-  private isThere(name: PageName): Promise<boolean> {
-    return new Promise((is) => {
-      const asking = this.core.ask({ Named: { names: [name] } }, 1, (answer) => {
-        if (answer?.whole === "StillLooking") return;
-        is(answer !== null && "Names" in answer.rows && answer.rows.Names.some((one) => one.page !== null));
-        queueMicrotask(() => asking.end());
-      });
-    });
-  }
-  private goes(to: Show, how: How, aim: Aim | null): void {
     this.setOver(null);
     if (how === "tab") this.openTab(tabOn(to, aim), false);
     else if (how === "front") this.openTab(tabOn(to, aim), true);
@@ -1019,8 +996,7 @@ export class Frame {
     this.leave(split);
     const seen = structuredClone(unwrap(visitOf(split.tabs[split.front]!)));
     const to = typeof place === "string" ? { beside: this.now.splits.indexOf(split), side: place } : place;
-    const { opened = [] } = unwrap(split.tabs[split.front]!) as Tab & Opened;
-    const made = this.openSplit(Object.assign(tabOn(seen.show), { visits: [seen], opened }), to);
+    const made = this.openSplit({ ...tabOn(seen.show), visits: [seen] }, to);
     this.columnOf(made)!.asIn(this.columnOf(split)!);
     this.goInto(made);
   }
@@ -1172,15 +1148,6 @@ export class Frame {
       this.close(parked);
       this.change((now) => void now.parked.splice(at, 1));
     });
-  }
-
-  /** The box at this place in the column, in the tab that is in front there now: another tab, or the side bar, has its own. */
-  boxIn(column: Column, place: string): LeftBox {
-    const holder = this.holderOf(column);
-    if (!holder) return { isOpen: false, keep: () => {} }; // it is being closed
-    const its = unwrap("tabs" in holder ? holder.tabs[holder.front]! : holder) as (Tab | Parked) & Opened;
-    const others = (): readonly string[] => (its.opened ?? []).filter((one) => one !== place);
-    return { isOpen: its.opened?.includes(place) === true, keep: (isOpen) => void (its.opened = isOpen ? [...others(), place] : others()) };
   }
 
   // --- lists of references

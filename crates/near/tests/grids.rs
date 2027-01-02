@@ -118,16 +118,3 @@ fn a_letter_changes_no_row_of_the_grid() {
     me.wishes(What::NewBlock(NewBlock { page: PAGE, blocks: vec![before[0].rows[0].block], at: NewAt::Under }));
     assert_eq!(me.near.grids(1)[0].rows[0].cells.len(), 3);
 }
-
-/// What is put under it then is all that it has, and the rows below are not its own.
-#[test]
-fn without_any_row_it_hides_nothing() {
-    for view in ["grid", "table"] {
-        let core = Core::of(&[&format!("- plan\n  tine.view:: {view}\n- after\n\t- more\n- end\n")]);
-        let mut me = Screen::of(&core, ME, &[PAGE]);
-        let plan = me.block("plan");
-        let shown = me.near.put_under(1, plan, Some(&[]));
-        me.draw(shown);
-        assert_eq!(me.shows(), "- plan\n- after\n\t- more\n- end\n", "{view}");
-    }
-}

@@ -86,7 +86,6 @@ readOnly.LeftOut = its file would be left out of the graph: the settings (:hidde
 readOnly.MergeMarkers = its file holds the marks of a merge
 readOnly.NoSettings = the settings of the graph (logseq/config.edn) could not be read
 readOnly.NoText = its file is no text
-readOnly.Published = this is a published website
 readOnly.NotWritableBack = its file could not be written back as it is
 refused.WindowOwes = A window of Tine does not say what was typed there last. Nothing was changed.
 refused.SocketPath = The socket path is too long. Set XDG_RUNTIME_DIR to a shorter private directory path.

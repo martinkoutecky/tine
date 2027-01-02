@@ -69,16 +69,7 @@ impl Run {
         self.first.plus(self.len - 1)
     }
     pub fn holds(self, stamp: Stamp) -> bool {
-        self.first <= stamp && stamp < self.end()
-    }
-    /// The stamp behind the last.
-    pub(crate) fn end(self) -> Stamp {
-        self.first.plus(self.len)
-    }
-    /// Those that are in both.
-    pub(crate) fn common(self, other: Run) -> Option<Run> {
-        let (from, to) = (self.first.max(other.first), self.end().min(other.end()));
-        (from < to).then(|| Run::new(from, to.since(from)))
+        self.first <= stamp && stamp < self.first.plus(self.len)
     }
 }
 

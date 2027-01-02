@@ -44,10 +44,6 @@ pub(crate) fn walk<T: Default + Send>(
     if let [piece] = &pieces[..] {
         return of_piece(piece).map(take).is_some() && !stop.is_set();
     }
-    // a worker of the browser has no threads
-    if threads() == 1 {
-        return pieces.iter().all(|piece| of_piece(piece).map(&mut take).is_some()) && !stop.is_set();
-    }
     let next = AtomicUsize::new(0);
     let (tell, come) = mpsc::channel();
     let work = |tell: mpsc::Sender<(usize, T)>| {

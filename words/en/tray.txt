@@ -1,6 +1,0 @@
-# The icon in the system tray or the menu bar (chapter 19).
-tray.menu.show = Show Tine
-tray.menu.hide = Hide Tine
-tray.menu.quit = Quit Tine
-tray.none = Your desktop has no system tray now, so Tine shows its windows as usual.
-tray.notHidden = This window was not hidden: something in it waits for you.

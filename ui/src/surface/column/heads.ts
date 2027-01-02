@@ -116,7 +116,7 @@ export class Heads {
   }
   private whyNot(section: number): string | null {
     const why = this.window.pageOf(section)?.read_only;
-    return why ? (why === "Published" ? "" : whyReadOnly(why)) : null; // in a published site nobody has to be told
+    return why ? whyReadOnly(why) : null;
   }
   private offers(section: number): readonly Offer[] {
     const page = this.window.pageOf(section);

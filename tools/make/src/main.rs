@@ -103,7 +103,7 @@ fn wasm(from: &Path, folder: &Path) {
         |end: &str, bytes: &[u8]| fs::write(folder.join(format!("{name}{end}")), bytes).expect("can be written");
     write(".js", made.js().as_bytes());
     let ts = without_raw_exports(made.ts().expect("typescript was asked for"));
-    let names: Vec<_> = find(messages).found.into_keys().filter(|name| ts.contains(name.as_str())).collect(); // so that near can say `unchecked_return_type = "Row[]"`
+    let names: Vec<_> = find(messages).found.into_keys().collect(); // so that near can say `unchecked_return_type = "Row[]"`
     let import = format!("import type {{ {} }} from \"../../channel/generated/types\";\n", names.join(", "));
     write(".d.ts", (if names.is_empty() { ts } else { import + &ts }).as_bytes());
     write("_bg.wasm", &made.wasm_mut().emit_wasm());

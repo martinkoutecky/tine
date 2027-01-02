@@ -1,7 +1,5 @@
 use super::small::*;
 use acts::*;
-use rules::apply;
-use std::time::{Duration, Instant};
 
 fn nests(spot: rules::Spot, over: Option<rules::Letters>, out: bool) -> What {
     What::Nest(Nest { page: spot.page, block: spot.block, spot, over, out })
@@ -80,33 +78,4 @@ fn in_an_embed_the_line_or_its_holder_moves() {
         does("- x\n- holder\n- buy\n  * a\n  * b\n", "buy|\n* a\n* b"),
         "- x\n\t- holder\n- buy\n  * a\n  * b\n"
     );
-}
-
-/// Chapter 03 and 20: also a long code goes in and out, and back by Undo, without a wait. Each line was once gone through the
-/// whole block for, several times.
-#[test]
-fn thousands_of_lines_of_code_go_in_and_out() {
-    let code = |step: &str| (0..4000).map(|i| format!("  {step}{}ž{i}\n", "  ".repeat(i % 3))).collect::<String>();
-    let text = |step: &str| format!("- ```\n{}  ```\n", code(step));
-    let mut g = Graph::of(&text(""));
-    let spot = g.spot_in("```\n|");
-    let began = Instant::now();
-    let mut steps = vec![];
-    for (out, wanted) in [(false, text("  ")), (false, text("    ")), (true, text("  ")), (true, text(""))] {
-        let (page, block) = g.found("```");
-        let runs = block.letters("```\n".len()..block.text().len() - "\n```".len());
-        let over = Some(rules::Letters { page, block: block.id, runs });
-        let wish = g.wish(nests(spot, over, out));
-        let Outcome::Edited(done) = g.outcome(&wish) else { panic!("it is done") };
-        let before = g.pages.clone();
-        g.make(done.clone());
-        assert!(g.text() == wanted, "out: {out}");
-        steps.push(Back::of(&before, &done.edit));
-    }
-    for (back, wanted) in steps.iter().rev().zip([text("  "), text("    "), text("  "), text("")]) {
-        assert!(back.stands(&g.pages));
-        g.pages = apply(&g.pages, &back.reverse(&g.pages));
-        assert!(g.text() == wanted);
-    }
-    assert!(began.elapsed() < Duration::from_secs(10), "{:?}", began.elapsed());
 }

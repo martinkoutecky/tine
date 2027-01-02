@@ -1,17 +1,16 @@
 // What takes whole lines of a text stands in their place, as long as nobody writes in its row (W9): a table written as text,
-// and a formula of several lines. The row round it, its bullet and what stands behind its first line, is drawn by `RowBox`.
+// and a formula of several lines. Each is a box of its own and no part of a line, so it draws the bullet and the depth itself.
 import { type EditorState, type Extension, Facet, type Range, StateField } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView, WidgetType } from "@codemirror/view";
-import type { Direction, Holding, Mark, MarkKind, Slot } from "../../channel";
+import type { Direction, Mark, MarkKind, Slot } from "../../channel";
 import type { InRow } from "./asks";
-import { type Endings, type Way, wayOf } from "./dress";
+import { type Endings, type LineLook, looksAs, type Way, wayOf, wear } from "./dress";
 import { rowWithSigns } from "./only-code";
 import { foundIn, type FoundPart } from "./found";
 import { type Group, layoutOf } from "./layout";
 import type { Chosen } from "./look";
 import { lengthOf } from "./sheet";
-import { boxOfLines, type Holds } from "./row-box";
-import { type Boxes, nthOf, wordsIn } from "./slots";
+import { type Boxes, nthOf, wearWords, wordsIn } from "./slots";
 
 /** What a table asks for; the words of a cell are drawn as those of a row are. */
 export interface AskedByTables {
@@ -22,20 +21,17 @@ export interface AskedByTables {
   chosenIn(state: EditorState): (row: number) => Chosen | null;
   isLeftAlone(group: Group): boolean;
   readonly boxes: Boxes;
-  /** Of `row` the `text` between `from` and `to`, with its marks and boxes, into `box`. `changed`: something in it has another size.
+  /** `text` between `from` and `to`, with its marks and boxes, into `box`. `changed`: something in it has another size.
    *  Answers with what undoes the boxes. */
-  draw(box: HTMLElement, row: Holding, text: string, marks: readonly Mark[], slots: readonly Slot[], from: number, to: number, changed: () => void): () => void;
-  /** `box` stands for the lines of this row that `of` lies in. `words`: where a press on it puts the cursor (`inBox`). */
-  inPlace(state: EditorState, row: number, of: Stretch, holds: Holds, box: WidgetType, is: { readonly text: string; readonly marks: readonly Mark[]; readonly way: Way | null; readonly chosen: Chosen | null; readonly words?: readonly [number, number] }): Range<Decoration>;
+  draw(box: HTMLElement, text: string, marks: readonly Mark[], slots: readonly Slot[], from: number, to: number, changed: () => void): () => void;
+  /** Class and style of a line of this row. */
+  line(state: EditorState, group: Group, isFirst: boolean, chosen: Chosen | null, dir: Way | null): LineLook;
 }
 
-/** In places of a row's text. */
-export interface Stretch {
+/** In places of the row's text; `rows`: from the first `|` of each cell to the next. */
+interface Table {
   readonly from: number;
   readonly to: number;
-}
-/** `rows`: from the first `|` of each cell to the next. */
-interface Table extends Stretch {
   readonly head: boolean;
   readonly sides: readonly (string | null)[];
   readonly rows: readonly (readonly Mark[])[];
@@ -63,14 +59,13 @@ function isAlone(text: string, slot: Slot): boolean {
 
 const tableOf = (kind: MarkKind): { readonly head: boolean; readonly sides: readonly (string | null)[] } | null => (typeof kind !== "string" && "Table" in kind ? kind.Table : null);
 
-function read(text: string, marksOf: () => readonly Mark[], slots: readonly Slot[], direction: () => Direction | null): Known {
-  // all rows of the page are looked at: only one with a `|` can have a table
-  const tables = (text.includes("|") ? marksOf() : []).flatMap(({ from, to, kind }): Table[] => {
+function read(text: string, marks: readonly Mark[], slots: readonly Slot[], direction: () => Direction | null): Known {
+  const tables = marks.flatMap(({ from, to, kind }): Table[] => {
     const table = tableOf(kind);
     if (!table) return [];
     const rows: Mark[][] = [];
     let last = -1;
-    for (const cell of marksOf()) {
+    for (const cell of marks) {
       if (cell.kind !== "Cell" || cell.from < from || cell.to > to) continue;
       const line = text.lastIndexOf("\n", cell.from - 1);
       if (line !== last || !rows.length) rows.push([]);
@@ -80,11 +75,11 @@ function read(text: string, marksOf: () => readonly Mark[], slots: readonly Slot
     return rows.length ? [{ from, to, ...table, rows }] : [];
   });
   const alone = slots.filter((s) => isAlone(text, s));
-  return tables.length || alone.length ? { way: wayOf(direction()), text, marks: marksOf(), slots, tables, alone } : NONE;
+  return tables.length || alone.length ? { way: wayOf(direction()), text, marks, slots, tables, alone } : NONE;
 }
 
 class TableBox extends WidgetType {
-  private readonly row: Holding;
+  private readonly line: LineLook;
   private readonly known: Known;
   private readonly table: Table;
   private readonly asked: AskedByTables;
@@ -93,9 +88,9 @@ class TableBox extends WidgetType {
   private readonly undo = new WeakMap<HTMLElement, (() => void)[]>();
   private readonly found: readonly FoundPart[];
 
-  constructor(row: Holding, known: Known, table: Table, asked: AskedByTables, found: readonly FoundPart[]) {
+  constructor(line: LineLook, known: Known, table: Table, asked: AskedByTables, found: readonly FoundPart[]) {
     super();
-    this.row = row;
+    this.line = line;
     this.known = known;
     this.table = table;
     this.asked = asked;
@@ -105,13 +100,15 @@ class TableBox extends WidgetType {
   }
 
   override eq(other: TableBox): boolean {
-    return JSON.stringify(other.found) === JSON.stringify(this.found) && other.known === this.known && other.table === this.table && other.showsArrows === this.showsArrows && other.endings === this.endings;
+    return JSON.stringify(other.found) === JSON.stringify(this.found) && looksAs(other.line, this.line) && other.known === this.known && other.table === this.table && other.showsArrows === this.showsArrows && other.endings === this.endings;
   }
 
   override toDOM(view: EditorView): HTMLElement {
     const { text, marks, slots } = this.known;
     const undo: (() => void)[] = [];
-    const scroll = document.createElement("div");
+    const box = document.createElement("div");
+    wear(box, this.line, "table");
+    const scroll = box.appendChild(document.createElement("div"));
     scroll.className = "scroll sideways";
     const table = scroll.appendChild(document.createElement("table"));
     this.table.rows.forEach((cells, i) => {
@@ -126,20 +123,69 @@ class TableBox extends WidgetType {
         const words = /^\|?\s*(.*?)\s*$/s.exec(text.slice(cell.from, cell.to))![1]!;
         const from = cell.from + text.slice(cell.from, cell.to).indexOf(words, text[cell.from] === "|" ? 1 : 0);
         place.dataset["at"] = String(from + words.length);
-        undo.push(this.asked.draw(place, this.row, text, marks, slots, from, from + words.length, () => view.requestMeasure()));
+        undo.push(this.asked.draw(place, text, marks, slots, from, from + words.length, () => view.requestMeasure()));
       });
     });
-    this.undo.set(scroll, undo);
-    return scroll;
+    this.undo.set(box, undo);
+    return box;
   }
 
   override destroy(box: HTMLElement): void {
     this.undo.get(box)?.forEach((undo) => undo());
   }
 
-  /** With the room that its row keeps round it. Only a guess until it has been drawn. */
+  /** Only a guess until it has been drawn. */
   override get estimatedHeight(): number {
     return 2 * lengthOf("--table-room") + this.table.rows.length * lengthOf("--table-row") + (this.table.head ? lengthOf("--table-head") - lengthOf("--table-row") : 0);
+  }
+
+  override ignoreEvent(): boolean {
+    return false;
+  }
+}
+
+/** A formula on lines of its own, in a row drawn as a table draws its own. The box is that of a formula among words, which
+ *  keeps its element and takes its height from the editor. */
+class Alone extends WidgetType {
+  private readonly line: LineLook;
+  private readonly box: WidgetType;
+  private readonly from: number;
+  private readonly words: readonly [number, number];
+
+  constructor(line: LineLook, box: WidgetType, from: number, words: readonly [number, number]) {
+    super();
+    this.line = line;
+    this.box = box;
+    this.from = from;
+    this.words = words;
+  }
+
+  private isRowAs(other: Alone): boolean {
+    return looksAs(other.line, this.line) && other.from === this.from && other.words.every((at, i) => at === this.words[i]);
+  }
+
+  override eq(other: Alone): boolean {
+    return this.isRowAs(other) && this.box.eq(other.box);
+  }
+
+  override toDOM(view: EditorView): HTMLElement {
+    const row = document.createElement("div");
+    wear(row, this.line, "typeset");
+    wearWords(row, this.words, this.from);
+    row.append(this.box.toDOM(view));
+    return row;
+  }
+
+  override updateDOM(row: HTMLElement, view: EditorView, from: Alone): boolean {
+    return this.isRowAs(from) && this.box.updateDOM(row.firstChild as HTMLElement, view, from.box);
+  }
+
+  override destroy(row: HTMLElement): void {
+    this.box.destroy(row.firstChild as HTMLElement);
+  }
+
+  override get estimatedHeight(): number {
+    return this.box.estimatedHeight + 8;
   }
 
   override ignoreEvent(): boolean {
@@ -167,22 +213,27 @@ function show(state: EditorState, known: WeakMap<Group, Known>): Shown {
     if (!is) {
       if (asked.isLate(g)) return;
       const text = layout.text(state.doc, row);
-      let marks: readonly Mark[] | null = null;
-      // only one of several lines has a box of whole lines
-      is = /[|\n]/.test(text) ? read(text, () => (marks ??= asked.inRow.marks(g)), asked.inRow.slots(g), () => asked.inRow.direction(g)) : NONE;
+      // all rows of the page are looked at: only one with a `|` can have a table, and one of several lines a box of whole lines
+      const piped = text.includes("|");
+      is = piped || text.includes("\n") ? read(text, piped ? asked.inRow.marks(g) : [], asked.inRow.slots(g), () => asked.inRow.direction(g)) : NONE;
       known.set(g, is);
     }
     if (is === NONE) return;
     const found = foundIn(state, g);
-    const how = { text: is.text, marks: is.marks, way: is.way, chosen: chosenOf(row) };
-    for (const table of is.tables) made.push(asked.inPlace(state, row, table, "table", new TableBox(g, is, table, asked, found), how));
+    const [first, last, chosen] = [layout.start(state.doc, row), layout.end(state.doc, row), chosenOf(row)];
+    const put = (at: { from: number; to: number }, widget: (line: LineLook) => WidgetType): void => {
+      const from = state.doc.lineAt(layout.position(state.doc, { row, at: at.from })).from;
+      const to = state.doc.lineAt(layout.position(state.doc, { row, at: at.to })).to;
+      const line = asked.line(state, g, from === first, chosen && { ...chosen, isLast: chosen.isLast && to === last }, is.way);
+      made.push(Decoration.replace({ widget: widget(line), block: true }).range(from, to));
+    };
+    for (const table of is.tables) put(table, (line) => new TableBox(line, is, table, asked, found));
     const nths = is.alone.length ? nthOf(is.slots) : [];
     for (const slot of is.alone) {
       const source = is.text.slice(slot.from, slot.to);
       const nth = nths[is.slots.indexOf(slot)]!;
       const box = asked.boxes.inRow({ section: g.section, block: g.block, what: slot.what, nth }, source);
-      const [opens, closes] = wordsIn(slot.what, source);
-      made.push(asked.inPlace(state, row, slot, "typeset", box, { ...how, words: [slot.from + opens, slot.from + closes] }));
+      put(slot, (line) => new Alone(line, box, slot.from, wordsIn(slot.what, source)));
     }
   });
   return { all: Decoration.set(made, true), known, count: made.length };
@@ -222,6 +273,9 @@ export function isBoxAt(state: EditorState, position: number): boolean {
   });
   return is;
 }
+
+/** The box of whole lines this is in, a table or a formula. */
+export const boxOfLines = (target: EventTarget | null): HTMLElement | null => (target instanceof Element ? target.closest<HTMLElement>(".row.table, .row.typeset") : null);
 
 /** The one under the mouse; `at`: where a press puts the cursor in the text of the row: behind
  *  the words there, or before those of a formula in its left half. */

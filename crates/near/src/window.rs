@@ -136,8 +136,8 @@ impl Window {
         self.0.hide_all(sections);
     }
     #[wasm_bindgen(unchecked_return_type = "PageId[]")]
-    pub fn follows(&mut self) -> JsValue {
-        to_js(&self.0.follows())
+    pub fn pages(&self) -> JsValue {
+        to_js(&self.0.pages())
     }
 
     /// Takes the JSON as it came over the channel: a page can be large.
@@ -225,9 +225,6 @@ impl Window {
     #[wasm_bindgen(unchecked_return_type = "Caret | null")]
     pub fn place_of(&mut self, #[wasm_bindgen(unchecked_param_type = "Stamped")] place: &JsValue) -> JsValue {
         to_js(&self.0.place_of(&from_js(place)))
-    }
-    pub fn waits(&self) -> bool {
-        self.0.waits()
     }
     #[wasm_bindgen(unchecked_return_type = "Shown")]
     pub fn waits_no_longer(&mut self) -> JsValue {

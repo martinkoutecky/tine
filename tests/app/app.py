@@ -636,8 +636,6 @@ class Home:
     """One user's computer: home folder, XDG folders, runtime folder, session bus. Apps started in the same home
     see each other the way two processes of one person do; apps in different homes do not."""
 
-    told = {}  # to all apps of a folder's tests, in the environment: its conftest.py says so
-
     def __init__(self, session, number):
         self.folder = session.folder / f"h{number}"
         sub = {k: self.folder / v for k, v in (("XDG_DATA_HOME", "data"), ("XDG_CONFIG_HOME", "config"), ("XDG_CACHE_HOME", "cache"),
@@ -651,7 +649,7 @@ class Home:
         self.env = {k: os.environ[k] for k in keep if k in os.environ}
         self.env.update({k: str(v) for k, v in sub.items()}, HOME=str(self.folder), LANG="C.UTF-8", LC_ALL="C.UTF-8", TMPDIR=str(sub["XDG_RUNTIME_DIR"]),
                         APPTEST_SESSION=str(session.folder), GIT_CEILING_DIRECTORIES=str(session.folder),  # the tests lie in a repository
-                        NO_AT_BRIDGE="1", LP_NUM_THREADS="1", GTK_USE_PORTAL="0", **self.told,
+                        NO_AT_BRIDGE="1", LP_NUM_THREADS="1", GTK_USE_PORTAL="0",
                         DBUS_SESSION_BUS_ADDRESS=f"unix:path={self.folder}/run/bus")
         # A bus that starts nothing by itself: with the system's services, a portal would be launched on the first call,
         # wait 25 s for a desktop that is not there, and stay behind.

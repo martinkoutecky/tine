@@ -9,8 +9,6 @@ import type { OnItsWay } from "./visit";
 export interface Keys {
   /** The pages it is to show, if they are on their way. */
   arriving(): OnItsWay | null;
-  /** Does a wish have to be answered before one sees where the cursor is? */
-  answer(): boolean;
   /** Is there any that waits? */
   isAny(): boolean;
   /** The turn of what is done now. */
@@ -34,6 +32,8 @@ export class Waits {
   private readonly keys: Keys;
   /** What is under way that goes to the cursor or takes from it. */
   private readonly busy = new Set<Busy>();
+  /** A wish has to be answered before one sees where the cursor is. */
+  forAnswer = false;
   /** Since when keys have waited without a break. */
   private since: number | null = null;
   private timer = 0;
@@ -49,7 +49,7 @@ export class Waits {
   /** What they wait for; the first of it. */
   get on(): OnItsWay | null {
     const [busy] = this.busy;
-    return busy?.on ?? this.keys.arriving() ?? (this.keys.answer() ? "answer" : null);
+    return busy?.on ?? this.keys.arriving() ?? (this.forAnswer ? "answer" : null);
   }
   get isBusy(): boolean {
     return this.busy.size > 0;

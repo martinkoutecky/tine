@@ -13,5 +13,3 @@
 .side-head { gap: 6px; width: 100%; height: var(--place-high); padding: 0 8px; border-radius: var(--round); }
 .side-head:hover { background: var(--raised); }
 .over-part:is(:hover, :focus-within):has(> .picture:of(parts/icon)) .number { visibility: hidden; }
-.plain-page { padding: 4px 6px; color: inherit; text-decoration: none; }
-.plain-page:hover { text-decoration: underline; }

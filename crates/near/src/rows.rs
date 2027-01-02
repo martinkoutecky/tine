@@ -16,7 +16,6 @@ pub(crate) struct Line {
     pub(crate) look: BlockLook,
     pub(crate) folded: bool,
     pub(crate) has_children: bool,
-    pub(crate) hidden: u32,
     pub(crate) state: RowState,
     pub(crate) author: Option<Author>,
     pub(crate) holder: Option<Holding>,
@@ -109,7 +108,6 @@ impl Line {
             look: self.look.clone(),
             folded: self.folded,
             has_children: self.has_children,
-            hidden: self.hidden,
             state: self.state,
             author: self.author.clone(),
             holder: self.holder,
@@ -259,20 +257,16 @@ pub(crate) fn lines(
     is_open.extend(position.map(|at| above(page, at)).unwrap_or_default());
     let mut holders = Vec::new();
     let mut lines: Vec<Line> = Vec::new();
-    // how deep the folded block is under which we are, and its line
-    let mut folded: Option<(u16, usize)> = None;
+    let mut folded: Option<u16> = None;
     // under a block that is a table: how deep its rows are, and whether this is a comment on it, which is none of them
     let mut table: Option<(u16, bool)> = None;
     let mut left_out: Option<u16> = None;
     let mut counting = Counting::default();
     for (position, block) in row.iter().enumerate().skip(part.start) {
         let is_own = own == Some(block.id) && !matches!(block.standing, Standing::Moved(_));
-        let is_in_fold = folded.is_some_and(|(depth, _)| block.depth > depth);
+        let is_in_fold = folded.is_some_and(|depth| block.depth > depth);
         if block.is_here() && left_out.is_none_or(|depth| block.depth <= depth) {
             left_out = look.without.contains(&block.id).then_some(block.depth);
-        }
-        if let Some((_, line)) = folded.filter(|_| is_in_fold && block.is_here() && left_out.is_none()) {
-            lines[line].hidden += 1;
         }
         if !is_own && (is_in_fold || left_out.is_some() || !block.is_here()) {
             continue;
@@ -299,10 +293,9 @@ pub(crate) fn lines(
             let own_fold = said.folded && (look.keeps_fold || look.root != Some(block.id));
             let folds = look.folds.get(&block.id).copied().unwrap_or(own_fold) && !is_open.contains(&block.id);
             let is_in_box = is_asked && said.is_in_box() && !is_open.contains(&block.id);
-            folded = (folds && has_children).then_some((block.depth, lines.len()));
+            folded = (folds && has_children).then_some(block.depth);
             if is_in_box && !folds && has_children && table.is_none() {
-                // what has been put under it may be all that it has: then nothing of the page stands in it
-                table = below.filter(|first| first.depth > block.depth).map(|first| (first.depth, false));
+                table = below.map(|first| (first.depth, false));
             }
             is_folded_here = folds;
             if position > 0 && !look.is_words && (!said.embeds.is_empty() || told.contains(&block.id)) {
@@ -340,7 +333,6 @@ pub(crate) fn lines(
             look,
             folded: is_folded_here && has_children && state == RowState::Block,
             has_children,
-            hidden: 0, // those that follow are counted as they go by
             state,
             author,
             holder: None,
@@ -363,7 +355,6 @@ pub(crate) fn lines(
             look: BlockLook::default(),
             folded: false,
             has_children: false,
-            hidden: 0,
             state: RowState::Empty,
             holder: None,
             ends: None,

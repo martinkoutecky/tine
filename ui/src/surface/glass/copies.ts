@@ -71,6 +71,5 @@ export class Copies {
   }
 }
 
-/** In all that is told of a row but its text. */
-const isSame = (g: Group, { text: _, ...row }: Row): boolean =>
-  (Object.keys(row) as (keyof typeof row)[]).every((key) => g[key] === row[key] || (typeof row[key] === "object" && JSON.stringify(g[key]) === JSON.stringify(row[key])));
+const isSame = (g: Group, r: Row): boolean =>
+  name(g) === name(r) && g.depth === r.depth && g.folded === r.folded && g.has_children === r.has_children && g.state === r.state && g.ends === r.ends && g.id === r.id && g.holder?.section === r.holder?.section && g.holder?.block === r.holder?.block && JSON.stringify(g.worked) === JSON.stringify(r.worked);

@@ -526,14 +526,6 @@ pub(crate) fn diagnostic_interrupted(language: InLanguage) -> String {
     }
     .into()
 }
-pub(crate) fn diagnostic_not_copied(language: InLanguage) -> String {
-    match language {
-        InLanguage::English => "Tine copies the folder first and saves right after.",
-        InLanguage::Chinese => "Tine 先复制文件夹，随后立即保存。",
-        InLanguage::Persian => "Tine اول از پوشه رونوشت می‌گیرد و بلافاصله بعد ذخیره می‌کند.",
-    }
-    .into()
-}
 pub(crate) fn diagnostic_previous(language: InLanguage) -> String {
     match language {
         InLanguage::English => "Previous run",
@@ -1198,9 +1190,6 @@ pub(crate) fn read_only_no_text() -> String {
 pub(crate) fn read_only_not_writable_back() -> String {
     "its file could not be written back as it is".into()
 }
-pub(crate) fn read_only_published() -> String {
-    "this is a published website".into()
-}
 pub(crate) fn refused_breaks_tine(version: &str) -> String {
     format!("Tine {version} breaks down over that, by a fault of its own. Nothing was done.")
 }
@@ -1446,30 +1435,6 @@ pub(crate) fn refused_window_owes() -> String {
 pub(crate) fn refused_would_be_of_page() -> String {
     "The block would become the properties of the page, so it was not done.".into()
 }
-pub(crate) fn tray_menu_hide(language: InLanguage) -> String {
-    match language {
-        InLanguage::English => "Hide Tine",
-        InLanguage::Chinese => "Hide Tine",
-        InLanguage::Persian => "Hide Tine",
-    }
-    .into()
-}
-pub(crate) fn tray_menu_quit(language: InLanguage) -> String {
-    match language {
-        InLanguage::English => "Quit Tine",
-        InLanguage::Chinese => "Quit Tine",
-        InLanguage::Persian => "Quit Tine",
-    }
-    .into()
-}
-pub(crate) fn tray_menu_show(language: InLanguage) -> String {
-    match language {
-        InLanguage::English => "Show Tine",
-        InLanguage::Chinese => "Show Tine",
-        InLanguage::Persian => "Show Tine",
-    }
-    .into()
-}
 #[rustfmt::skip]
 pub(crate) fn of_site(language: InLanguage, key: &str) -> &'static str {
     let words = match key {
@@ -1504,22 +1469,17 @@ pub(crate) fn of_site(language: InLanguage, key: &str) -> &'static str {
         "queries.NotRun.NotKnown" => ["The query is not run, because Tine does not know this: {part}", "查询未运行，Tine 不认识此语法：{part}", "پرس‌وجو اجرا نشد، چون Tine این را نمی‌شناسد: {part}"],
         "queries.NotRun.NotWhole" => ["The query is not run, because something is missing or not closed here: {part}", "查询未运行，此处缺少内容或括号未闭合：{part}", "پرس‌وجو اجرا نشد، چون بخشی ناقص یا پرانتزی باز مانده است: {part}"],
         "queries.NotRun.TooDeep" => ["The query is not run, because it is nested too deeply here: {part}", "查询未运行，此处嵌套层级过深：{part}", "پرس‌وجو اجرا نشد، چون تودرتویی آن بیش از حد است: {part}"],
-        "query.count.one" => ["1 result", "1 条结果", "۱ نتیجه"],
-        "query.count.other" => ["{n} results", "{n} 条结果", "{n} نتیجه"],
         "query.empty" => ["Add a condition with “Build query” or write one with “Edit”.", "请用“构建查询”添加条件，或用“编辑”写下条件。", "با «ساختن پرس‌وجو» شرطی اضافه کنید یا با «ویرایش» آن را بنویسید."],
         "query.sampled" => ["{n} of {of} results, by chance", "随机抽样 {n} / {of} 条结果", "{n} از {of} نتیجه، به‌تصادف"],
         "query.title" => ["Query", "查询", "پرس‌وجو"],
         "reference.isGone" => ["this block is gone", "此块已不存在", "این بلوک دیگر وجود ندارد"],
         "seek.ofBlocks" => ["Blocks", "块", "بلوک‌ها"],
         "seek.ofPages" => ["Pages", "页面", "صفحه‌ها"],
-        "site.answerThere" => ["Answer on the plain page", "答案见普通页面", "پاسخ در صفحهٔ ساده"],
+        "site.answerThere" => ["Answer on the plain page", "Answer on the plain page", "Answer on the plain page"],
         "site.favourites" => ["Favorites", "收藏", "علاقه‌مندی‌ها"],
         "site.journals" => ["Journals", "日志", "روزنگار"],
         "site.linksBack" => ["Links to this page", "链接到此页的内容", "پیوندها به این صفحه"],
-        "site.live" => ["Open with search and folding", "打开可搜索、可折叠的版本", "باز کردن با جست‌وجو و تا کردن"],
-        "site.liveWaits" => ["This opens once it has loaded. It needs JavaScript and a web server; from a folder on your computer, read the plain pages.", "加载完成后即会打开。这需要 JavaScript 和网络服务器；若从本机文件夹打开，请阅读普通页面。", "پس از بارگذاری باز می‌شود. به جاوااسکریپت و یک وب‌سرور نیاز دارد؛ اگر از پوشه‌ای در رایانهٔ خود می‌خوانید، صفحه‌های ساده را بخوانید."],
         "site.pages" => ["Pages", "页面", "صفحه‌ها"],
-        "site.plain" => ["Plain pages", "普通页面", "صفحه‌های ساده"],
         "site.query" => ["Found by this query", "由此查询找到", "یافته‌شده با این پرس‌وجو"],
         "site.tooLarge" => ["This page brings in too much from others to be shown here.", "此页面从其他页面引入的内容过多，无法在此显示。", "این صفحه از صفحه‌های دیگر بیش از آن می‌آورد که اینجا نشان داده شود."],
         "take.label.comment" => ["Comment", "批注", "یادداشت حاشیه"],

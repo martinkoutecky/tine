@@ -8,15 +8,13 @@ use calls::{Drive, Files, Kind, Listed, Make, Notice, Open, Rename, Stat};
 use std::fs::{self, File, Metadata, OpenOptions};
 use std::io::{Error, ErrorKind, Result};
 use std::os::windows::ffi::OsStrExt;
-use std::os::windows::fs::{FileExt, MetadataExt, OpenOptionsExt, symlink_dir, symlink_file};
+use std::os::windows::fs::{FileExt, MetadataExt, OpenOptionsExt};
 use std::os::windows::io::{AsRawHandle, FromRawHandle};
 use std::path::{Component, Path, PathBuf};
 use std::ptr::null_mut;
 use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant, SystemTime};
-use windows_sys::Win32::Foundation::{
-    ERROR_DISK_FULL, ERROR_LOCK_VIOLATION, GENERIC_WRITE, HANDLE, INVALID_HANDLE_VALUE,
-};
+use windows_sys::Win32::Foundation::{ERROR_LOCK_VIOLATION, GENERIC_WRITE, HANDLE, INVALID_HANDLE_VALUE};
 use windows_sys::Win32::Storage::FileSystem as win;
 use windows_sys::Win32::System::IO::{OVERLAPPED, OVERLAPPED_0, OVERLAPPED_0_0};
 use windows_sys::Win32::System::SystemServices::IO_REPARSE_TAG_AF_UNIX;
@@ -345,48 +343,6 @@ impl Files for Machine {
 pub(crate) fn step_back() {
     // SAFETY: it names this thread and a number.
     unsafe { SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL) };
-}
-
-// ---- For the copy before the first write (`first_copy`), which works with the system's own paths
-
-pub(crate) const FULL: i32 = ERROR_DISK_FULL as i32;
-
-/// A file that was just copied, with the time of the old one. Nobody may flush a file that is only to be read: so the copy of
-/// such a one can be written.
-pub(crate) fn finish_copy(file: &Path, modified: SystemTime) -> Result<File> {
-    let mut rights = fs::metadata(file)?.permissions();
-    if rights.readonly() {
-        #[allow(clippy::permissions_set_readonly_false)] // here that gives nobody else more than the folder does
-        rights.set_readonly(false);
-        fs::set_permissions(file, rights)?;
-    }
-    let file = patiently(|| OpenOptions::new().write(true).open(file))?;
-    file.set_modified(modified)?;
-    Ok(file)
-}
-
-/// Most accounts may not make one.
-pub(crate) fn make_link(to: &Path, name: &Path, is_folder: bool) -> Result<()> {
-    if is_folder { symlink_dir(to, name) } else { symlink_file(to, name) }
-}
-
-/// So many bytes this account may still write there.
-pub(crate) fn room_at(folder: &Path) -> Result<u64> {
-    let name = folder.as_os_str().encode_wide().chain([0]).collect::<Vec<u16>>();
-    let mut room = 0;
-    // SAFETY: the name ends in 0, and what is null is not written.
-    done(unsafe { win::GetDiskFreeSpaceExW(name.as_ptr(), &raw mut room, null_mut(), null_mut()) })?;
-    Ok(room)
-}
-
-/// Where the system shares what is in a copy (ReFS), it does so by itself, and says it nowhere: so there has to be room.
-pub(crate) fn shares(_: &Path, _: &Path) -> bool {
-    false
-}
-
-/// One of many that were just written is on the medium afterwards.
-pub(crate) fn flush_copied(file: &Path) -> Result<()> {
-    patiently(|| OpenOptions::new().write(true).open(file))?.sync_all()
 }
 
 /// Goes on while the device sleeps (D11): on Windows `Instant` does.

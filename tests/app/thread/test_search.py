@@ -173,7 +173,7 @@ def test_the_box_opens_straight_after_a_click_into_the_text(apps):
         app.wait(lambda: lines(w)[:3] == ["Harbour", "Create page: harb", "Old Harbour"], f"the box, time {n}")
         w.press("Escape")
         app.wait(lambda: box(w) is None, "closed")
-    saved(app)
+    still(app)
     assert outline(app.read(JOURNAL)) == ["one", "two", "three"], "no letter went into the text"
 
 
@@ -188,7 +188,7 @@ def test_the_first_click_of_all_and_the_box(apps, time):
     app.press("ctrl+k")
     app.type("harb")
     app.wait(lambda: lines(w)[:3] == ["Harbour", "Create page: harb", "Old Harbour"], "the box")
-    saved(app)
+    still(app)
     assert outline(app.read(JOURNAL)) == ["one", "two", "three"], "no letter went into the text"
 
 
@@ -207,7 +207,7 @@ def test_the_box_keeps_the_keys_when_the_text_takes_them(apps):
     app.wait(lambda: lines(w)[:3] == ["Harbour", "Create page: harb", "Old Harbour"], "all four letters stand in the box")
     w.press("Escape")
     app.wait(lambda: "cm-content" in w.js("document.activeElement.className"), "the text has them again")
-    saved(app)
+    still(app)
     assert outline(app.read(JOURNAL)) == ["one", "two"]
 
 
@@ -228,7 +228,7 @@ def test_a_click_and_the_box_at_once(apps, busy):
         app.press("Escape")
         app.wait(lambda: box(w) is None, "the box is closed")
     w.js("clearInterval(window.__busy), 0")
-    saved(app)
+    still(app)
     assert outline(app.read(JOURNAL)) == ["one", "two"]
 
 
@@ -355,7 +355,7 @@ def test_selected_words_are_looked_for_in_one_step(apps):
     w.type("zebra")
     app.wait(lambda: any("under it a zebra" in l for l in lines(w)), "what is typed takes their place")
     w.press("Escape")
-    saved(app)
+    still(app)
     assert outline(app.read(JOURNAL)) == ["one [[Ferry]]", "dawn"]
 
 

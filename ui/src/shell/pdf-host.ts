@@ -3,7 +3,7 @@
 // routes `FromReader` events, and mediates outside-PDF approvals.
 // Keeps NO focus flag: the app (`app/src/views.rs`, `app/src/hand.rs`) is the single owner of keyboard focus.
 import { createSignal } from "solid-js";
-import { each, isPublished, readerHost, type FromReader, type PdfFile, type ReaderBounds, type ReaderCommand, type ReaderEvent } from "../channel";
+import { each, readerHost, type FromReader, type PdfFile, type ReaderBounds, type ReaderCommand, type ReaderEvent } from "../channel";
 import { type Column, holdsHand } from "../surface";
 import type { Frame, Side } from "./frame";
 import { type Box, excludeFromRoom, isUnder, type Layer } from "./parts";
@@ -63,7 +63,7 @@ export function nextReaderId(): string {
 export function initPdfHost(frame: Frame, press: (key: string) => void): void {
   hostFrame = frame;
   presses = press;
-  if (started || isPublished) return; // there a browser shows them
+  if (started) return;
   started = true;
   excludeFromRoom(boxes);
   window.addEventListener("reader-focus", (e) => {

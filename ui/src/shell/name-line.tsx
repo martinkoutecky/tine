@@ -1,6 +1,6 @@
 // One name in a list one chooses from: the menu at `[[` and "Go to a page" show it alike.
 import { type JSX, Show } from "solid-js";
-import { isPublished, type Name } from "../channel";
+import type { Name } from "../channel";
 import { say } from "../speech";
 import { said } from "../surface";
 import { Icon } from "./parts";
@@ -12,7 +12,7 @@ export interface Named extends Pick<Name, "name" | "alias_of" | "is_day"> {
   readonly by_sound?: Name["by_sound"];
 }
 
-export const named = (name: Name): Named => ({ ...name, is_missing: name.page === null && (isPublished || name.links === 0) });
+export const named = (name: Name): Named => ({ ...name, is_missing: name.page === null && name.links === 0 });
 
 export function NameLine(props: { readonly of: Named }): JSX.Element {
   return (

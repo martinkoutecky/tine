@@ -1,5 +1,5 @@
 """Code in a block (chapter 03): its colours and numbers, its language and copying, writing in the code alone, long lines."""
-import collections, json, os, time
+import collections, json, os
 
 import pytest
 
@@ -270,42 +270,6 @@ def test_lines_go_in_and_out(apps):
     app.wait(lambda: (app.clipboard() or "").endswith("return 1\nreturn 2"), "the same lines are selected still")
     app.press("ctrl+z", "Escape", "Tab")
     reads(app, "- top\n" + "".join(f"\t{line}\n" for line in fenced("python", typed).splitlines()) + "- end")
-
-
-def test_a_long_code_goes_in_and_out_without_a_wait(apps):
-    """Each press went through the whole block for every line, or even every letter; then the window stood still for many seconds."""
-    lines = [" " * (4 * (n % 3)) + f"v{n} = {n};" for n in range(3000)]  # longer code has no colours
-    moved = lambda by: fenced("js", "\n".join(" " * (4 * by) + line for line in lines)) + "- end\n"
-    app = opened(apps, {JOURNAL: moved(0)})
-    coloured(app, "1")
-    in_code(app, 1)
-    app.press("ctrl+a")
-    took = []
-    for key, by in (("Tab", 1), ("Tab", 2), ("shift+Tab", 1), ("shift+Tab", 0), ("ctrl+z", 1), ("ctrl+shift+z", 0)):
-        # the view may go to the end of what is selected: whatever lines are drawn
-        is_so = lambda: (drawn := code(app)) and all(line == " " * (4 * by) + lines[int(number) - 1] for number, line in drawn)
-        began = time.monotonic()
-        app.press(key)
-        app.wait(is_so, f"{key} is on the screen")
-        took.append((key, round(time.monotonic() - began, 2)))
-        app.wait(lambda: app.read(JOURNAL) == moved(by), f"{key} is in the file")
-    print(took)
-    # it is a few tenths of a second; this is for a busy computer
-    assert all(seconds < 3 for _, seconds in took), took
-
-
-def test_what_was_selected_still_is_after_tab(apps):
-    """the blanks that Tab had put in stayed when he typed over it, in one long line"""
-    app = opened(apps, {JOURNAL: fenced("js", "let a;\n  let b;\nlet c;", before="words\n") + "- end\n"})
-    coloured(app, "let")
-    in_code(app, 3)
-    app.press("ctrl+a", "Tab", "ctrl+c")
-    app.wait(lambda: app.clipboard() == "  let a;\n    let b;\n  let c;", "the code with its new blanks")
-    app.press("Tab")
-    app.type("x")
-    has(app, ["words\n```js\nx\n```", "end"])
-    app.press("ctrl+z")
-    reads(app, fenced("js", "    let a;\n      let b;\n    let c;", before="words\n") + "- end\n")
 
 
 @pytest.mark.parametrize("keys", ["ctrl+v", "ctrl+shift+v"])

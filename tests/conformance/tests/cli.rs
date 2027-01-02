@@ -4,7 +4,7 @@ use conformance::report::Report;
 use std::path::Path;
 
 /// What the cases with these beginnings need.
-const NOT_BUILT: &[(&str, &str)] = &[];
+const NOT_BUILT: &[(&str, &str)] = &[("cli/export/live", "export live")];
 
 fn main() {
     let only: Vec<String> = std::env::args().skip(1).filter(|a| !a.starts_with('-')).collect();

@@ -1,6 +1,5 @@
 //! What is meant by a place, a selection or a word is what stood there when the hand was at it, whatever comes meanwhile.
 mod small;
-use acts::{Nest, What};
 use near::Caret;
 use small::*;
 
@@ -85,46 +84,6 @@ fn what_comes_into_a_selection_stays() {
             assert_eq!(both[0].shows(), "- z|NEW\n");
             both_hear(&mut core, 0, &mut both);
             assert_eq!(core.text(PAGE), "zNEW\n");
-        }
-    }
-}
-
-/// What his own act puts among them is selected too, as the blanks with which lines of code go further in, before the answer and after
-/// it: the next letter stands in place of all. Another's letters stay all the same.
-#[test]
-fn what_he_puts_into_a_selection_himself_is_selected() {
-    let code = |lines: &str| format!("```\n{lines}\n```");
-    let goes_in = |me: &mut Screen| {
-        let (at, anchor) = (me.caret.unwrap(), me.last.anchor.unwrap());
-        let part = me.near.part(Caret { at: at.at.min(anchor), ..at }, at.at.max(anchor)).unwrap();
-        let (spot, over) = (part.at, Some(part.letters));
-        me.wishes(What::Nest(Nest { spot, over, page: spot.page, block: spot.block, out: false }));
-    };
-    for (sign, before) in [("<a\nb|>", ""), ("<|a\nb>", ""), ("x<a\nb|>", "    x")] {
-        for answer_first in [false, true] {
-            for other in ["", "NEW"] {
-                let plain = sign.replace(['<', '>', '|'], "");
-                let source = format!("- {}\n", code(&plain).replace('\n', "\n  "));
-                let (mut core, mut both) = two(&source);
-                selects(&mut both[0], &code(sign));
-                goes_in(&mut both[0]);
-                if answer_first {
-                    both_hear(&mut core, 0, &mut both);
-                }
-                let all = if before.is_empty() { "    a\n    b" } else { "a\n    b" };
-                assert_eq!(selected(&both[0]).as_deref(), Some(all), "{sign}");
-                if !other.is_empty() {
-                    both_hear(&mut core, 0, &mut both);
-                    let at = both[1].at(&code(&format!("{before}{all}")).replace("\n    b", "\n  |  b"));
-                    both[1].goes(Some(at));
-                    both[1].writes(other);
-                    both_hear(&mut core, 1, &mut both);
-                }
-                over(&mut both[0], "z");
-                both_hear(&mut core, 0, &mut both);
-                let wanted = format!("{}\n", code(&format!("{before}z{other}")).replace('\n', "/"));
-                assert_eq!(core.text(PAGE), wanted, "{sign} {answer_first}");
-            }
         }
     }
 }

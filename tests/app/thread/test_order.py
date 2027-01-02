@@ -89,11 +89,9 @@ def test_clicks_and_keys(apps, composing, busy, refuses_after):
                 before = app.main._count("mouse")
                 app.screen.click(places[i][0] + 90 + i * 12, places[i][1])
                 app.main._given("mouse", before + 1)
-                app.press("y", "space")  # the space ends the word, if the input method has one
-                app.wait(lambda: app.main.js(ROWS)[i].rstrip().endswith("y"), "the word has ended")
-                app.main.settle()
-                app.press("shift+Home", "x", "space")
-                app.wait(lambda: app.main.js(ROWS)[i].rstrip() == "x", "one letter is left")
+                for key in ("y", "space", "shift+Home", "x", "space"):
+                    app.press(key)
+                    time.sleep(0.12)
             app.main.settle()
             text, at = ["x "] * 4, 3
             expect(app, lambda: [r.rstrip() for r in rows(app.main)], ["x"] * 4, "begun anew", 10)

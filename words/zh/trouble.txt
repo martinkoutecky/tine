@@ -68,8 +68,6 @@ diagnostic.denied = Tine 无法在此写入。请检查文件和文件夹的权�
 diagnostic.busy = 另一个程序正在使用该文件。请在那里关闭它后重试。
 # en: The graph folder is missing. Check the drive and reopen the graph.
 diagnostic.gone = 图谱文件夹不见了。请检查磁盘，然后重新打开图谱。
-# en: Tine copies the folder first and saves right after.
-diagnostic.notCopied = Tine 先复制文件夹，随后立即保存。
 # en: Tine can’t save this file. Check the drive and the folder.
 diagnostic.unsaved = Tine 无法保存此文件。请检查磁盘和文件夹。
 # en: Cancel

@@ -119,10 +119,6 @@ reference.list = ارجاع‌ها به این بلوک
 reference.write = باز کردن برای نوشتن
 # en: Shows the block by itself, with all these places under it to write in
 reference.write.how = این بلوک را جداگانه نشان می‌دهد و همهٔ این جاها را زیر آن برای نوشتن
-# en: 1 block is folded away under this one
-fold.hidden.one = ۱ بلوک زیر این بلوک جمع شده است
-# en: {n} blocks are folded away under this one
-fold.hidden.other = {n} بلوک زیر این بلوک جمع شده است
 # en: 1 place refers to this block
 reference.places.one = ۱ جا به این بلوک ارجاع داده است
 # en: {n} places refer to this block
@@ -415,5 +411,3 @@ split.isBorder = مرز {page}
 split.isSplit = بخش {n} از {all}: {page}
 # en: This window is too narrow for two splits side by side. Make it wider first.
 split.noRoom = این پنجره برای دو بخش کنار هم بیش از حد باریک است. نخست آن را پهن‌تر کنید.
-# en: Plain page
-left.plainPage = صفحهٔ ساده

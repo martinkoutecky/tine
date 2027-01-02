@@ -3,7 +3,7 @@
 export type { Between, InRow, Mouse, Says, Transfer } from "./asks";
 export { afterPaint } from "./after-paint";
 export { areSameOffers, type Offer, type StandsFor, type Section } from "./focus";
-export { fallenTurn, hasWaited, isAsideKey, isHeld, isLetter, nameOf, oneMoreTurn, pressAgain, pressedAt, timeOf, type Turn, turnNow, type Waiting as WaitingKey, wordsOf, writeIn } from "./keys";
+export { fallenTurn, hasWaited, isAsideKey, isHeld, isLetter, nameOf, oneMoreTurn, pressAgain, pressedAt, timeOf, type Turn, type Waiting as WaitingKey, wordsOf, writeIn } from "./keys";
 export type { Bar, Landing, RowOf } from "./landing";
 export { difference } from "./redraw";
 export { titleAt } from "./look";

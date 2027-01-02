@@ -1,5 +1,5 @@
 use page::{Kind, Meaning, Quiet, meaning};
-use rules::{Block, BlockId, Letters, Page, Run, Spot, Stamp};
+use rules::{Block, BlockId, Letters, Page, Run, Spot};
 use std::ops::Range;
 use std::sync::Arc;
 
@@ -78,33 +78,5 @@ impl Found {
         let depth = self.block().depth;
         let below = self.page.row()[self.position + 1..].iter().filter(|b| b.is_here());
         below.take_while(|b| b.depth >= depth).filter(|b| b.depth == depth).map(|b| b.id).collect()
-    }
-}
-
-/// Which letters stand where in the text of a block, for whoever asks at many places.
-pub(crate) struct Row {
-    runs: Vec<Run>,
-    /// Where in the text each of them begins.
-    starts: Vec<usize>,
-}
-
-impl Row {
-    pub(crate) fn of(block: &Block) -> Self {
-        let runs = block.letters(0..block.text().len());
-        let starts = runs.iter().scan(0, |at, run| Some(std::mem::replace(at, *at + run.len as usize)));
-        Row { starts: starts.collect(), runs }
-    }
-    /// The letter in front of a point of the text; `None` at its start.
-    pub(crate) fn behind(&self, at: usize) -> Option<Stamp> {
-        self.letters(at.checked_sub(1)?..at).first().map(|r| r.first)
-    }
-    pub(crate) fn letters(&self, part: Range<usize>) -> Vec<Run> {
-        let first = self.starts.partition_point(|start| *start <= part.start).saturating_sub(1);
-        let here = self.starts[first..].iter().zip(&self.runs[first..]).take_while(|(start, _)| **start < part.end);
-        let common = |(start, run): (&usize, &Run)| {
-            let (from, to) = (part.start.max(*start), part.end.min(start + run.len as usize));
-            (from < to).then(|| Run::new(run.first.plus((from - start) as u32), (to - from) as u32))
-        };
-        here.filter_map(common).collect()
     }
 }

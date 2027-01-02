@@ -5,7 +5,7 @@ use super::blocks::{Add, BlockShow, Delete, Edit, Embed, Move, PropRemove, PropS
 use super::desk::{Desk, PATIENCE, Result, but_done, not_in_file, refusal, uncertain};
 use super::given::Words;
 use super::pages::{Journal, PageCreate, PageCurrent, PageDelete, PageRename, PageShow, Pages};
-use super::publishing::{ExportLive, ExportQuery, ExportStatic};
+use super::publishing::{ExportQuery, ExportStatic};
 use super::runs::{RunBegin, RunEnd, RunRevert, RunShow, alone};
 use crate::report::{self, Printed, Recorded};
 use crate::wire::{Asked, Begun, Failure};
@@ -156,7 +156,7 @@ macro_rules! all {
 all! {
     Reads { Status, Doctor, PageShow, PageCurrent, Journal, BlockShow, Pages, Search, Refs, Query }
     Wishes { PageCreate, PageRename, PageDelete, Ref, Embed, Add, Edit, PropSet, PropRemove, Move, Delete }
-    Outside { RunBegin, RunShow, RunEnd, RunRevert, ExportStatic, ExportLive, ExportQuery }
+    Outside { RunBegin, RunShow, RunEnd, RunRevert, ExportStatic, ExportQuery }
 }
 
 /// A command in the list, before anything was given to it.

@@ -1,7 +1,7 @@
 /* the head of a query, in the place of its words or under them */
 .query { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; line-height: 20px; font-size: var(--less); }
 .query-name { padding: 0; font-weight: 600; }
-.query > .bare { padding: 0 5px; font-size: 0.1em; color: transparent; }
+.query > .bare { padding: 0 5px; font-size: 0; }
 .query > .bare::before { content: attr(data-number); font-size: var(--tiny); color: var(--faint); }
 .query > .none { padding: 0; }
 .query > .elsewhere { color: var(--link); }

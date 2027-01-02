@@ -26,8 +26,6 @@ fn labels() -> PrintLabels {
         answer: facts::AnswerLabels {
             pages: "Pages".into(),
             blocks: "Blocks".into(),
-            count_one: "1 result".into(),
-            count_other: "{n} results".into(),
             sampled: "{n} of {of}".into(),
             not_counted: "not counted: {n}".into(),
             too_many: "More queries".into(),
@@ -35,8 +33,6 @@ fn labels() -> PrintLabels {
             not_run_why: BTreeMap::new(),
             left_out_why: BTreeMap::new(),
             filter_off: "Filter off.".into(),
-            digits: "0123456789".into(),
-            thousands: ",".into(),
         },
         box_names: BTreeMap::new(),
         fields: BTreeMap::new(),

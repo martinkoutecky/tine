@@ -27,18 +27,6 @@ command! {
 }
 
 command! {
-    ExportLive "export live [GRAPH] --output FOLDER [--name NAME] [--all-pages] [--no-comments] [--attachment-limit-mib N]":
-        "the same, and from a web host its readers get a Tine in which they can read, search and run your queries" {
-        graph: GraphNext,
-        output: Folder = "where to? --output FOLDER",
-        name: Option<String>,
-        all_pages: AllPages,
-        no_comments: NoComments,
-        limit: LimitMib,
-    }
-}
-
-command! {
     ExportQuery "export query [GRAPH] ((ID)) | --query TEXT --name NAME | --page PAGE [--name NAME] [--force] [--no-comments] [--show-query]":
         "the pages a query finds as a website in published-queries/NAME of the graph; --force: replace it; --show-query: its readers see the query" {
         graph: GraphNext,
@@ -80,25 +68,10 @@ impl Said for Exported {
     }
 }
 
-impl Outside for ExportLive {
-    type Answer = Exported;
-
-    fn answer(&self, desk: &mut Desk, _: &mut dyn FnMut(Begun)) -> Result<Exported> {
-        let ExportLive { graph, output, name, all_pages, no_comments, limit } = self.clone();
-        ExportStatic { graph, output, name, all_pages, no_comments, limit }.publishes(desk, true)
-    }
-}
-
 impl Outside for ExportStatic {
     type Answer = Exported;
 
     fn answer(&self, desk: &mut Desk, _: &mut dyn FnMut(Begun)) -> Result<Exported> {
-        self.publishes(desk, false)
-    }
-}
-
-impl ExportStatic {
-    fn publishes(&self, desk: &Desk, is_live: bool) -> Result<Exported> {
         let of_graph = desk.folder.file_name().map_or("graph".into(), |name| name.to_string_lossy().into_owned());
         desk.publishes(|_| {
             Ok(Publishing {
@@ -108,7 +81,6 @@ impl ExportStatic {
                 name: self.name.clone().unwrap_or_else(|| of_graph.clone()),
                 comments: !self.no_comments.0,
                 query: None,
-                is_live,
                 most: self.limit.0.unwrap_or(USUAL_MOST),
                 language: system_language(),
             })
@@ -157,7 +129,6 @@ impl Outside for ExportQuery {
                 name: name.ok_or_else(|| bad(words::publish_cli_no_name()))?,
                 comments: !self.no_comments.0,
                 query: query.filter(|_| self.show_query.0),
-                is_live: true,
                 most: self.limit.0.unwrap_or(USUAL_MOST),
                 language: system_language(),
             })

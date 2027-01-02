@@ -175,16 +175,10 @@ impl Near {
         self.chosen_in.retain(|_, n| !gone_set.contains(n));
         self.inside.retain(|_, (n, _)| n.is_none_or(|n| !gone_set.contains(&n)));
         self.finding.without(&gone);
+        self.let_go();
     }
-    /// The pages the core is to be asked to `listen` for, in place of those before. Ask again whenever something was wished, heard,
-    /// shown or hidden. All others are let go here and nowhere else: the core sends a page only to who did not follow it before,
-    /// so one that was let go without its knowledge would never come again.
-    pub fn follows(&mut self) -> Vec<PageId> {
-        let pages = self.pages();
-        self.let_go(&pages);
-        pages
-    }
-    /// Those shown, and those with something unanswered. What was shown first comes first, and so does today: each is drawn
+    /// All pages the core has to be asked to `listen` for: those shown, and those with something unanswered. Ask again
+    /// whenever something was wished, heard, shown or hidden. What was shown first comes first, and so does today: each is drawn
     /// when it comes, and an older day alone in the window would be seen before it.
     pub fn pages(&self) -> Vec<PageId> {
         let shown = self.sections.values().flat_map(|s| s.left.iter().copied().chain([s.page]));
@@ -204,13 +198,6 @@ impl Near {
         match news {
             News::Page(news) => self.hear_page(news),
             News::Accepted(mut news) => {
-                if let Left::At(spot) = news.cursor
-                    && self.my_number(news.answers).is_some()
-                {
-                    let block = spot.block;
-                    shown.behind =
-                        Some(Stamped { section: 0, block, spot, letters: None, is_before: false, waited: None });
-                }
                 if undone.as_ref().is_some_and(|u| u.is_late) {
                     news.cursor = Left::Stays; // he writes elsewhere by now (W6)
                 }
@@ -281,7 +268,6 @@ impl Near {
             | News::WouldDelete { .. }
             | News::WouldRestore { .. }
             | News::RestoreCut(_)
-            | News::FirstCopy(_)
             | News::OldTexts { .. }
             | News::OldText { .. }
             | News::Emptied { .. }
@@ -290,6 +276,7 @@ impl Near {
             | News::FileStays { .. }
             | News::FromTrash { .. } => {}
         }
+        self.let_go();
         let answers_stand = undone.is_none();
         let undone = undone.or_else(|| self.comes_back(&mut shown));
         let mut shown = self.draw(shown);
@@ -623,8 +610,7 @@ impl Near {
         let Some((_, said)) = self.drawn(to.section, to.block) else { return self.nothing() };
         let submit = self.goes(Some(to), now);
         let (at, anchor) = (to.place(), OnScreen::of(anchor));
-        let runs = said.letters(at.min(anchor)..at.max(anchor));
-        self.picked = Some(Picked::new(Some(&said), runs, at < anchor));
+        self.picked = Some(Picked { runs: said.letters(at.min(anchor)..at.max(anchor)), is_before: at < anchor });
         Done { submit, shown: self.draw(Shown::default()) }
     }
 
@@ -647,9 +633,7 @@ impl Near {
         let section = section.unwrap_or(place.section);
         let to = self.is_now(section, place, in_turn)?;
         let submit = self.moved(Some((section, to, to.block)), now);
-        let said = self.drawn(section, to.block).map(|(_, said)| said);
-        let letters = place.letters.as_ref().map(|l| l.runs.clone());
-        self.picked = letters.map(|runs| Picked::new(said.as_deref(), runs, place.is_before));
+        self.picked = place.letters.as_ref().map(|l| Picked { runs: l.runs.clone(), is_before: place.is_before });
         Some(Done { submit, shown: self.draw(Shown::default()) })
     }
     fn is_now(&mut self, section: u32, place: &Stamped, in_turn: bool) -> Option<Spot> {
@@ -1298,12 +1282,6 @@ impl Near {
             shown.rows.extend(self.redraw());
         }
         shown.embeds |= self.embeds_anew();
-        if let (Some(cursor), Some(mut picked)) = (self.cursor, self.picked.take()) {
-            if let Some((_, said)) = self.drawn(cursor.section, cursor.row) {
-                picked.takes_his_own(&said, self.stamps.rest().first.writer());
-            }
-            self.picked = Some(picked);
-        }
         shown.caret = self.cursor.and_then(|c| self.caret(c));
         shown.anchor = shown.caret.and_then(|at| {
             let part = self.drawn(at.section, at.block)?.1.place_of(&self.picked.as_ref()?.runs)?;
@@ -1347,8 +1325,8 @@ impl Near {
     }
 
     /// Pages of which nothing is shown or unanswered (W7).
-    fn let_go(&mut self, wanted: &[PageId]) {
-        let wanted: HashSet<PageId> = wanted.iter().copied().collect();
+    fn let_go(&mut self) {
+        let wanted: HashSet<PageId> = self.pages().into_iter().collect();
         let gone: Vec<PageId> = self.held.shown.iter().map(|p| p.id).filter(|p| !wanted.contains(p)).collect();
         if gone.is_empty() {
             return;

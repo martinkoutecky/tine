@@ -5,7 +5,6 @@
 - `TINE_TEST_LAST_GRAPH_HELD=/path`: which graph was used last is not written into the settings of the device until there is a file at that path.
 - `TINE_TEST_SAVE_MS=2000`: carrying out an errand takes so much longer, between the temporary file being written and flushed (it lies in `logseq/.tine-tmp/`) and the swap with the file; nothing else waits for it.
 - `TINE_TEST_YOUNG_MS=2000`: what was typed is young for so long, and not for ten minutes (design/14, T6): a file of another program that lacks older words takes them away.
-- `TINE_TEST_COPY=no`: a graph that is opened for the first time is not copied before the first write, also by a build for users. `TINE_TEST_COPY_MS=300`: each file of that copy takes so much longer. `TINE_TEST_COPY_ROOM=1000`: the drive has so many bytes free for it.
 - `TINE_TEST_FAULT=%`: a wish that contains this word breaks the core down (a panic), as a fault of ours would.
 - `TINE_TEST_FAULT_ASKED=word`: the same for a question; there it costs this answer alone.
 - `TINE_TEST_HELD_ASKED=word:/path` logs "trial: asked" for a matching question and pauses the answering thread until the path exists.

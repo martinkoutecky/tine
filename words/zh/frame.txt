@@ -119,10 +119,6 @@ reference.list = 指向此块的引用
 reference.write = 打开以编辑
 # en: Shows the block by itself, with all these places under it to write in
 reference.write.how = 单独显示此块，所有引用处列在下方，可直接编辑
-# en: 1 block is folded away under this one
-fold.hidden.one = 此块下折叠了 1 个块
-# en: {n} blocks are folded away under this one
-fold.hidden.other = 此块下折叠了 {n} 个块
 # en: 1 place refers to this block
 reference.places.one = 有 1 处引用指向此块
 # en: {n} places refer to this block
@@ -415,5 +411,3 @@ split.isBorder = {page} 的边界
 split.isSplit = 分栏 {n}/{all}：{page}
 # en: This window is too narrow for two splits side by side. Make it wider first.
 split.noRoom = 此窗口太窄，无法并排放下两个分栏。请先把窗口拉宽。
-# en: Plain page
-left.plainPage = 普通页面

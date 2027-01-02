@@ -1,8 +1,8 @@
 // What the window begins with: the core, the surface, the frame, and what is told. Its look is in `shell.tsx`. design/17-shell.md
 import "./common.css"; // first: what a part says of itself comes after it
-import { createEffect, createMemo, createRoot, on } from "solid-js";
+import { createEffect, createRoot, on } from "solid-js";
 import { render } from "solid-js/web";
-import { type BlockId, connect, installedFonts, isPublished, whenNotCopied, type PageId, type PageName, type Waiting } from "../channel";
+import { type BlockId, connect, installedFonts, whenNotCopied, type PageId, type PageName, type Waiting } from "../channel";
 import { type Aim, type Around, type Column, type Link, listensToHand, nameOf, pageName, type Point, said, start, takesKeys, titleAt, whyReadOnly, Window } from "../surface";
 import { codeOf, isMirrored, langTag, type Language, say, sayCount, sayList, speakIn } from "../speech";
 import { isInTable } from "./answer-table";
@@ -53,7 +53,6 @@ import { openWorked } from "./worked";
 import { recentPages } from "./recent";
 import { askAboutNames, writtenTitle } from "./renaming";
 import { takeCaptureKey } from "./settings/capture-key";
-import { takeTray } from "./settings/tray";
 import { settingsOf } from "./settings/in-force";
 import { Shell } from "./shell";
 import { slots } from "./slots";
@@ -90,8 +89,6 @@ const notices = new Notices(kept, {
   undelete: (page) => core.tell({ Undelete: page }),
   restore: (backup) => askToRestore(frame, backup),
   leaveRestoreCut: () => core.tell("LeaveRestoreCut"),
-  leaveFirstCopy: () => core.tell("LeaveFirstCopy"),
-  showBackups: () => core.tell("ShowBackups"),
   takeBack: (step) => hand.here().column.wish({ OfCore: { Undo: { page: null, step } } }),
   whenLinksLead: (ids, does) =>
     core.ask({ Quotes: { ids: [...ids] } }, ids.length, (answer) => {
@@ -121,7 +118,6 @@ const { recent, favourites, leads } = createRoot(() => {
 const endings = createRoot(() => endingsDrawn(core, () => device.short_names));
 
 takeCaptureKey(core.opening.capture_key);
-takeTray(core.opening.tray, notices);
 
 const goToPage = async (page: PageId, block: BlockId): Promise<void> => frame.goToBlock(await window.nameOf(page, window.signal), block, "here");
 
@@ -142,8 +138,6 @@ const around: Around = {
   boxShown: () => box?.shown(),
   slip: (slip) => box?.hears(slip),
   captureKey: (now) => void takeCaptureKey(now),
-  tray: (now) => takeTray(now, notices),
-  hide: () => (mustBeSeen() ? notices.put("hide", say("tray.notHidden"), { passes: "withAPress" }) : core.tell("MayBeHidden")),
   settled: (pages) => pages.forEach((page) => notices.away(`title ${page}`)),
   elsewhere: (pages, changed = []) => void elsewhere(pages.filter((page) => !changed.some(([on, block]) => on === page && isInTable(page, block)))),
   unsaved: (pages) => notices.unsaved(pages),
@@ -153,7 +147,6 @@ const around: Around = {
   shelves: hearShelves,
   wouldRestore: hearWouldRestore,
   restoreCut: (cut) => notices.restoreCut(cut),
-  firstCopy: (stands) => notices.firstCopy(stands),
   oldTexts: hearOldTexts,
   oldText: hearOldText,
   emptied: (how) => hearEmptied(frame, how, (what) => notices.put("emptied", what)),
@@ -263,7 +256,7 @@ const around: Around = {
   pins: () => (!device.pins_parents ? 0 : frame.narrow() ? 3 : 10),
   open: (column, block, by) => frame.zoom(column, block, howOf(by)),
   way: (column, section, page, way) => wayTo(frame, all, column, section, page, way),
-  offers: (page) => [...(isPublished ? [] : signsAtTitle(page, all)), ...signsOf(page, all), offerToCarry(frame, page)].filter((one) => one !== null),
+  offers: (page) => [...signsAtTitle(page, all), ...signsOf(page, all), offerToCarry(frame, page)].filter((one) => one !== null),
   title: (_, section, page, end) => writtenTitle(frame, section, page, end),
   openedAsBefore: (page) => notices.put("openedAsBefore", say("notice.openedAsBefore", { page: said(page) })),
   noFile: (page) => notices.put("noFile", say("notice.noFile", { page: said(page) }), { passes: "soon" }),
@@ -289,7 +282,7 @@ const around: Around = {
   },
   // where one writes, Tab never leaves the text, also when it means nothing: the next letters would be lost
   key: (name, column) => all.key(name, column) || (/^(shift\+)?tab$/.test(name) && !!column.cursorNow),
-  drawSlot: (column) => slots(core, (under, box) => drawTree(frame, core, under, box), (_, box, by) => drawUpcoming(frame, core, box, frame.boxIn(column, by.place())), {
+  drawSlot: slots(core, (under, box) => drawTree(frame, core, under, box), (_, box) => drawUpcoming(frame, core, box), {
     quotes,
     act: (what, { page, block, print }) => void window.wish(what, { Words: { page, blocks: [{ block, print }] } }, null, null),
   }),
@@ -467,9 +460,6 @@ core.onPrintOutcome((_, outcome) => {
   else if (outcome === "NotThere") notices.put("print", say("print.notThere"));
   else if (typeof outcome === "object" && "Failed" in outcome) notices.put("print", say("print.failed", { why: outcome.Failed }));
 });
-/** A question is open, or something is said that doesn't go by itself: no window that has it is hidden, and one that gets it comes back. */
-const mustBeSeen = createRoot(() => createMemo(() => layers().some((l) => l.kind === "dialog" && !l.givesWay) || notices.list.some((n) => !n.passes && !n.waits)));
-if (!box) createRoot(() => createEffect(() => mustBeSeen() && core.tell("MustBeSeen")));
 middleButtonPastesOnlyInText();
 markLinks(core);
 nothingOpensByADrop();

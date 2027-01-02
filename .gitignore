@@ -6,8 +6,6 @@ scratch/
 # made by bin/make
 ui/src/surface/near/near.js
 ui/src/surface/near/near_bg.wasm
-ui/src/channel/live/made/reader.js
-ui/src/channel/live/made/reader_bg.wasm
 # Tauri writes it where one builds for a Mac
 app/gen/
 __pycache__/

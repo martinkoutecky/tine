@@ -27,11 +27,6 @@ pub struct SiteWords {
     pub too_large: String,
     /// In the place of a query that the live site can't ask without telling something that the plain page doesn't.
     pub answer_there: String,
-    /// Leads from each plain page to the same place in the live site.
-    pub live: String,
-    /// In the live site until it is there, which may be never, and the link to the plain pages behind it.
-    pub live_waits: String,
-    pub plain: String,
 }
 
 /// What becomes of a file that lies beside the notes.
@@ -60,8 +55,6 @@ pub struct Drawn {
     pub too_large: Vec<String>,
     /// The same again, for a program.
     pub material: Material,
-    /// The site needs what `FORMULAS` holds.
-    pub has_formulas: bool,
 }
 
 pub struct Site<'a> {
@@ -75,8 +68,6 @@ pub struct Site<'a> {
     pub query: Option<&'a str>,
     /// There is one of his own beside ours.
     pub has_own_style: bool,
-    /// The page of the live site, from the top, if there is one.
-    pub live: Option<&'a str>,
 }
 
 pub const STYLE: &str = "style.css";
@@ -84,16 +75,9 @@ pub const OWN_STYLE: &str = "export.css";
 const FIRST: &str = "index.html";
 const JOURNALS: &str = "journals.html";
 const PAGES: &str = "pages.html";
-/// No script (`file`), whatever a browser might find in a page; nor may one page stand in another, or send something anywhere.
-const ONLY_TO_READ: &str = "object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'";
-
-/// The one script of the plain pages, in those with formulas: it draws them with what lies in this folder of the site.
-/// A browser runs it by its hash alone, and lets it bring in that; where none runs, one reads the TeX.
-pub const FORMULAS: &str = "live/formulas/";
-const DRAWS_FORMULAS: &str = include_str!("formulas.js");
-/// As `html.rs` writes it, and no text of a page can.
-const HAS_FORMULA: &str = "class=\"formula\" data-tex=\"";
-const ITS_HASH: &str = "sha256-d3QEkyFzxoT5woWB+/3hCOa0FXi7bEKWc3cn4qt5eIU=";
+/// No script, whatever a browser might find in a page; nor may one page stand in another, or send something anywhere.
+const ONLY_TO_READ: &str =
+    "script-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'";
 
 /// Where things are in the site, as seen from one of its files.
 pub(crate) struct Addresses<'a> {
@@ -186,7 +170,7 @@ impl Addresses<'_> {
 }
 
 /// By what a block is found on its page: its `id::` if links to that lead here, else the place where it stands.
-pub fn sign_of(graph: &Snapshot, page: &Page, at: usize) -> String {
+pub(crate) fn sign_of(graph: &Snapshot, page: &Page, at: usize) -> String {
     let block = &page.row()[at];
     let given = page::meaning(block, page.kind()).id().filter(GivenId::is_usual);
     let leads_here = |id: &GivenId| graph.directory.who_has(id, &graph.pages) == Answer::Is(Some((page.id, block.id)));
@@ -291,27 +275,23 @@ impl Site<'_> {
         let nobody_stops = &Stop::when_all(std::iter::empty());
         lists.follow(graph, nobody_stops);
         lists.follow_heads(graph, nobody_stops, &mut |_| ());
-        let (mut too_large, mut has_formulas) = (Vec::new(), false);
+        let mut too_large = Vec::new();
         let mut gathering = Gathering::new(graph, &below);
 
         for (id, called) in pages {
             let page = graph.pages.get(*id).expect("it is published");
             let text = self.page(page, &mut lists, &below);
             gathering.page(page, called, &files[id], text.as_deref());
-            has_formulas |= text.as_ref().is_some_and(|text| text.contains(HAS_FORMULA));
             if text.is_none() {
                 too_large.push(called.clone());
             }
-            put(&files[id], self.file(called, &files[id], &below, &text.unwrap_or_else(|| self.not_drawn(called))))?;
+            put(&files[id], self.file(called, &below, &text.unwrap_or_else(|| self.not_drawn(called))))?;
         }
         if !days.is_empty() {
-            put(
-                JOURNALS,
-                self.file(&self.words.journals, JOURNALS, &top, &self.list(&self.words.journals, &days, &top)),
-            )?;
+            put(JOURNALS, self.file(&self.words.journals, &top, &self.list(&self.words.journals, &days, &top)))?;
         }
         if !others.is_empty() {
-            put(PAGES, self.file(&self.words.pages, PAGES, &top, &self.list(&self.words.pages, &others, &top)))?;
+            put(PAGES, self.file(&self.words.pages, &top, &self.list(&self.words.pages, &others, &top)))?;
         }
         let home = self.publication.home.and_then(|home| graph.pages.get(home));
         // of one page alone there is no list to choose from
@@ -324,13 +304,13 @@ impl Site<'_> {
                 .map(|(title, those)| self.list(title, those, &top))
                 .collect()
         });
-        put(FIRST, self.file("", "", &top, &(self.asked() + &first)))?;
+        put(FIRST, self.file("", &top, &(self.asked() + &first)))?;
 
         let (mut material, drawings) = gathering.finish(!days.is_empty(), &self.words.answer_there);
         let place = |page: &PageId| pages.iter().position(|(one, _)| one == page);
         material.home = self.publication.home.as_ref().and_then(place);
         material.favourites = self.publication.favourites.iter().filter_map(place).collect();
-        let mut drawn = Drawn { too_large, material, has_formulas, ..Drawn::default() };
+        let mut drawn = Drawn { too_large, material, ..Drawn::default() };
         for (file, attached) in attached.into_inner().known {
             match attached {
                 Attached::At(way) if !shown.contains(&in_address(&way)) => {}
@@ -417,27 +397,11 @@ impl Site<'_> {
         nav
     }
 
-    /// The live site's page, as the window's build has made it, with the words of this site.
-    pub fn live_page(&self, made: &str) -> String {
-        let words = [("{title}", self.name), ("{waits}", &self.words.live_waits), ("{plain}", &self.words.plain)];
-        words.iter().fold(made.to_owned(), |page, (place, words)| page.replacen(place, &escape(words, false), 1))
-    }
-
-    /// A whole file. `title` and `way`: nothing for the first page, which is called as the site.
-    fn file(&self, title: &str, way: &str, addresses: &Addresses<'_>, text: &str) -> String {
+    /// A whole file. `title`: nothing for the first page, which is called as the site.
+    fn file(&self, title: &str, addresses: &Addresses<'_>, text: &str) -> String {
         let site = escape(self.name, false);
         let Addresses { up, nav, .. } = addresses;
         let title = if title.is_empty() { site } else { format!("{} – {site}", escape(title, false)) };
-        let live = self.live.map_or_else(String::new, |live| {
-            let words = escape(&self.words.live, false);
-            format!("<a class=\"live\" href=\"{up}{live}#{}\">{words}</a>\n", in_address(way))
-        });
-        let (runs, formulas) = if self.live.is_some() && text.contains(HAS_FORMULA) {
-            let script = format!("<script data-from=\"{up}{FORMULAS}\">{DRAWS_FORMULAS}</script>\n");
-            (format!("'{ITS_HASH}' 'strict-dynamic'"), script)
-        } else {
-            ("'none'".to_owned(), String::new())
-        };
         // the last, so that it can change whatever ours says
         let own = if self.has_own_style {
             format!("<link rel=\"stylesheet\" href=\"{up}{OWN_STYLE}\">\n")
@@ -446,10 +410,10 @@ impl Site<'_> {
         };
         format!(
             "<!DOCTYPE html>\n<html>\n<head>\n<meta charset=\"utf-8\">\n\
-             <meta http-equiv=\"Content-Security-Policy\" content=\"script-src {runs}; {ONLY_TO_READ}\">\n\
+             <meta http-equiv=\"Content-Security-Policy\" content=\"{ONLY_TO_READ}\">\n\
              <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n\
              <title>{title}</title>\n<link rel=\"stylesheet\" href=\"{up}{STYLE}\">\n{own}</head>\n\
-             <body class=\"print-sheet site\">\n<nav>\n{nav}{live}</nav>\n<main>\n{text}</main>\n{formulas}</body>\n</html>\n"
+             <body class=\"print-sheet site\">\n<nav>\n{nav}</nav>\n<main>\n{text}</main>\n</body>\n</html>\n"
         )
     }
 }

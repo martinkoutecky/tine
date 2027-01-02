@@ -68,8 +68,6 @@ diagnostic.denied = Tine نمی‌تواند اینجا بنویسد. دسترس
 diagnostic.busy = برنامهٔ دیگری از فایل استفاده می‌کند. آن را آنجا ببندید و دوباره تلاش کنید.
 # en: The graph folder is missing. Check the drive and reopen the graph.
 diagnostic.gone = پوشهٔ گراف پیدا نیست. دیسک را بررسی کنید و گراف را دوباره باز کنید.
-# en: Tine copies the folder first and saves right after.
-diagnostic.notCopied = Tine اول از پوشه رونوشت می‌گیرد و بلافاصله بعد ذخیره می‌کند.
 # en: Tine can’t save this file. Check the drive and the folder.
 diagnostic.unsaved = Tine نمی‌تواند این فایل را ذخیره کند. دیسک و پوشه را بررسی کنید.
 # en: Cancel

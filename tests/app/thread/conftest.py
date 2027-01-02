@@ -4,9 +4,6 @@ import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import offers, tinekit
-from app import Home
-
-Home.told = {"TINE_TEST_COPY": "no"}  # of each new graph, before the first write: only test_first_copy.py is about that
 
 
 def pytest_configure(config):

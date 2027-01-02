@@ -30,7 +30,7 @@ pub(crate) struct Graph<S> {
     /// bring here, are not taken for this one's.
     pub(crate) mark: String,
     /// The log this process began under: its half-written files are its own.
-    pub(crate) session: u32,
+    session: u32,
     ways: OnceLock<Ways>,
     /// Folders whose names this process has flushed.
     lasting: Mutex<BTreeSet<PathBuf>>,
@@ -85,7 +85,8 @@ impl<S: System> Graph<S> {
 
     /// Before anything is written into the graph: Tine's own folder in it, the graph's id, and nobody's half files.
     /// Nothing of this has to work: a graph that can't be written to can still be read.
-    pub(crate) fn settle(&self, parts: &[PathBuf], known_id: Option<String>) {
+    pub(crate) fn settle(&mut self, session: u32, parts: &[PathBuf], known_id: Option<String>) {
+        self.session = session;
         // Not flushed here: opening does not wait for the drive (`are_lasting`).
         for folder in [Path::new("logseq"), Path::new(TEMPS)] {
             drop(self.inside.make_folder(folder));

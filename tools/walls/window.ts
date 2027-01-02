@@ -43,13 +43,10 @@ const COLOUR = new RegExp(
 /** What is drawn in a picture is black, as only its shape is used. */
 const INK = /%23(?!0{3,8}\b)[0-9a-f]{3,8}\b/i;
 const SIZE = /\b(font|font-size|border-(?:[\w-]+-)?radius)\s*:[^;{}]*?(?<![\w.])(?!0[a-z]*(?![\w.]))[\d.]+(px|rem)\b[^;{}]*/g;
-/** Letters of no size end the process of the page, where WebKit takes them from Droid Sans Fallback: any Chinese page on a
- *  Debian with no other font for it. What is not to be seen gets tiny letters and a clear colour. */
-const NO_LETTERS = /(?<![\w-])font-size\s*:\s*0(?![\d.])[a-z%]*/g;
-/** A size that has no name, or of nothing, with its line. */
+/** A size that has no name, with its line. */
 function* sizesIn(css: string): Generator<{ readonly line: number; readonly what: string }> {
   const bare = css.replace(/\/\*[^]*?\*\//g, (left) => left.replace(/[^\n]/g, " "));
-  for (const m of [...bare.matchAll(SIZE), ...bare.matchAll(NO_LETTERS)]) yield { line: bare.slice(0, m.index).split("\n").length, what: m[0].slice(0, 70) };
+  for (const m of bare.matchAll(SIZE)) yield { line: bare.slice(0, m.index).split("\n").length, what: m[0].slice(0, 70) };
 }
 /** The first colour in the declarations of a text of styles, with its line. */
 function* coloursIn(css: string): Generator<{ readonly line: number; readonly what: string }> {
@@ -68,14 +65,7 @@ function* valuesIn(css: string, look: string): Generator<{ readonly line: number
   for (const m of bare.matchAll(/(?<![\w-])(--[\w-]+)\s*:/g)) if (its.has(m[1]!) && !free.has(m[1]!)) yield { line: bare.slice(0, m.index).split("\n").length, what: m[1]! };
 }
 
-export const isMade = (path: string): boolean => /^ui\/src\/(channel\/generated|speech\/generated|surface\/near|channel\/live\/made)\//.test(path);
-
-/** What `attr(…)` reads in a sheet and the list of its side does not name (glass.css says why), with its line. */
-function* forgottenIn(root: string, path: string, css: string): Generator<{ readonly line: number; readonly what: string }> {
-  const bare = css.replace(/\/\*[^]*?\*\//g, (left) => left.replace(/[^\n]/g, " "));
-  const list = path.startsWith("ui/src/surface/") ? "ui/src/surface/glass/glass.css" : "ui/src/shell/common.css";
-  for (const m of bare.matchAll(/\battr\(\s*([\w-]+)/g)) if (!readFileSync(join(root, list), "utf8").includes(`:host([${m[1]}])`)) yield { line: bare.slice(0, m.index).split("\n").length, what: m[0] + ")" };
-}
+export const isMade = (path: string): boolean => /^ui\/src\/(channel\/generated|speech\/generated|surface\/near)\//.test(path);
 
 export function checkWindow(root: string, paths: string[], directions: Directions): WindowResult {
   const result: WindowResult = { refusals: [], publicText: "", lines: new Map() };
@@ -85,7 +75,6 @@ export function checkWindow(root: string, paths: string[], directions: Direction
     const css = readFileSync(join(root, p), "utf8");
     for (const { line, what } of sheetOf(root, join(root, p), css, parts).wrong) result.refusals.push({ file: p, line, rule: "own", what });
     for (const { line, what } of valuesIn(css, look)) result.refusals.push({ file: p, line, rule: "value", what });
-    for (const { line, what } of forgottenIn(root, p, css)) result.refusals.push({ file: p, line, rule: "kept", what });
   }
   for (const p of mine) {
     if (/\.(ts|tsx|css)$/.test(p) && !/\.test\.tsx?$/.test(p)) result.lines.set(p, countLines(readFileSync(join(root, p), "utf8")));

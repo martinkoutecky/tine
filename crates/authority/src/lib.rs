@@ -13,7 +13,6 @@ mod come_back;
 mod deletion;
 mod errands;
 mod files;
-mod first_copy;
 mod history;
 mod kept;
 mod listeners;
@@ -40,7 +39,7 @@ mod wishes;
 pub use acts::{
     Accepted, Add, Answers, ArrangeToday, Attach, Attached, BackupId, BackupIs, BackupList, BackupSeen, Capture, Carry,
     Cause, Check, Clash, Clip, Compared, Complete, CreatePage, Cursor, Cut, Cycle, DayStayed, Delete, DeletePage,
-    Enter, EnterInText, Erase, Expects, FirstCopy, Fold, Format, FromDays, GiveId, Given, Hello, Indent, Instead, Join,
+    Enter, EnterInText, Erase, Expects, Fold, Format, FromDays, GiveId, Given, Hello, Indent, Instead, Join,
     KeepSearch, KeptId, KeptText, Leave, MayChange, Move, Nest, NewDate, News, NoColumnName, Number, OfCore, OldText,
     OldTextSeen, Outdent, PageNews, Paste, PasteAt, Press, PutBack, PutTitleBack, Reason, Refused, RemovePicture,
     RenamePage, Restore, RestoreCut, Retitle, Rewrite, Seen, Sender, Set, SetDate, SetProperty, SetState, Shelf, Shift,

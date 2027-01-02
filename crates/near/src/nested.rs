@@ -455,15 +455,11 @@ impl Near {
         let is_in_place = own != Some(row.block) && self.is_alone(row.block) && !under.is_empty();
         let deeper = if is_in_place { depth } else { depth + 1 };
         under.iter_mut().for_each(|l| l.depth += deeper);
-        let embedded: u32 = under.iter().map(|l| u32::from(l.state == RowState::Block) + l.hidden).sum();
-        // the one embedded block is none of those under it: also while one writes here, and it stands below
-        let itself = u32::from(self.is_alone(row.block) && embedded > 0);
-        let hidden = if is_folded { row.hidden + embedded - itself } else { 0 };
         let has_children = row.has_children || under.len() > usize::from(is_in_place);
         let mut under = under.into_iter();
         let first = if is_in_place { under.next().unwrap_or(row) } else { row };
         let has_children = has_children || first.has_children;
-        all.push(Line { has_children, folded: has_children && is_folded, hidden, ..first });
+        all.push(Line { has_children, folded: has_children && is_folded, ..first });
         if !is_folded {
             all.extend(under);
         }
@@ -548,7 +544,6 @@ impl Near {
             state: RowState::Removed,
             folded: false,
             has_children: false,
-            hidden: 0,
             holder: None,
             ends: None,
             number: None,
@@ -565,15 +560,9 @@ impl Near {
     /// Are they others than last time?
     pub(crate) fn embeds_anew(&mut self) -> bool {
         let embed = |(number, section): (&u32, &Section)| {
-            let Holder { section: around, block, by } = section.holder.as_ref()?;
-            let holder = Holding { section: *around, block: *block };
-            let nth = match by {
-                By::Text { nth, .. } => Some(*nth),
-                By::Told(_) => None,
-            };
+            section.holder.as_ref()?;
             let within = self.way_out(*number).last()?.0;
-            let told = self.told_around(*number);
-            Some(Embed { section: *number, within, told, holder, nth, page: self.page(*number)? })
+            Some(Embed { section: *number, within, told: self.told_around(*number), page: self.page(*number)? })
         };
         let now: Vec<Embed> = self.sections.iter().filter_map(embed).collect();
         let is_new = now != self.embeds;

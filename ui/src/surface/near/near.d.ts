@@ -1,4 +1,4 @@
-import type { Arrow, Begun, Block, BlockId, Brought, Caret, Change, Child, Children, CodeHere, Copied, Day, Direction, Done, Embed, Expects, Fold, Folding, Given, GivenId, Grid, Hello, Holding, Language, Letters, Look, LookChange, Looks, Mark, Match, Matches, Moment, Name, OwnTemplate, Page, PageId, PageName, Part, Paste, Pastes, Planned, Print, PropertyName, QueryRow, QueryText, Row, Search, SearchFor, Section, SectionPage, Seen, Set, Setting, Settings, Shape, Show, Shown, Slot, Sought, Source, Stamp, Stamped, Submission, Take, TodaySection, Type, Waiting, Waypoint, Web, What, Written } from "../../channel/generated/types";
+import type { About, Above, Accepted, Add, Alternative, Answer, AnswerLabels, AnswerLook, Answers, Area, Around, ArrangeToday, Arranged, Arrangement, Arrow, Arrows, AskedQuery, Asks, Attach, Attached, Author, AuthorMarks, BackupId, BackupIs, BackupList, BackupSeen, BeginDay, Begun, Beside, Block, BlockId, BlockLook, Boxed, Brought, Builder, Building, BySound, Capture, CaptureKey, Captures, Caret, Carry, Cause, Change, Check, Child, Children, Choice, Chosen, Clash, Clause, Clip, CodeHere, Colours, ColumnOff, Compared, Complete, Connect, Copied, Correct, CountedFrom, CreatePage, Cursor, Cut, Cycle, DateKind, Day, DayStayed, Delete, DeletePage, Device, DeviceSetting, Direction, Done, DraftLeft, DrawingKind, Dress, Duplicate, Edit, EditCondition, Embed, Ends, Enter, EnterInText, Erase, Expects, Expression, Fate, Field, FieldRow, Filter, Filters, Fold, Folding, Format, Formatting, Found, Fresh, FromDays, FromReader, FromWindow, GitAction, GitStatus, GitStop, GiveId, Given, GivenId, Grid, GridRow, Ground, Group, GroupBy, Half, Heading, Hello, Hit, Holding, Icon, InCell, InColumn, InItsPlace, InLanguage, InTrash, Indent, InsertTemplate, Instead, IsAt, Join, JoinLines, Keep, KeepSearch, Kept, KeptId, KeptText, Kind, Language, Leave, LeftOut, Letters, Line, LinePart, LinkMentions, LinkTo, LinkToDay, Listed, Look, LookChange, Looks, MadeTheme, MakeTemplate, Mark, MarkKind, Match, Matches, MayChange, Mentioned, MissingLinks, Mistake, Moment, Move, MoveNotes, MoveToEnd, Name, Nest, NeverCame, NewAt, NewBlock, NewCell, NewDate, News, NoColumnName, NoResult, NoTheme, NotInCell, NotRead, NotRun, Number, OfCore, Offered, OldText, OldTextSeen, OnClipboard, OpenHow, Opening, Opens, Outdent, Outline, OutlineOf, OutlineRow, Outside, OwnStyles, OwnTemplate, Page, PageId, PageName, PageNews, PagesBy, Parked, Part, Paste, PasteAs, PasteAt, Pastes, PdfFile, PdfPlace, PdfTone, Piece, Place, Placeholder, Planned, PluginCommand, PluginFailed, PluginShown, Predicate, Press, Print, PrintLabels, PrintMargins, PrintOutcome, PrintPage, PrintPayload, PrintRefusal, PrintRequest, PrintSides, PrintSize, PrintStart, PrintState, PrintTarget, Printable, Priority, PropertyKind, PropertyLinks, PropertyName, Proposal, PublishChoice, PublishRequest, PublishedSite, Publishing, PutBack, PutTitleBack, QueryRow, QueryText, Question, Quiet, Quotable, Quote, Quoted, ReadOnly, ReaderBounds, ReaderCommand, ReaderEvent, Reason, Refer, ReferencesOf, Refined, Refused, RemovePicture, RenameAlias, RenameField, RenamePage, Repeat, Replace, Resize, Restore, RestoreCut, Retitle, Rewrite, Row, RowState, Rows, Run, Search, SearchFor, Seat, Section, SectionLeft, SectionPage, Seen, Selected, Sender, Set, SetAnswerLook, SetCells, SetColour, SetDate, SetDirection, SetHeading, SetIcon, SetLanguage, SetPriority, SetProperty, SetQueryTitle, SetState, Setting, Settings, Shape, Shelf, Shift, Show, Shown, Side, SideBar, Signs, SitePlace, Size, Slot, SlotKind, Sort, SortBy, Sorted, Sought, Source, Span, Split, SplitLines, Spoken, Spot, Stamp, Stamped, Standing, Stands, State, Step, Stretch, Style, StylesHeld, StylesOf, StylesTrouble, StylesTyped, StylesWent, Subject, Submission, Switch, Tab, Take, TakeBack, TakeFormat, TakeFrom, TakeIndent, TakeLabels, TakeNote, TakeOut, TakeState, Taken, TestAs, Theme, Thread, ThreadColour, Tick, Time, ToPublish, ToReader, ToWindow, TodaySection, Told, Total, TotalOf, Totalled, TurnReference, Type, UndoWhich, Undone, Unit, Unsaved, Unsign, Used, ValueKind, View, Visit, Waiting, Waits, WaitsFor, Waypoint, Web, WebForm, WebLinks, WentFrom, What, When, Where, Who, Whole, WhyKept, WhyLeftOut, WhyNotInCell, WhyNotRun, WhyThere, Wish, Woken, Worked, Workspace, WorkspaceWish, Workspaces, WouldDelete, WouldRestore, Write, Written, Wrong, Zoomed } from "../../channel/generated/types";
 /* tslint:disable */
 /* eslint-disable */
 
@@ -24,7 +24,6 @@ export class Window {
   find(sections: readonly number[], sought: Sought, from: Caret | null): Matches;
   fold_here(section: number, shut: BlockId[], open: BlockId[], now: Moment): Done;
   folding(section: number, blocks: BlockId[], how: Folding, shuts_root: boolean): What | null;
-  follows(): PageId[];
   go(to: Caret | null, now: Moment): Done;
   go_to(section: number | null | undefined, place: Stamped, in_turn: boolean, now: Moment): Done | null;
   grids(section: number): Grid[];
@@ -46,6 +45,7 @@ export class Window {
   open_levels(section: number, levels?: number | null): Shown;
   own_template(section: number, block: BlockId): OwnTemplate | null;
   page(section: number): SectionPage | null;
+  pages(): PageId[];
   part(at: Caret, to: number): Part | null;
   pasted_behind(section: number, blocks: BlockId[], brought: Brought): What | null;
   pasted(at: Caret, to: number, brought: Brought): Pastes | null;
@@ -80,7 +80,6 @@ export class Window {
   typed(at: Caret, to: number, text: string, composition: number | null | undefined, pressed: number, now: Moment): Done;
   unanswered(): Submission[];
   waiting(): Waiting[];
-  waits(): boolean;
   waits_no_longer(): Shown;
   way(section: number, block?: BlockId): Waypoint[];
   widen(section: number, root: BlockId): Shown;

@@ -1,5 +1,5 @@
 use crate::away::roots_of;
-use crate::found::{Found, Row};
+use crate::found::Found;
 use crate::{Cursor, Edited, Expects, GoneBlocks, Outcome, Reason, Seek, Told, Uses, What, Wish, World};
 use page::{
     Answer, Directory, GivenId, Moment, Patch, PropertyName, Settings, becomes_head, closing, file_form, head_to_be,
@@ -78,9 +78,8 @@ impl<'a> Draft<'a> {
         match done {
             Ok(()) => {
                 let given = &self.wish.given.cursor;
-                let cursor = self.cursor.unwrap_or_else(|| {
-                    given.after(self.before, &self.pages, self.wish.given.within, &self.settings.quiet)
-                });
+                let cursor =
+                    self.cursor.unwrap_or_else(|| given.after(self.before, &self.pages, self.wish.given.within));
                 Outcome::Edited(Edited { edit: self.edit, cursor, told: self.told })
             }
             Err(Stop::Refused(reason)) => Outcome::Refused(reason),
@@ -369,40 +368,33 @@ impl<'a> Draft<'a> {
         found: &Found,
         patches: impl IntoIterator<Item = Patch, IntoIter: DoubleEndedIterator>,
     ) {
-        let row = Row::of(found.block());
-        let mut changes: Vec<Change> = Vec::new();
         for Patch { part, text } in patches.into_iter().rev() {
             if !text.is_empty() {
                 let first = self.stamps.take(text.len()).first;
-                let is_line = text.starts_with('\n');
-                let behind = if is_line { found.block().behind_erased(part.start) } else { row.behind(part.start) };
-                changes.push(Change::Type { spot: Spot { behind, ..found.spot(0) }, first, text });
+                let mut spot = found.spot(part.start);
+                if text.starts_with('\n') {
+                    spot.behind = found.block().behind_erased(part.start);
+                }
+                self.make(Change::Type { spot, first, text });
             }
-            let gone = row.letters(part);
-            match changes.last_mut() {
-                _ if gone.is_empty() => {}
-                Some(Change::Erase { letters }) => letters.runs.extend(gone),
-                _ => changes.push(Change::Erase { letters: found.these(gone) }),
+            if !part.is_empty() {
+                self.make(Change::Erase { letters: found.letters(part) });
             }
         }
-        // all at once: a long code has a change for each of its lines
-        self.make_all(Edit(changes));
     }
 
     /// The cursor stood before the words of a block, and signs or a word were put there: it stays before the words, for what is
-    /// typed next would not leave them what they are. `found`: the block as it was before that; letters that the same act
-    /// erased, behind which the cursor was, are gone from it already.
+    /// typed next would not leave them what they are. `found`: the block as it was.
     pub(crate) fn stays_before_words(&mut self, found: &Found) -> Done {
         let Cursor::At(spot) = self.wish.given.cursor else { return Ok(()) };
-        let Stand::At { page, position, .. } = self.before.stand(spot) else { return Ok(()) };
-        let block = found.block();
-        let at = spot.behind.map_or(Some(0), |letter| block.place_of(letter));
-        if (page, position) != (found.page.id, found.position) || at != Some(found.meaning().words_from(block.text())) {
+        let Stand::At { page, position, at } = self.before.stand(spot) else { return Ok(()) };
+        if (page, position) != (found.page.id, found.position) || found.meaning().words_from(found.block().text()) != at
+        {
             return Ok(());
         }
         let Some(now) = self.find(page, found.id())? else { return Ok(()) };
         let words = now.meaning().words_from(now.block().text());
-        if at.is_some_and(|at| words > at) {
+        if words > at {
             self.cursor = Some(Cursor::At(now.spot(words)));
         }
         Ok(())
@@ -468,10 +460,6 @@ impl<'a> Draft<'a> {
     /// about leaves an empty row above it (chapter 05), and a command is told.
     pub(crate) fn properties_stay(&mut self, is_command: bool, drops: bool) -> Done {
         for page in self.pages.differing(self.before) {
-            let begins_beyond = |pages: &Pages| pages.get(page).is_some_and(|p| p.begins_beyond());
-            if begins_beyond(&self.pages) && !begins_beyond(self.before) {
-                return Err(Stop::NotHere); // he saw its beginning, and what stands there now isn't held
-            }
             let Some((first, _)) = head_to_be(self.page(page)?) else { continue };
             let was = self.before.get(page);
             if was.and_then(|was| head_to_be(was)).is_some_and(|(before, _)| before == first) {

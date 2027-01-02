@@ -1,10 +1,9 @@
 // Doing a command, and what a button, a menu and the list of all commands show of it (H2).
 import { createMemo, createRoot, type Accessor } from "solid-js";
-import { type Begun, type Core, isPublished, type PageName } from "../channel";
+import type { Begun, Core, PageName } from "../channel";
 import { type Aim, type Column, type Reference, isHeld, isLetter, type Link, nameKey, nameOf, type WaitingKey, whyReadOnly } from "../surface";
 import { say } from "../speech";
 import { ADDED, type Answer, type AnyCommand, type AnyName, type CommandName, commands, type Now, type OnThing, type Things, things, wordsOf } from "./commands";
-import { isForReaders } from "./commands/published";
 import type { Frame, Hand, Here, How } from "./frame";
 import { isMac, isPlain, Keys, readable, written } from "./keys";
 import type { ShownQuery } from "./look";
@@ -60,9 +59,6 @@ const named = (name: AnyName): AnyCommand | OnThing | undefined => commands().ge
 const isOfText = (c: AnyCommand | OnThing): boolean => "act" in c || "move" in c || "opens" in c || "reference" in c || "result" in c;
 /** It is for what can be written. */
 const writes = (c: AnyCommand | OnThing): boolean => "act" in c || "opens" in c || (("move" in c || "reference" in c) && c.writes === true);
-
-/** Not in a published site. */
-const isAway = (c: AnyCommand | OnThing): boolean => isPublished && !isForReaders(c.name, writes(c));
 
 /** After so long, in ms, one who knows the second key would have pressed it. */
 const UNSURE = 700;
@@ -207,7 +203,6 @@ export class Do {
 
   /** Finds in what was given what the command is for; null: it is not here. */
   private find(c: AnyCommand | OnThing, target: Target): { readonly now: NonNullable<Now>; readonly subject: Subject; readonly does: () => Answer } | null {
-    if (isAway(c)) return null;
     const { frame } = this;
     const { column, aim } = target;
     const one = <T extends Subject>(it: T | null | undefined, now: ((frame: Frame, it: T) => Now) | undefined, does: (it: T) => Answer, subject: Subject = it): ReturnType<Do["find"]> => {
@@ -247,8 +242,7 @@ export class Do {
   /** Not here is only what says so itself: other commands are listed, and tell it when they are chosen. */
   isHere(name: AnyName, target: Target): boolean {
     const command = named(name);
-    if (command === undefined || isAway(command)) return false;
-    return !("now" in command && command.now) || this.find(command, target) !== null;
+    return command !== undefined && (!("now" in command && command.now) || this.find(command, target) !== null);
   }
 
   /**

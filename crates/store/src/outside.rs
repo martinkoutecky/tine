@@ -64,7 +64,7 @@ pub fn has_moved(drawers: &Path, drawer: &str, graph: &Path) -> Result<bool> {
 }
 
 /// What is in a new graph: names of files as those that Logseq makes today.
-pub(crate) const CONFIG: &str = "{:file/name-format :triple-lowbar}\n";
+const CONFIG: &str = "{:file/name-format :triple-lowbar}\n";
 
 const IN_A_GRAPH: [&str; 4] = ["logseq", "pages", "journals", "assets"];
 
@@ -155,10 +155,8 @@ const HINDERING: [i32; 9] = {
 
 /// Unsaved carries only Why::detail. Accept an exact system error, and let Why classify it as usual.
 pub fn hindrance(detail: &str) -> Option<Hindrance> {
-    if let Some(ours) =
-        [Hindrance::FolderGone, Hindrance::NotCopied].into_iter().find(|k| Why::from(*k).detail == detail)
-    {
-        return Some(ours);
+    if detail == Why::from(Hindrance::FolderGone).detail {
+        return Some(Hindrance::FolderGone);
     }
     HINDERING
         .into_iter()
@@ -578,8 +576,7 @@ mod tests {
         let graphs = [root.join("one"), root.join("two")];
         let _held = graphs.each_ref().map(|graph| {
             fs::create_dir_all(graph.join("pages")).unwrap();
-            Drawer::open(&crate::graph::Graph::hold(Machine::default(), graph).unwrap(), &drawers, false, &|| false)
-                .unwrap()
+            Drawer::open(&crate::graph::Graph::hold(Machine::default(), graph).unwrap(), &drawers, false).unwrap()
         });
         symlink(&assets, graphs[0].join("assets")).unwrap();
         symlink(graphs[1].join("pages"), root.join("alias")).unwrap();

@@ -23,7 +23,6 @@ uds_windows.workspace = true
 
 [dev-dependencies]
 conformance = { path = "../../tests/conformance" }
-reader.workspace = true
 
 [lints]
 workspace = true

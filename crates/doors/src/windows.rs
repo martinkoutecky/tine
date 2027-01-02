@@ -18,8 +18,7 @@ use crate::themes::{self, NoTheme};
 use crate::workspaces::{Woken, WorkspaceWish, Workspaces};
 use crate::{File, NoFile, Piece, Stretch, guide, places, trial, words};
 use authority::{
-    Answers, BackupId, BlockId, Connection, FirstCopy, Hello, KeptId, News, OldText, PageId, Running, SLIP, Sender,
-    What, Wish,
+    Answers, BackupId, BlockId, Connection, Hello, KeptId, News, OldText, PageId, Running, SLIP, Sender, What, Wish,
 };
 use facts::{AddressKind, Answer, Liking, Question, address_kind};
 use page::{GivenId, Moment};
@@ -172,7 +171,6 @@ pub struct Opening {
     pub is_box: bool,
     /// Whether the key for it holds in the whole system.
     pub capture_key: CaptureKey,
-    pub tray: Tray,
 }
 
 /// The key that opens the box for captures from any program.
@@ -185,26 +183,12 @@ pub enum CaptureKey {
     Not(Option<String>),
 }
 
-/// The icon in the system tray, or the menu bar (chapter 19).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, TS)]
-pub enum Tray {
-    /// None is wanted.
-    None,
-    /// `sees_minimized`: this system tells a program that a window of its was minimised; Wayland doesn't.
-    Stands { sees_minimized: bool },
-    /// This desktop has no place for one now.
-    Not,
-}
-
 #[derive(Clone, Debug, Serialize, TS)]
 pub enum ToWindow {
     Git(crate::GitStatus),
     /// The box is on the screen again.
     BoxShown,
     CaptureKey(CaptureKey),
-    Tray(Tray),
-    /// He wants it in the tray: answered by `FromWindow::MayBeHidden`, unless something in it waits for him.
-    Hide,
     DeviceResult {
         ticket: u64,
         #[ts(inline)]
@@ -296,8 +280,7 @@ pub enum ToWindow {
     },
     /// To `DoAnswersStand` with this number: all answers sent before this one know of what the window knew then.
     AnswersStand(u64),
-    /// To `FileShown`, now and whenever it is otherwise: what its address has to say of it; in a published site it may be
-    /// the address itself, with `data:`. `null`: it isn't there.
+    /// To `FileShown`, now and whenever it is otherwise: what its address has to say of it. `null`: it isn't there.
     File {
         file: String,
         version: Option<String>,
@@ -435,8 +418,6 @@ pub enum FromWindow {
     WouldRestore(BackupId),
     /// The restore that ended in the middle stays as it is.
     LeaveRestoreCut,
-    /// He has read where the copy before the first write is, or goes on without it.
-    LeaveFirstCopy,
     /// The texts this page had; answered by `News::OldTexts`.
     OldTexts(PageId),
     /// One of them, to be looked at; answered by `News::OldText`.
@@ -546,10 +527,6 @@ pub enum FromWindow {
     /// All windows are to be closed, and to come back at the next start.
     Quit,
     Closed,
-    /// The answer to `ToWindow::Hide`.
-    MayBeHidden,
-    /// From now on something in it waits for him: a question, an error, words of his that are not saved.
-    MustBeSeen,
     Git(crate::GitAction),
 }
 
@@ -572,10 +549,6 @@ pub enum ForTheApp {
     CaptureKey,
     /// For `Graphs::styles_of_device_are_other`.
     StylesOfDevice,
-    /// `Graphs::tray` may be another one.
-    Tray,
-    MayBeHidden,
-    MustBeSeen,
     /// For `Graphs::styles_are_off`.
     OwnStyles {
         are_off: bool,
@@ -1017,16 +990,6 @@ impl Windows {
         self.open().front().map(|(name, _)| name.clone())
     }
 
-    /// Those with notes: all but the box for captures.
-    pub fn names(&self) -> Vec<String> {
-        self.open().by_name.keys().filter(|name| !is_box(name)).cloned().collect()
-    }
-
-    /// It answers itself whether it may go from the screen; one whose page doesn't answer stays there.
-    pub fn asks_to_hide(&self, name: &str) {
-        self.tell(name, ToWindow::Hide);
-    }
-
     /// Answers whether there is one that hears.
     pub(crate) fn tell_front(&self, message: ToWindow) -> bool {
         self.open().front_hears(message)
@@ -1119,9 +1082,6 @@ impl Windows {
     pub(crate) fn capture_key_is(&self, now: &CaptureKey) {
         self.open().all_hear(|| ToWindow::CaptureKey(now.clone()));
     }
-    pub(crate) fn tray_is(&self, now: Tray) {
-        self.open().all_hear(|| ToWindow::Tray(now));
-    }
 
     /// The window has this size now.
     pub fn sized(&self, name: &str, size: Size) {
@@ -1205,9 +1165,6 @@ impl Windows {
                         page.why = advice;
                     }
                 }
-                if let News::FirstCopy(Some(FirstCopy::Stuck { why, .. })) = &mut news {
-                    *why = crate::diagnostics::unsaved(why, speaks()).1;
-                }
                 if let News::Renamed { number: times, pages } = &news {
                     let _ = to_window.send(ToWindow::Recent(arrangements.renamed(number, *times, pages)));
                 }
@@ -1238,7 +1195,6 @@ impl Windows {
             signs,
             is_box: is_box(name),
             capture_key: self.device.key(),
-            tray: self.device.tray(),
         };
         Some((opening, messages))
     }
@@ -1408,7 +1364,6 @@ impl Windows {
                 FromWindow::WouldDelete(page) => self.graph.would_delete(sender, page),
                 FromWindow::WouldRestore(backup) => self.graph.would_restore(sender, backup),
                 FromWindow::LeaveRestoreCut => self.graph.leave_restore_cut(),
-                FromWindow::LeaveFirstCopy => self.graph.leave_first_copy(),
                 FromWindow::OldTexts(page) => self.graph.old_texts(sender, page),
                 FromWindow::OldText(page, from) => self.graph.old_text(sender, page, from),
                 FromWindow::Empty(page) => self.graph.empty(sender, page),
@@ -1449,12 +1404,10 @@ impl Windows {
                 FromWindow::Chose { .. } => {}
                 FromWindow::SetDevice(setting) => {
                     let is_key = matches!(setting, DeviceSetting::CaptureKey(_));
-                    let is_of_tray = matches!(setting, DeviceSetting::Tray(_) | DeviceSetting::Language(_));
                     let ends_boxes = setting == DeviceSetting::CaptureReady(false);
                     self.device.wish(setting);
                     wanted.extend(ends_boxes.then_some(ForTheApp::EndBoxes));
                     wanted.extend(is_key.then_some(ForTheApp::CaptureKey));
-                    wanted.extend(is_of_tray.then_some(ForTheApp::Tray));
                 }
                 FromWindow::TakeTheme(text) => match themes::read(&text) {
                     Ok(theme) => {
@@ -1558,8 +1511,6 @@ impl Windows {
                 FromWindow::Closed if is_box(name) => wanted.push(ForTheApp::HideBox),
                 FromWindow::Closed if self.waits_for_others(name) => {}
                 FromWindow::Closed => wanted.push(ForTheApp::Close),
-                FromWindow::MayBeHidden => wanted.push(ForTheApp::MayBeHidden),
-                FromWindow::MustBeSeen => wanted.push(ForTheApp::MustBeSeen),
             }
         }
         wanted
@@ -2075,26 +2026,6 @@ fn way_of(address: &str) -> Way {
     }
 }
 
-/// A published site hears the same window, and has names of its own for what it hears.
-#[test]
-fn a_published_site_hears_what_a_window_says() {
-    let id = "\"11111111-1111-4111-8111-111111111111\"";
-    for said in [
-        r#"{"PageOf":"A"}"#,
-        r#"{"NameOf":1}"#,
-        &format!(r#"{{"PageOfBlock":{id}}}"#),
-        r#"{"Listen":[1,2]}"#,
-        r#"{"Ask":{"number":1,"question":{"Names":{"typed":"a"}},"most":9,"instead_of":null}}"#,
-        r#"{"AskedNoMore":1}"#,
-        r#"{"DoAnswersStand":1}"#,
-        r#"{"FileShown":"assets/a.png"}"#,
-        r#"{"OpenAddress":{"address":"https://example.org","is_sure":false}}"#,
-    ] {
-        assert!(serde_json::from_str::<FromWindow>(said).is_ok(), "the window says {said}");
-        assert!(serde_json::from_str::<reader::Said>(said).is_ok(), "the site hears {said}");
-    }
-}
-
 #[test]
 fn only_web_and_mail_leave_the_program_unasked() {
     for out in ["https://example.org/a?b=c#d", "HTTP://example.org", "mailto:ada@example.org"] {
@@ -2137,7 +2068,6 @@ fn of_news(news: News) -> ToWindow {
         | News::WouldDelete { .. }
         | News::WouldRestore { .. }
         | News::RestoreCut(_)
-        | News::FirstCopy(_)
         | News::OldTexts { .. }
         | News::OldText { .. }
         | News::Emptied { .. }

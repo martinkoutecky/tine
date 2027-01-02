@@ -38,8 +38,6 @@ export class Visit {
   arriving: Arriving | null;
   /** Their names are known, and the sections that stand in the column are theirs. */
   isNamed = false;
-  /** He waits for them no longer: until they come what was there before is drawn as it changes. */
-  isSeenBefore = false;
   /** Where to go on them; once they are there, as long as a row of it is to come, with a foot or the answer of a query, and he has done
    *  nothing here. */
   going: Where | null;

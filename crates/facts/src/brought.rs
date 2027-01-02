@@ -17,9 +17,6 @@ use ts_rs::TS;
 pub struct AnswerLabels {
     pub pages: String,
     pub blocks: String,
-    /// How many were found: one, and any other number.
-    pub count_one: String,
-    pub count_other: String,
     pub sampled: String,
     pub not_counted: String,
     /// A block has more queries than are asked.
@@ -30,9 +27,6 @@ pub struct AnswerLabels {
     pub left_out_why: BTreeMap<String, String>,
     /// The filter is wrong in some row, so all are there.
     pub filter_off: String,
-    /// How the window writes numbers: its signs from nought to nine, and what stands between thousands.
-    pub digits: String,
-    pub thousands: String,
 }
 
 impl AnswerLabels {
@@ -57,33 +51,14 @@ impl AnswerLabels {
     /// These are some of all that fit, by chance.
     pub(crate) fn sampled(&self, answer: &Answer) -> Option<String> {
         let (n, of) = answer.arranged.as_ref().map(|a| (a.results, a.matches)).filter(|(n, of)| n < of)?;
-        Some(self.sampled.replace("{n}", &self.number(n)).replace("{of}", &self.number(of)))
-    }
-
-    /// How many were found.
-    pub(crate) fn count(&self, results: usize) -> String {
-        let said = if results == 1 { &self.count_one } else { &self.count_other };
-        said.replace("{n}", &self.number(results))
-    }
-
-    fn number(&self, n: usize) -> String {
-        let plain = n.to_string();
-        let mut said = String::new();
-        for (at, digit) in plain.chars().enumerate() {
-            if at > 0 && (plain.len() - at).is_multiple_of(3) {
-                said.push_str(&self.thousands);
-            }
-            let own = digit.to_digit(10).and_then(|value| self.digits.chars().nth(value as usize));
-            said.push(own.unwrap_or(digit));
-        }
-        said
+        Some(self.sampled.replace("{n}", &n.to_string()).replace("{of}", &of.to_string()))
     }
 
     pub(crate) fn total(&self, total: &Totalled) -> String {
         let said = format!("{}: {}", total.of.name(), total.value);
         match total.left_out {
             0 => said,
-            n => format!("{said} ({})", self.not_counted.replace("{n}", &self.number(n))),
+            n => format!("{said} ({})", self.not_counted.replace("{n}", &n.to_string())),
         }
     }
 

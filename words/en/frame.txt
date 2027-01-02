@@ -62,8 +62,6 @@ reference.isGone = this block is gone
 reference.list = What refers to this block
 reference.write = Open to write in
 reference.write.how = Shows the block by itself, with all these places under it to write in
-fold.hidden.one = 1 block is folded away under this one
-fold.hidden.other = {n} blocks are folded away under this one
 reference.places.one = 1 place refers to this block
 reference.places.other = {n} places refer to this block
 reference.tick = Done
@@ -82,7 +80,6 @@ menu.auto = Auto
 
 left.program = Tine Next
 left.newPage = New page
-left.plainPage = Plain page
 left.graph = The graph {graph}
 left.name = Left sidebar
 left.recent = Recent

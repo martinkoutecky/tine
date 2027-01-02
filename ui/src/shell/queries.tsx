@@ -3,7 +3,6 @@
 import { computed } from "./computed";
 import { filterOff, filterOn } from "./computed-error";
 import { type Accessor, createSignal, For, type JSX, type Setter, Show as When } from "solid-js";
-import { isPublished } from "../channel";
 import type { Answer, AnswerLabels, AnswerLook, Arranged, AskedQuery, BlockId, Core, Field, FieldRow, Group, Half, Hit, LeftOut, LookChange, Name as Named, NotRun, PageId, PageName as Name, QueryRow, QueryText, Search, Section, SortBy } from "../channel";
 import { compareWords, say, sayCount, sayNumber } from "../speech";
 import { type Column, type Part, said, searchFor } from "../surface";
@@ -449,7 +448,7 @@ export class Query implements ShownQuery {
   };
 
   get isRead(): boolean {
-    return isPublished || !this.stands.written;
+    return !this.stands.written;
   }
   get isUnder(): boolean {
     return this.stands.query.language === "Under";
@@ -896,8 +895,6 @@ const LEFT_OUT = ["AsInLogseq", "AsksNothing", "InGroups", "NotBuilt", "Switched
 export const answerLabels = (): AnswerLabels => ({
   pages: say("seek.ofPages"),
   blocks: say("seek.ofBlocks"),
-  count_one: say("query.count.one"),
-  count_other: say("query.count.other", { n: "{n}" }),
   sampled: say("query.sampled", { n: "{n}", of: "{of}" }),
   not_counted: say("take.label.notCounted", { n: "{n}" }),
   too_many: say("take.label.cutQueries"),
@@ -905,7 +902,5 @@ export const answerLabels = (): AnswerLabels => ({
   not_run_why: Object.fromEntries(NOT_RUN.map((why) => [why, whyNot({ why, part: "{part}" })])),
   filter_off: say("computed.off", { reason: "" }).trim(),
   left_out_why: Object.fromEntries(LEFT_OUT.map((why) => [why, whyLeftOut({ why, part: "{part}" })])),
-  digits: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(sayNumber).join(""),
-  thousands: sayNumber(1000).replace(/\p{Nd}/gu, ""),
 });
 export const whyLeftOut = ({ part, why }: LeftOut): string => say(`queries.LeftOut.${why}`, { part });

@@ -112,15 +112,6 @@
 :root[data-look="Dark"] { color-scheme: dark; }
 /* What moves, moves only for the eye: nothing waits for it, and it holds still for who asks the system for less motion. */
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { transition: none !important; animation: none !important; } }
-/* With a mouse Chromium, which draws for Windows, has broad grey bars with arrows. `scrollbar-width` and `scrollbar-color` leave the arrows, and where one of them is set these hold no more. */
-@media (pointer: fine) {
-  @supports (app-region: drag) {
-    ::-webkit-scrollbar { width: 12px; height: 12px; }
-    ::-webkit-scrollbar-thumb { border: 3px solid transparent; border-radius: 6px; background: var(--faint) content-box; }
-    ::-webkit-scrollbar-thumb:hover { background-color: var(--quiet); }
-    ::-webkit-scrollbar-corner { background: none; }
-  }
-}
 /* the colour of an author: only the row knows which */
 .signed { --author-color: hsl(var(--author) 45% 55%); --by: var(--author-color); }
 

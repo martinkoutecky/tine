@@ -2,7 +2,7 @@
 use crate::html::{COLOURED_END, colour_before, coloured};
 use crate::paint::paint;
 use crate::{GivenId, Kind, Mark, MarkKind, Patch, meaning, words};
-use rules::{Block, Fate, Run};
+use rules::{Block, Run};
 use serde::{Deserialize, Serialize};
 use std::ops::Range;
 use ts_rs::TS;
@@ -110,15 +110,11 @@ fn colour(block: &Block, kind: Kind, marks: &[Mark], part: Range<usize>, name: O
 
 /// From the first to the last of these letters that still stand in the block.
 pub fn place_of(block: &Block, runs: &[Run]) -> Option<Range<usize>> {
-    let text = block.text();
-    let ends = block.those(runs, |fate| *fate == Fate::Stands).into_iter().filter_map(|(from, run)| {
-        let mut ends = from + 1..=from + run.len as usize;
-        let first = ends.find(|at| text.is_char_boundary(*at))?;
-        Some((first, ends.rfind(|at| text.is_char_boundary(*at)).unwrap_or(first)))
-    });
-    let (first, last) = ends.fold((usize::MAX, 0), |(first, last), (a, b)| (a.min(first), b.max(last)));
+    let all = runs.iter().flat_map(|r| (0..r.len).map(|n| r.first.plus(n)));
+    let ends = all.filter_map(|l| block.place_of(l).filter(|at| block.behind(*at) == Some(l)));
+    let (first, last) = ends.fold((usize::MAX, 0), |(first, last), end| (end.min(first), end.max(last)));
     // a letter is a byte, and all of one character stand where its last one does
-    let begins = |end: usize| text[..end].char_indices().next_back().map_or(0, |(at, _)| at);
+    let begins = |end: usize| block.text()[..end].char_indices().next_back().map_or(0, |(at, _)| at);
     (last > 0).then(|| begins(first)..last)
 }
 

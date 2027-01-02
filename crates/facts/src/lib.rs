@@ -45,7 +45,7 @@ pub use material::{Material, MaterialPage, OfSettings};
 pub use print::{PrintLabels, PrintPage, PrintState, Printable};
 pub use publication::{AllOfIt, NotPublished, Publication, Selected, StandingQuery, View};
 pub use query::Clock;
-pub use site::{Attachment, Attachments, Drawn, FORMULAS, OWN_STYLE, STYLE, Site, SiteWords, sign_of};
+pub use site::{Attachment, Attachments, Drawn, OWN_STYLE, STYLE, Site, SiteWords};
 pub use take::{
     AddressKind, Take, TakeFormat, TakeFrom, TakeIndent, TakeLabels, TakeNote, TakeState, Taken, address_kind,
 };

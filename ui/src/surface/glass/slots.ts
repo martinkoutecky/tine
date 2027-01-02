@@ -2,8 +2,9 @@
 // the place of a part of its text: a picture; while the cursor is at one, its text is shown instead. And above a section.
 import { StateEffect } from "@codemirror/state";
 import { type EditorView, WidgetType } from "@codemirror/view";
-import type { BlockId, Holding, Quoted, Slot, SlotKind } from "../../channel";
+import type { BlockId, Quoted, Slot, SlotKind } from "../../channel";
 import { isAtRest } from "./at-rest";
+import { type LineLook, looksAs, wear } from "./dress";
 import { ours, writtenRow } from "./focus";
 import { heldStill } from "./still";
 import { Heights, isBare } from "./heights";
@@ -27,9 +28,6 @@ export type DrawSlot = (what: SlotKind, box: HTMLElement, by: InSlot) => () => v
 
 /** What a box among the words is given. */
 export interface InSlot {
-  /** Where in its column it stands. It is the same when the box is drawn anew, and when the user comes back to the page; no other box
-   *  there has it. So what he does in the box can be kept for that box alone. */
-  place(): string;
   /** Changes what stands in it, later than when it was first drawn: what one reads stays where it is on the screen (W5). */
   still(change: () => void): void;
   /** Writes what another block says into this part of it; `draws`: the boxes among those words. Answers with what undoes them. */
@@ -70,8 +68,10 @@ class Box extends WidgetType {
   /** The text in whose place it stands; null: it stands above a section. */
   readonly source: string | null;
   private readonly height: number;
+  /** Of the row that it stands under, or in the place of; null: it stands above a section. */
+  private readonly line: LineLook | null;
 
-  constructor(boxes: Boxes, name: string, kind: string | null, draw: Drawn, shows: string, source: string | null, height: number) {
+  constructor(boxes: Boxes, name: string, kind: string | null, draw: Drawn, shows: string, source: string | null, height: number, line: LineLook | null) {
     super();
     this.boxes = boxes;
     this.name = name;
@@ -80,10 +80,11 @@ class Box extends WidgetType {
     this.shows = shows;
     this.source = source;
     this.height = height;
+    this.line = line;
   }
 
   override eq(other: Box): boolean {
-    return other.name === this.name && other.shows === this.shows && other.source === this.source && other.height === this.height;
+    return other.name === this.name && other.shows === this.shows && other.source === this.source && other.height === this.height && looksAs(other.line, this.line);
   }
 
   /** The same element as long as the box stands somewhere. CodeMirror asks anew for a box behind the word that is being
@@ -102,6 +103,7 @@ class Box extends WidgetType {
   }
 
   private fit(box: HTMLElement): void {
+    if (this.line) wear(box, this.line, "above");
     box.style.height = isBare(box) ? "" : `${this.height}px`;
     if (this.source !== null) box.dataset["source"] = this.source; // `readRightly` puts it back into the line
   }
@@ -139,7 +141,6 @@ const KINDS: { readonly [Name in NameOfSlot]: (what: SlotOf<Name>) => Identity }
   Calculated: ({ line }) => line,
   Code: () => null, // one in a row
   Formula: (all) => all,
-  Hidden: () => null, // one in a row
   Media: ({ file }) => file,
   Moment: (seconds) => seconds,
   Picture: ({ file }) => file,
@@ -180,15 +181,12 @@ export class Boxes {
   /** Those that stand somewhere. `places`: how many of the editor's boxes hold the element; for a moment it can be two. */
   private readonly drawn = new Map<string, { readonly element: HTMLElement; places: number; shows: string; undo: () => void }>();
   private readonly drawSlot: DrawSlot;
-  private readonly placeOf: (row: Holding) => string;
   private readonly asks: Asks;
   /** What is to be changed in boxes, all in one, as each costs a layout. */
   private changes: (() => void)[] = [];
 
-  /** `placeOf`: where the row stands (`InSlot.place`). */
-  constructor(drawSlot: DrawSlot, placeOf: (row: Holding) => string, asks: Asks) {
+  constructor(drawSlot: DrawSlot, asks: Asks) {
     this.drawSlot = drawSlot;
-    this.placeOf = placeOf;
     this.asks = asks;
   }
 
@@ -198,55 +196,49 @@ export class Boxes {
       if ("Formula" in named.what) wordsOfBox.set(box, wordsIn(named.what, source));
       holdsPicture(box, named.what, 0, source);
       if (!source) box.dataset["what"] = nameOf(named.what);
-      return this.drawIn({ from: 0, what: named.what }, box, { place: () => this.placeIn(named, named.what, named.nth), still: (change) => this.still(view, change) });
+      return this.drawIn({ from: 0, what: named.what }, box, (change) => this.still(view, change));
     };
     const { what } = named;
     const kind = nameOf(what);
     const name = JSON.stringify({ ...named, what: kindOf(what) });
-    return new Box(this, name, kind, draw, JSON.stringify(what), source, this.high.get(name) ?? this.small.get(kind) ?? UNKNOWN);
+    return new Box(this, name, kind, draw, JSON.stringify(what), source, this.high.get(name) ?? this.small.get(kind) ?? UNKNOWN, null);
   }
   /** As long as it stands, one of the same name is the same, whoever would draw it. */
-  above(name: string, draw: DrawBox): WidgetType {
+  above(name: string, draw: DrawBox, line: LineLook | null = null): WidgetType {
     const key = `above ${name}`;
-    return new Box(this, key, null, draw, "", null, this.high.get(key) ?? draw.guess ?? UNKNOWN);
+    return new Box(this, key, null, draw, "", null, this.high.get(key) ?? draw.guess ?? UNKNOWN, line);
   }
 
   standing(name: string): HTMLElement | null {
     return this.drawn.get(`above ${name}`)?.element ?? null;
   }
 
-  private placeIn(row: Holding, what: SlotKind, nth: number): string {
-    return `${this.placeOf(row)} ${nth} ${kindOf(what)}`;
-  }
-
-  /** A box in what measures itself, as a cell of a table: nothing waits for its height. `nth`: as in `Named`. `changed`: it has another one. */
-  inCell(row: Holding, slot: Slot, nth: number, source: string, changed: () => void): { readonly element: HTMLElement; readonly undo: () => void } {
+  /** A box in what measures itself, as a cell of a table: nothing waits for its height. `changed`: it has another one. */
+  inCell(slot: Slot, source: string, changed: () => void): { readonly element: HTMLElement; readonly undo: () => void } {
     const element = document.createElement("span");
     element.className = "slot";
     element.dataset["source"] = source;
     if ("Formula" in slot.what) wearWords(element, wordsIn(slot.what, source), slot.from);
     holdsPicture(element, slot.what, slot.from, source);
-    const undo = this.drawIn(slot, element, { place: () => this.placeIn(row, slot.what, nth), still: (change) => (change(), changed()) });
+    const undo = this.drawIn(slot, element, (change) => (change(), changed()));
     const unwatch = this.heights.watch(element, changed);
     return { element, undo: () => (unwatch(), undo()) };
   }
 
   /** `from`: where it stands in the text of its cell. */
-  private drawIn({ from, what }: Pick<Slot, "from" | "what">, element: HTMLElement, by: Omit<InSlot, "write">, draws = this.drawSlot): () => void {
+  private drawIn({ from, what }: Pick<Slot, "from" | "what">, element: HTMLElement, still: InSlot["still"], draws = this.drawSlot): () => void {
     wearReference(element, what, from);
     const write: InSlot["write"] = (into, says, draws) => {
       const undo: (() => void)[] = [];
-      const nth = nthOf(says.slots);
       drawQuoted(into, says, this.asks, (box, slot) => {
         const inner = box.appendChild(document.createElement("span"));
         inner.className = "slot";
-        const place = (): string => `${by.place()} ${nth[says.slots.indexOf(slot)]} ${kindOf(slot.what)}`;
-        undo.push(this.drawIn({ ...slot, from }, inner, { place, still: by.still }, draws));
-        undo.push(this.heights.watch(inner, () => by.still(() => {})));
+        undo.push(this.drawIn({ ...slot, from }, inner, still, draws));
+        undo.push(this.heights.watch(inner, () => still(() => {})));
       });
       return () => undo.forEach((u) => u());
     };
-    return draws(what, element, { ...by, write });
+    return draws(what, element, { still, write });
   }
 
   private still(view: EditorView, change: () => void): void {

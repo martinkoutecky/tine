@@ -1,7 +1,6 @@
 // The keyboard composes a word: the row belongs to it, from the first sign of it until something else happens after the last
 // (W4). What waits for the row is drawn then, not when the keyboard says that it is over: it may still go on.
 import type { EditorView } from "@codemirror/view";
-import { hearsOwn } from "./input";
 import type { Group } from "./layout";
 
 /** So long after the keyboard has said that it is over, what waits is drawn, if nothing else happens before. Never for a pause alone: who looks
@@ -37,10 +36,10 @@ export class Composing {
     this.homeless = homeless;
     // Android tells it to another object than the page's element
     const { editContext } = view.contentDOM as HTMLElement & { editContext?: EventTarget | null };
-    hearsOwn(view, "compositionstart", () => this.start());
-    hearsOwn(view, "compositionend", (e) => this.end(e.data));
-    editContext?.addEventListener("compositionstart", () => this.start());
-    editContext?.addEventListener("compositionend", (e) => this.end((e as CompositionEvent).data));
+    for (const target of [view.contentDOM, editContext]) {
+      target?.addEventListener("compositionstart", () => this.start());
+      target?.addEventListener("compositionend", (e) => this.end((e as CompositionEvent).data));
+    }
   }
 
   get isOn(): boolean {
