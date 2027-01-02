@@ -257,16 +257,8 @@ pub fn slots(block: &Block, kind: Kind) -> Vec<Slot> {
         if has_references && let Met::Words(inline) = met {
             slots.extend(reference(inline, kind));
         }
-        if has_references {
-            match met {
-                Met::Block(ast::Block::Properties { entries, .. }) => {
-                    entries.iter().for_each(|e| references_in_value(text, own(e.value), kind, &mut slots));
-                }
-                Met::Block(ast::Block::Directive { key: Some(_), value_span: Some(value), .. }) => {
-                    references_in_value(text, own(*value), kind, &mut slots);
-                }
-                _ => {}
-            }
+        if has_references && let Met::Block(ast::Block::Properties { entries, .. }) = met {
+            entries.iter().for_each(|e| references_in_value(text, own(e.value), kind, &mut slots));
         }
         if has_formulas {
             slots.extend(math::formula(met, text));

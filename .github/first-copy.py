@@ -169,6 +169,9 @@ def small(name):
 def first_time():
     """A folder nobody has opened: the copy is what it was before"""
     graph = small("first")
+    for day in (graph / "journals").glob("*.md"):  # a press low in the window would else land in an older day
+        if day.name != Path(TODAY).name:
+            day.unlink()
     before = tree(graph)
     tine = Tine("first", graph)
     if not tine.window():

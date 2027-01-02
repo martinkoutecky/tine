@@ -38,7 +38,7 @@ pub fn seems_to_give(text: &str, id: &GivenId) -> bool {
     let text = text.to_ascii_lowercase();
     text.match_indices(id.as_written()).any(|(at, _)| {
         let before = text[..at].trim_end();
-        before.ends_with("id::") || before.ends_with(":id:")
+        before.ends_with("id::") || before.ends_with("id:")
     })
 }
 

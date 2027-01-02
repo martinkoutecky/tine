@@ -159,9 +159,6 @@ impl Links<'_> {
                 ast::Block::Properties { entries, .. } => {
                     entries.iter().for_each(|e| self.property(own(e.key), own(e.value)));
                 }
-                ast::Block::Directive { key: Some(key), value_span: Some(value), .. } => {
-                    self.property(own(*key), own(*value));
-                }
                 _ => {}
             }
         }

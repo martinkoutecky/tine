@@ -189,3 +189,60 @@ def test_its_source_is_opened_from_its_bullet(apps):
     w.click("[role=menu]", text="Zoom into block")
     shows(app, w, ["the plan"])
     app.wait(lambda: "source" in (w.js("document.querySelector('.split .way')?.innerText ?? ''")), "on the page it comes from")
+
+
+def test_an_embed_and_an_answer_under_the_same_words(apps):
+    files = {**FILES, JOURNAL: f"- before\n- together\n  {{{{query (task TODO)}}}}\n  {EMBED}\n- after\n", "pages/tasks.md": "- TODO repair\n"}
+    app = boot(apps, apps.graph(files))
+    w = app.main
+    app.wait(lambda: "the plan" in w.js("document.body.innerText") and "repair" in w.js("document.body.innerText"), "the embed and the answer")
+    end_of(w, "before")
+    w.settle()
+    if folder := os.environ.get("PICTURES"):
+        app.picture(pathlib.Path(folder, "together.png"))
+    visible = w.js("document.querySelector('.cm-content').innerText")
+    assert "{{embed" not in visible and "{{query" not in visible, visible
+    assert w.js("""(() => {
+        const line = text => [...document.querySelectorAll('.cm-line')].find(l => l.innerText.includes(text)).getBoundingClientRect();
+        return line('repair').bottom <= line('the plan').top + 1;
+    })()""")
+
+
+def test_an_org_head_and_a_custom_id(apps):
+    files = {JOURNAL: "- [[Draft]]\n", "pages/Draft.org": f"#+TITLE: Draft\n\n** first\n:PROPERTIES:\n:custom_id: {ID}\n:END:\n** see (({ID}))\n"}
+    app = boot(apps, apps.graph(files))
+    w = app.main
+    app.wait(lambda: w.js("!!document.querySelector('.mark.PageLink')"), "link")
+    w.click(".mark.PageLink")
+    app.wait(lambda: "first" in w.js("document.body.innerText"), "Org page")
+    end_of(w, "first")
+    w.settle()
+    if folder := os.environ.get("PICTURES"):
+        app.picture(pathlib.Path(folder, "org.png"))
+    visible = w.js("document.querySelector('.cm-content').innerText")
+    assert w.js("[...document.querySelectorAll('.cm-line')].every(l => !l.innerText.includes('TITLE') || !l.offsetHeight)"), visible
+    assert "see first" in visible, visible
+
+
+def test_literal_in_a_list_and_org_labels(apps):
+    example = "1. Example:\n   #+BEGIN_EXAMPLE\n   {{query (task TODO)}}\n   {{embed [[Draft]]}}\n   #+END_EXAMPLE\n  2. More"
+    org = "* [[https://example.org/][2020_12_29_Screenshot.png]]\n   CLOSED: [2020-08-25 Tue 11:10]\n\n   #+CAPTION: A photo\n   #+NAME: fig:photo\n* last\n"
+    app = boot(apps, apps.graph({JOURNAL: f"- [[Draft]]\n- kinds\n  {example}\n- TODO read\n", "pages/Draft.org": org}))
+    w = app.main
+    app.wait(lambda: "kinds" in w.js("document.body.innerText"), "the list")
+    end_of(w, "read")
+    w.settle()
+    visible = w.js("document.querySelector('.cm-content').innerText")
+    if folder := os.environ.get("PICTURES"):
+        app.picture(pathlib.Path(folder, "list.png"))
+    w.click(".mark.PageLink", text="Draft")
+    app.wait(lambda: "A photo" in w.js("document.body.innerText"), "the caption")
+    end_of(w, "last")
+    w.settle()
+    label = w.js("document.querySelector('.cm-content').innerText")
+    if folder := os.environ.get("PICTURES"):
+        app.picture(pathlib.Path(folder, "label.png"))
+    assert w.js("[...document.querySelectorAll('.cm-content .mark.PageLink')].every(l => !l.innerText.includes('CAPTION'))"), label
+    assert "{{query (task TODO)}}" in visible and "{{embed [[Draft]]}}" in visible, visible
+    assert "2020_12_29_Screenshot.png" in label and "CLOSED:" not in label, label
+    assert "CAPTION: A photo" in label and "fig:photo" not in label, label

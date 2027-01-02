@@ -469,7 +469,7 @@ fn totals() {
         ("sum", &["inf", "NaN", "1"], "1 without 2"),
         ("sum", &["", ""], "nothing without 0"),
         // Counted by their first digits these would make a wrong sum that looks right.
-        ("sum", &["1,000", "1 200", "12. 10.", "5-7", "10 %", "3 (of 5)"], "13 without 4"),
+        ("sum", &["1,000", "1 200", "12. 10.", "5-7", "10 %", "3 (of 5)", "3,5", "5/10"], "13 without 6"),
         ("average", &[""], "nothing without 0"),
         ("average", &["1", "2", "x"], "1.5 without 1"),
         ("avg", &["1", "2"], "1.5 without 0"),

@@ -9,6 +9,7 @@ use rules::{Block, Page};
 use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
 use std::ops::Range;
+use std::sync::Arc;
 use ts_rs::TS;
 
 /// What the text of one block says (P5). All ranges are bytes of the text; those of lines are without the last line end.
@@ -594,7 +595,12 @@ pub fn print_of(block: &Block, kind: Kind) -> Print {
 
 /// A fingerprint of everything a page says, hidden lines too, the same over restarts: the `REV` of the command line.
 pub fn print_of_page(page: &Page) -> Print {
-    let depths: Vec<_> = page.with_head().map(|b| (b.depth.to_le_bytes(), b.whole_text())).collect();
+    print_of_rows(page.with_head())
+}
+
+/// The same of some of its blocks, with how they stand under each other.
+pub fn print_of_rows<'a>(rows: impl Iterator<Item = &'a Arc<Block>>) -> Print {
+    let depths: Vec<_> = rows.map(|b| (b.depth.to_le_bytes(), b.whole_text())).collect();
     print(depths.iter().flat_map(|(depth, text)| [&depth[..], text.as_bytes(), b"\0"]))
 }
 

@@ -52,9 +52,8 @@ impl Properties {
         let mut now = HashMap::new();
         let take = |found: Vec<(PageId, OfPage)>| {
             now.extend(found.into_iter().filter(|(_, used)| !used.is_empty()));
-            meanwhile();
         };
-        (pages.is_empty() || walk(&pages, stop, on_page, take)).then_some(Read { touched, now })
+        (pages.is_empty() || walk(&pages, stop, meanwhile, on_page, take)).then_some(Read { touched, now })
     }
 
     pub(crate) fn follow(&mut self, graph: &page::Snapshot, Read { touched, mut now }: Read) {

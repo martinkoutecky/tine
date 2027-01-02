@@ -41,7 +41,11 @@ fn what_leads_elsewhere() {
     is("author:: **bold** `[[x]]`", &[]);
     let org = found(":PROPERTIES:\n:author: [[Ann]]\n:END:", Kind::Org, &settings);
     assert_eq!(org, [r#"PageLink("Ann") [[Ann]]"#, "Sign [[", "Sign ]]"]);
-    assert_eq!(found("#+tags: plant", Kind::Org, &settings), [r#"Tag("plant") plant"#]);
+    let tags = Block::new(BlockId(Stamp::new(1, 1)), 0, "#+tags: plant".into(), Stamp::new(1, 10)).as_head();
+    let marks = links_in_values(&tags, Kind::Org, &settings);
+    assert_eq!(marks.len(), 1);
+    assert_eq!(marks[0].kind, page::MarkKind::Tag("plant".into()));
+    assert_eq!(&tags.text()[marks[0].from..marks[0].to], "plant");
 
     // the name itself, where it leads to a page
     assert_eq!(found("a\nOwner:: \"x\"\nid:: 5", Kind::Markdown, &named), [r#"PageLink("owner") Owner"#]);

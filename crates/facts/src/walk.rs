@@ -21,11 +21,12 @@ impl Stop {
 /// So many blocks make a piece: some 0.3 ms.
 const PIECE: usize = 400;
 
-/// `on_page` puts what it finds into the piece's collection; `take` gets these in the order of the pages. `false`: it was
-/// stopped.
+/// `on_page` puts what it finds into the piece's collection; `take` gets these in the order of the pages. `meanwhile` comes
+/// with each piece that is done, also if one before it is still to come. `false`: it was stopped.
 pub(crate) fn walk<T: Default + Send>(
     pages: &[&Arc<Page>],
     stop: &Stop,
+    meanwhile: &mut dyn FnMut(),
     on_page: impl Fn(&Arc<Page>, &mut T) + Sync,
     mut take: impl FnMut(T),
 ) -> bool {
@@ -42,7 +43,9 @@ pub(crate) fn walk<T: Default + Send>(
         Some(found)
     };
     if let [piece] = &pieces[..] {
-        return of_piece(piece).map(take).is_some() && !stop.is_set();
+        let found = of_piece(piece).map(take);
+        meanwhile();
+        return found.is_some() && !stop.is_set();
     }
     // a worker of the browser has no threads
     if threads() == 1 {
@@ -72,6 +75,7 @@ pub(crate) fn walk<T: Default + Send>(
                 take(found);
                 at += 1;
             }
+            meanwhile();
         }
         at == pieces.len() && !stop.is_set()
     })
@@ -95,4 +99,35 @@ fn pieces(pages: &[&Arc<Page>]) -> Vec<Range<usize>> {
         pieces.push(from..pages.len());
     }
     pieces
+}
+
+#[cfg(test)]
+/// A piece that takes long, or whose thread gets no core on a busy computer, keeps nobody waiting who asks meanwhile.
+#[test]
+fn meanwhile_comes_before_the_first_piece_is_done() {
+    use rules::{Block, BlockId, PageId, Stamps};
+    use std::time::{Duration, Instant};
+    if threads() == 1 {
+        return;
+    }
+    let stamps = &mut Stamps::of(1);
+    let mut page = |name: &str| {
+        let row =
+            (0..=PIECE).map(|_| Arc::new(Block::new(BlockId(stamps.one()), 0, String::new(), stamps.one()))).collect();
+        Arc::new(Page::of(PageId(stamps.one()), name.to_owned(), name, row))
+    };
+    let (first, second) = (page("a.md"), page("b.md"));
+    let (has_come, begun) = (AtomicBool::new(false), Instant::now());
+    let on_page = |page: &Arc<Page>, found: &mut Vec<bool>| {
+        while page.id == first.id && !has_come.load(Relaxed) && begun.elapsed() < Duration::from_secs(20) {
+            thread::yield_now();
+        }
+        found.push(has_come.load(Relaxed));
+    };
+    let mut before_first = None;
+    let stop = Stop::when_all(std::iter::empty());
+    walk(&[&first, &second], &stop, &mut || has_come.store(true, Relaxed), on_page, |found| {
+        before_first.get_or_insert(found[0]);
+    });
+    assert_eq!(before_first, Some(true));
 }

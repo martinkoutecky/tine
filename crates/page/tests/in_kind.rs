@@ -195,3 +195,17 @@ fn any_text() {
         }
     }
 }
+
+/// 13: "Do in an Org page what you do in a Markdown page; Tine writes what Org and Logseq expect there."
+/// Q62 (4): "A block moved between a Markdown and an Org page keeps its identity and is written anew in the other language: ... links"
+#[test]
+fn bare_org_id_link_becomes_markdown_block_reference() {
+    let org = format!("see [[id:{ID}]]");
+    let md = there(&org, Kind::Org, Kind::Markdown);
+    assert_eq!(md, format!("see (({ID}))"), "bare Org [[id:UUID]] must convert to Markdown ((UUID))");
+    let refs: Vec<_> = page::slots(&block(&md), Kind::Markdown)
+        .into_iter()
+        .filter(|s| matches!(s.what, page::SlotKind::Reference(_)))
+        .collect();
+    assert_eq!(refs.len(), 1, "converted Markdown link must parse as a block reference: {md:?}");
+}

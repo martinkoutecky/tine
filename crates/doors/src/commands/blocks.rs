@@ -6,7 +6,7 @@ use super::given::{Author, Destination, OnlyHere, Owner, Signs, Text, Yes};
 use crate::find::{self, Name};
 use crate::found::Group;
 use crate::report::{self, Recorded, Written};
-use crate::wire::{Code, Failure, Refusal};
+use crate::wire::{Code, Failure};
 use authority::{
     Accepted, Add as AddBlocks, Block, BlockId, Change, Delete as DeleteBlocks, Expects, GiveId, Move as MoveBlocks,
     Page, Place, Reason, Rewrite, Running, Seen, SetProperty, Told, What,
@@ -45,8 +45,11 @@ impl Reads for BlockShow {
         let page = desk.page_of_block(block)?;
         let position_counts = matches!(&name, Name::OnPage(_, mark) if mark.print.is_none());
         let block = desk.block_on(&page, &name, position_counts)?;
-        let of = desk.name(&page);
-        let blocks = report::chosen(&of, &page, &[block].into(), false).into_iter().map(|(_, said)| said).collect();
+        let (of, settings) = (desk.name(&page), &desk.graph.snapshot().settings);
+        let blocks = report::chosen(&of, &page, &settings.properties, &[block].into(), false)
+            .into_iter()
+            .map(|(_, said)| said)
+            .collect();
         let kind = if desk.is_a_day(&page) { "journal" } else { "page" }.into();
         let block = BlockRead { group: Group { page: of, kind, pre_block: None, blocks }, truncated: 0 };
         Ok(BlockShown { block })
@@ -383,6 +386,8 @@ pub(crate) struct Deleted {
     pub broken_refs: Vec<String>,
     /// The words of the blocks, a tab for each level.
     pub removed_text: String,
+    /// None: the reply carries them all, however many they are.
+    pub removed_text_omitted_bytes: usize,
     /// So many of the blocks stayed, as they were changed at that moment, or something was written under them.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub stayed: usize,
@@ -396,15 +401,13 @@ impl Wishes for Delete {
     type Answer = Deleted;
 
     fn plan(&self, desk: &mut Desk) -> Result<Plan<Going>> {
-        let (page, block, expects) = desk.proved(&self.block, self.rev.clone(), self.overwrite.0)?;
+        let (page, block, expects) = desk.proved_with_all(&self.block, self.rev.clone(), self.overwrite.0)?;
         let from = page.position(block).ok_or_else(gone)?;
         let kind = page.kind();
         let going: Vec<_> = page.row()[from..page.end_of(from)].iter().filter(|b| b.is_here()).collect();
         let broken_refs = desk.breaks(&page, &going)?;
         if !self.yes.0 && !broken_refs.is_empty() {
-            let who = broken_refs.join(", ");
-            let what = format!("{who} would refer to nothing; --yes deletes it all the same");
-            return Err(Failure::new(Code::Refused(Refusal::Confirmation), what));
+            return Err(Desk::unconfirmed("--yes deletes it all the same", broken_refs));
         }
         let goes = |b: &&Arc<Block>| Goes {
             block: Some(b.id),
@@ -449,6 +452,7 @@ impl Wishes for Delete {
             broken_refs,
             stayed,
             removed_text: words_of(&blocks),
+            removed_text_omitted_bytes: 0,
             format: report::format_of(page.kind()).into(),
             git: None,
         })
@@ -475,7 +479,8 @@ fn words_of(blocks: &[Goes]) -> String {
     let least = blocks.iter().map(|b| b.depth).min().unwrap_or(0);
     for block in blocks {
         let indent = "\t".repeat(usize::from(block.depth - least));
-        for line in block.text.lines() {
+        // an empty one has its line as well
+        for line in block.text.split('\n') {
             let _ = writeln!(out, "{indent}{line}");
         }
     }

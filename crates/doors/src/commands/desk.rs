@@ -216,6 +216,23 @@ impl Desk {
         Ok((page, id, expects))
     }
 
+    /// The same for who takes away what stands under the block as well: a name proves that too, if it is as it was read.
+    pub(super) fn proved_with_all(
+        &mut self,
+        block: &str,
+        rev: Option<String>,
+        overwrite: bool,
+    ) -> Result<(Arc<Page>, BlockId, Expects)> {
+        let (page, id, expects) = self.proved(block, rev, overwrite)?;
+        if let (Expects::Words { .. }, Some(Name::OnPage(_, mark))) = (&expects, find::name_of(block)) {
+            let is = find::placed(&page).find(|p| p.block.id == id).map(|p| p.mark());
+            if is != mark.print {
+                return Err(Failure::new(Code::Stale, "what stands under the block has changed; read it again"));
+            }
+        }
+        Ok((page, id, expects))
+    }
+
     pub(super) fn place(&mut self, beside: &Beside, rev_given: bool) -> Result<(Arc<Page>, Place)> {
         let name = find::name_of(&beside.block).ok_or_else(|| no_name(&beside.block))?;
         let page = self.page_of_block(&beside.block)?;
@@ -280,13 +297,21 @@ impl Desk {
         self.names_of(self.until_read()?.directory.leads_nowhere(ids))
     }
 
+    /// What would refer to nothing stays, unless `--yes` says otherwise.
+    pub(super) fn unconfirmed(what: impl std::fmt::Display, broken_refs: Vec<String>) -> Failure {
+        let who = broken_refs.join(", ");
+        let what = if who.is_empty() { what.to_string() } else { format!("{what}; {who} would refer to nothing") };
+        Failure { broken_refs: broken_refs.into(), ..Failure::new(Code::Refused(Refusal::Confirmation), what) }
+    }
+
     fn names_of(&self, lost: page::Answer<LinksLost>) -> Result<Vec<String>> {
         let page::Answer::Is(lost) = lost else { return Err(busy()) };
         let graph = self.graph.snapshot();
         let name = |(on, block): (PageId, BlockId)| {
             let on = graph.pages.get(on)?;
-            let placed = find::placed(on).find(|p| p.block.id == block)?;
-            Some(format!("{}/{}", self.name(on), placed.name()))
+            // what stands before the first block has no name but the page's
+            let placed = find::placed(on).find(|p| p.block.id == block);
+            Some(placed.map_or_else(|| self.name(on), |placed| format!("{}/{}", self.name(on), placed.name())))
         };
         Ok(lost.from.into_iter().filter_map(name).collect())
     }

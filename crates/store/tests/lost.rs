@@ -2,6 +2,7 @@
 #![cfg(unix)]
 
 use conformance::system::set_mode;
+use saving::until_saved;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::{
     fs,
@@ -10,6 +11,8 @@ use std::{
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 use store::*;
+
+mod saving;
 
 fn root() -> PathBuf {
     static EVER: AtomicUsize = AtomicUsize::new(0); // two may begin in the same moment
@@ -147,6 +150,9 @@ fn empty_one_page() {
     for file in files {
         fs::write(p.join("g").join(file), format!("- previous {file}\n")).unwrap();
     }
+    if fs::read_dir(p.join("g/pages")).unwrap().count() == 1 {
+        return eprintln!("left out: to this drive a.md and A.md are one file, as on most Macs");
+    }
     let (s, rx) = start(&p, "g");
     let mut old = vec![];
     for i in 0..2 {
@@ -168,9 +174,7 @@ fn empty_one_page() {
         );
     }
     s.hurry(None);
-    while !s.owed().is_empty() {
-        let _ = rx.recv_timeout(Duration::from_millis(100)); // the last message may have been read already
-    }
+    until_saved(&s, &rx, |_| {});
     let before = versions(&s, &rx, &paths[1]);
     assert!(before.contains(&old[1]));
     empty(&s, &rx, Some(&paths[0]));
