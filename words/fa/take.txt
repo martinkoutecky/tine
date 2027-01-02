@@ -1,0 +1,96 @@
+# en: Take a piece along
+take.title = برداشتن بخشی از یادداشت‌ها
+# en: Format
+take.format = قالب
+# en: Text
+take.format.Text = متن
+# en: Markdown
+take.format.Markdown = Markdown
+# en: Org
+take.format.Org = Org
+# en: OPML
+take.format.Opml = OPML
+# en: HTML
+take.format.Html = HTML
+# en: Indent
+take.indent = تورفتگی
+# en: Tabs
+take.indent.Tab = جدول‌بند
+# en: 2 spaces
+take.indent.Two = ۲ فاصله
+# en: 4 spaces
+take.indent.Four = ۴ فاصله
+# en: None
+take.indent.None = هیچ
+# en: Depth
+take.depth = عمق
+# en: All
+take.depthAll = همه
+# en: Empty lines between blocks
+take.blankLines = سطر خالی میان بلوک‌ها
+# en: Drop link brackets
+take.dropBrackets = حذف قلاب‌های پیوند
+# en: Drop emphasis
+take.dropEmphasis = حذف نشانه‌های تأکید
+# en: Drop tags
+take.dropTags = حذف برچسب‌ها
+# en: Drop property lines
+take.dropProperties = حذف سطرهای ویژگی
+# en: Keep margin comments
+take.comments = نگه داشتن یادداشت‌های حاشیه
+# en: Copy
+take.copy = کپی
+# en: Save
+take.save = ذخیره
+# en: Export…
+take.export = برون‌بری…
+# en: Copied to the clipboard.
+take.copied = در کلیپ‌بورد کپی شد.
+# en: Saved.
+take.saved = ذخیره شد.
+# en: Could not save the file here. Choose another place.
+take.saveFailed = فایل اینجا ذخیره نشد. جای دیگری برگزینید.
+# en: This piece is no longer in the graph.
+take.absent = این بخش دیگر در گراف نیست.
+# en: Nothing to take with these choices.
+take.empty = با این گزینه‌ها چیزی برای برداشتن نیست.
+# en: Tine could not prepare this piece.
+take.failed = Tine نتوانست این بخش را آماده کند.
+# en: Preview
+take.preview = پیش‌نمایش
+# en: Comment
+take.label.comment = یادداشت حاشیه
+# en: resolved
+take.label.resolved = حل‌شده
+# en: Cut short — too large
+take.label.cutShort = کوتاه شد — بیش از حد بزرگ
+# en: Missing reference
+take.label.missing = ارجاع گمشده
+# en: Circular reference stopped
+take.label.cycle = ارجاع دوری متوقف شد
+# en: Query could not run
+take.label.queryNotRun = پرس‌وجو اجرا نشد
+# en: Very large block kept as plain text
+take.label.largeBlock = بلوک بسیار بزرگ به‌صورت متن ساده ماند
+# en: Not all queries of a block were answered
+take.label.cutQueries = به همهٔ پرس‌وجوهای یک بلوک پاسخ داده نشد
+# en: Some pages could not be read, so something may be missing
+take.label.notRead = برخی صفحه‌ها خوانده نشد، پس شاید چیزی کم باشد
+# en: The piece was cut short because it exceeded the size limit.
+take.note.CutSize = این بخش چون از اندازهٔ مجاز گذشت کوتاه شد.
+# en: A circular embed or block reference was stopped.
+take.note.Cycle = یک جاسازی یا ارجاع بلوک دوری متوقف شد.
+# en: One or more referenced or embedded items could not be found.
+take.note.MissingRef = یک یا چند مورد ارجاع‌شده یا جاسازی‌شده پیدا نشد.
+# en: A block over 100 KB was kept as plain text without expanding markup.
+take.note.LargeBlock = بلوکی بزرگ‌تر از ۱۰۰ کیلوبایت به‌صورت متن ساده ماند و نشانه‌گذاری‌اش باز نشد.
+# en: A block had more than 20 queries; only the first 20 were expanded.
+take.note.CutQueries = یک بلوک بیش از ۲۰ پرس‌وجو داشت؛ فقط ۲۰ تای نخست باز شد.
+# en: Some pages could not be read, so something may be missing.
+take.note.NotRead = برخی صفحه‌ها خوانده نشد، پس شاید چیزی کم باشد.
+# en: Pictures stay behind; only their names go along.
+take.note.Pictures = تصویرها همراه نمی‌آیند؛ فقط نامشان می‌آید.
+# en: One row was collapsed; what stands under it goes along.
+take.note.folded.one = یک سطر جمع شده بود؛ آنچه زیر آن است نیز همراه می‌آید.
+# en: {n} rows were collapsed; what stands under them goes along.
+take.note.folded.other = {n} سطر جمع شده بود؛ آنچه زیر آن‌هاست نیز همراه می‌آید.

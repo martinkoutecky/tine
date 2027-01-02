@@ -1,0 +1,26 @@
+.entries { display: flex; flex-direction: column; min-width: 180px; padding: 4px; font-size: var(--small); }
+.entries > button { display: flex; align-items: center; gap: 2em; flex: none; min-height: 33px; padding: 0 12px; border-radius: var(--round-line); text-align: start; }
+.entries > button > span { flex: 1; }
+.entries > button:focus { background: var(--raised); outline: none; }
+.entries > .harm { color: var(--harm); }
+.entries kbd { font: var(--tiny) var(--code-font); color: var(--faint); }
+.entries > button[aria-disabled="true"] { color: var(--faint); cursor: default; }
+.entries > button[aria-checked="true"]::after { content: "✓"; }
+.entries > p { max-width: 24em; margin: 0; padding: 4px 12px; color: var(--quiet); }
+.entries > hr { width: auto; margin: 4px 2px; border: 0; border-top: 1px solid var(--line); }
+/* those that stand side by side: a dot of its colour for each, or how deep a heading is */
+.entries > .strip { display: flex; align-items: center; gap: 4px; padding: 4px 6px; }
+.entries > .colour > button { flex: none; width: 20px; height: 20px; border: 1px solid var(--dot-line); border-radius: 50%; background: var(--dot, var(--back)); }
+.entries > .colour > button:is(:hover, :focus) { transform: scale(1.12); outline: none; border-color: var(--quiet); }
+.entries > .colour > [data-sign="yellow"] { --dot: var(--dot-yellow); }
+.entries > .colour > [data-sign="red"] { --dot: var(--dot-red); }
+.entries > .colour > [data-sign="pink"] { --dot: var(--dot-pink); }
+.entries > .colour > [data-sign="green"] { --dot: var(--dot-green); }
+.entries > .colour > [data-sign="blue"] { --dot: var(--dot-blue); }
+.entries > .colour > [data-sign="purple"] { --dot: var(--dot-purple); }
+.entries > .colour > [data-sign="gray"] { --dot: var(--dot-gray); }
+.entries .strip > [data-sign=""] { position: relative; }
+.entries .strip > [data-sign=""]::before { content: ""; position: absolute; inset: 5px; background: var(--faint); -webkit-mask: var(--crossed) center / contain no-repeat; mask: var(--crossed) center / contain no-repeat; }
+.entries .strip.heading > [data-sign=""]::before { inset: 6px 2px; background: var(--quiet); -webkit-mask-image: var(--erased); mask-image: var(--erased); }
+.entries > .strip.heading > button { flex: 1 0 auto; min-width: 18px; height: 25px; padding: 0 2px; border: 1px solid var(--line); border-radius: var(--round-line); background: var(--side); color: var(--quiet); font-size: var(--fine); font-weight: 400; }
+.entries > .strip.heading > button:is(:hover, :focus) { background: var(--raised); color: var(--text); outline: none; }

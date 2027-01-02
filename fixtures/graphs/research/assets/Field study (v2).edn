@@ -1,0 +1,1 @@
+{:highlights [{:id #uuid "6a3f0c1e-0014-4c2b-9d5a-7e10b2c40014", :page 1, :position {:bounding {:x1 72, :y1 80, :x2 330, :y2 96, :width 612, :height 792}, :rects ({:x1 72, :y1 80, :x2 330, :y2 96, :width 612, :height 792}), :page 1}, :content {:text "Soil temperature was measured at dawn."}, :properties {:color "purple"}}], :extra {}}

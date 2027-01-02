@@ -1,0 +1,88 @@
+# What an act or another program has brought about, by the names of `Told` (crates/acts/src/heard.rs).
+
+told.Captured = Your capture is at the end of {page}.
+told.Carried.none = There were no unfinished tasks to carry.
+told.Carried.noneOn = There were no unfinished tasks on {on}.
+told.Carried.one = 1 unfinished task came to {to}.
+told.Carried.other = {n} unfinished tasks came to {to}.
+told.DeletedElsewhere = Another program deleted the file of this page. What stood there is kept.
+told.HadChanged = The page had changed since you were asked. It was deleted as it was by then.
+told.IdTakenApart = That id is no id, or another block has it. It stands as text now.
+told.Kept = Words that had no place on the page were kept.
+told.LeftOut = These pages were left out, as their files can't be read or hold the marks of a merge: {pages}
+told.LinksDoNotFollow.one = This is a new copy: 1 link to the block it was made from does not lead here.
+told.LinksDoNotFollow.other = This is a new copy: {n} links to the block it was made from do not lead here.
+told.LinksLeadNowhere.one = 1 reference to a block leads nowhere now.
+told.LinksLeadNowhere.other = {n} references to blocks lead nowhere now.
+told.LinksMayLeadNowhere = A block that has an id is gone. Whether references lead nowhere now, Tine can't say yet: it is still reading your pages.
+told.LinksWait.one = 1 reference waits for you to paste what you cut.
+told.LinksWait.other = {n} references wait for you to paste what you cut.
+told.LinksLeadTo.one = 1 link to the joined block leads to this one now.
+told.LinksLeadTo.other = {n} links to the joined block lead to this one now.
+told.LinksTurn.one = 1 link to “{name}” opened “{from}” until now and opens this page.
+told.LinksTurn.other = {n} links to “{name}” opened “{from}” until now and open this page.
+told.NoBackup = No backup of your notes could be made: {why}. Tine tries again in an hour.
+told.NoBackupOfAct = No backup of your notes could be made for the last large change: {why}. The change is done, and no text is lost: Undo takes it back, and “Older versions…” in the menu of a page has what stood there before.
+told.LogDamaged = A part of what Tine had written down before it was saved can't be read any more. Please look whether the last changes on your pages are there. What is left of that part is kept in {folder}.
+told.NoHistory = Older versions of your pages could not be moved into the history: {why}. They are kept where they are, and Tine tries again.
+told.NoLog = Tine can't keep its own copy of all that you type: {why}. Your pages are still saved, but what is not in a file yet would be lost if the computer stopped now.
+told.KeepsItsName = This page keeps its name. Left out of the template: {lines}.
+told.NoProperty = A line you wrote among the page’s properties is no property (name: value), so it is plain text. It is still there.
+told.NoProperty.all = A line you wrote among the page’s properties is no property (name: value). As long as it stands there, all of them are plain text and none counts. Nothing is lost.
+told.NoTemplate = Today begins without its template: there is none named {name}.
+told.NotDeleted = The page could not be deleted ({why}). It is back.
+told.NotReplaced.one = 1 place was left as it is: its text had changed meanwhile.
+told.NotReplaced.other = {n} places were left as they are: their text had changed meanwhile.
+told.NotSet = A setting you changed was not saved: another program has changed it too, or left the settings of the graph (logseq/config.edn) so that they can't be read.
+told.NotTakenBack = Not all that was written there could be taken back: something has changed since.
+told.OldNameStays.one = In 1 place the old name still stands, as the new one can't be written there: {pages}
+told.OldNameStays.other = In {n} places the old name still stands, as the new one can't be written there: {pages}
+told.PutBack = Another program's file lacked words of yours. They were put back.
+told.SettingsLate = The settings of the graph (logseq/config.edn) can't be written: {why}. Tine goes on trying.
+told.ReadAgain = All files have been read again.
+told.ReadAgain.but = All files have been read again, but for these, which can't be read: {pages}
+told.Restored.one = The backup is restored: 1 file was changed. Undo takes the pages back; a backup of what stood before lies with the others.
+told.Restored.other = The backup is restored: {n} files were changed. Undo takes the pages back; a backup of what stood before lies with the others.
+told.OnlyPagesBack = The pages are back as they were. The settings, the looks and the highlights are still those of the backup.
+told.RestoredInPart.one = The backup is restored in part: 1 file was changed. These stay as they were: {files}
+told.RestoredInPart.other = The backup is restored in part: {n} files were changed. These stay as they were: {files}
+told.StandsApart = The pages are one now. Both said something about themselves of the same kind; what the page that went said stands in a block of its own.
+told.PageDeleted = {page} was deleted.
+told.Replaced = Replaced in {n} places.
+told.Stayed = Something was changed or written there meanwhile, so it was not removed.
+told.TasksStayed = The unfinished tasks of {pages} stayed there. {why}
+told.TwoWordings = Another program changed the same words. Its wording stands in a block of its own.
+
+# Why a day keeps its unfinished tasks; also `refused.ReadOnly`.
+stayed.cannotRead = The file could not be read just now.
+stayed.cannotWrite = The file can't be written.
+stayed.tooLarge = That is too much for one step.
+
+# An act over several files that has to wait; nothing is changed until it can be done whole.
+waits.Backup = Your change to {pages} is not done yet: a backup is made first.
+waits.Backup.byItself = What you asked for is not done yet: a backup is made first.
+waits.File = Files for {pages} are still on their way. You can go on writing.
+waits.File.byItself = Files are still on their way. You can go on writing.
+waits.Page = Your change to {pages} is not done yet: the file of {page} does not answer.
+waits.Page.byItself = What you asked for is not done yet: the file of {page} does not answer.
+waits.Plugin = A plugin has not answered yet. You can go on writing.
+waits.Reading = Your change to {pages} is not done yet: Tine is still reading the graph.
+waits.Reading.byItself = What you asked for is not done yet: Tine is still reading the graph.
+waits.Window = This waits for what was typed last in another window, and that does not answer.
+waits.off = Call it off
+waits.without = Do it without that
+
+# What this window waits for, with letters behind it.
+comes.answer = Your last change is still on its way. What you have typed since goes behind it.
+comes.block = The block of this link is still being looked for. What you have typed since goes there.
+comes.clipboard = The clipboard does not answer yet. What you have typed since goes behind it.
+comes.end = Wait no longer (Escape)
+comes.page = {page} is still on its way.
+told.cutUnder.one = Cut, with 1 block under it.
+told.cutUnder.other = Cut, with {n} blocks under it.
+told.cutUnderThem.one = Cut, with 1 block under them.
+told.cutUnderThem.other = Cut, with {n} blocks under them.
+told.deletedUnder.one = Deleted, with 1 block under it.
+told.deletedUnder.other = Deleted, with {n} blocks under it.
+told.deletedUnderThem.one = Deleted, with 1 block under them.
+told.deletedUnderThem.other = Deleted, with {n} blocks under them.

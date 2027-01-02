@@ -1,0 +1,168 @@
+# 操作完成后的通知与等待提示。
+
+# en: Your capture is at the end of {page}.
+told.Captured = 您的记录已写在 {page} 末尾。
+# en: There were no unfinished tasks to carry.
+told.Carried.none = 没有需要带入的未完成任务。
+# en: There were no unfinished tasks on {on}.
+told.Carried.noneOn = {on} 没有未完成任务。
+# en: 1 unfinished task came to {to}.
+told.Carried.one = 已将 1 项未完成任务带入 {to}。
+# en: {n} unfinished tasks came to {to}.
+told.Carried.other = 已将 {n} 项未完成任务带入 {to}。
+# en: Another program deleted the file of this page. What stood there is kept.
+told.DeletedElsewhere = 其他程序删除了此页面的文件，原有内容已暂存。
+# en: The page had changed since you were asked. It was deleted as it was by then.
+told.HadChanged = 确认后该页面发生过变动，已按最新状态删除。
+# en: That id is no id, or another block has it. It stands as text now.
+told.IdTakenApart = 该编号无效或已被其他块占用，现作为普通文字保留。
+# en: Words that had no place on the page were kept.
+told.Kept = 无法放回页面的文字已暂存。
+# en: These pages were left out, as their files can't be read or hold the marks of a merge: {pages}
+told.LeftOut = 这些页面已跳过，因为其文件无法读取或包含合并冲突标记：{pages}
+# en: This is a new copy: 1 link to the block it was made from does not lead here.
+told.LinksDoNotFollow.one = 这是新副本：指向原块的 1 条链接不会跟随到这里。
+# en: This is a new copy: {n} links to the block it was made from do not lead here.
+told.LinksDoNotFollow.other = 这是新副本：指向原块的 {n} 条链接不会跟随到这里。
+# en: 1 reference to a block leads nowhere now.
+told.LinksLeadNowhere.one = 有 1 处块引用现在已失效。
+# en: {n} references to blocks lead nowhere now.
+told.LinksLeadNowhere.other = 有 {n} 处块引用现在已失效。
+# en: A block that has an id is gone. Whether references lead nowhere now, Tine can't say yet: it is still reading your pages.
+told.LinksMayLeadNowhere = 一个带有编号的块已被移除。Tine 仍在读取页面，暂不确定是否有引用因此失效。
+# en: 1 reference waits for you to paste what you cut.
+told.LinksWait.one = 有 1 处引用在等你粘贴刚才剪切的内容。
+# en: {n} references wait for you to paste what you cut.
+told.LinksWait.other = 有 {n} 处引用在等你粘贴刚才剪切的内容。
+# en: 1 link to the joined block leads to this one now.
+told.LinksLeadTo.one = 指向被合并块的 1 条链接现已改指此块。
+# en: {n} links to the joined block lead to this one now.
+told.LinksLeadTo.other = 指向被合并块的 {n} 条链接现已改指此块。
+# en: 1 link to “{name}” opened “{from}” until now and opens this page.
+told.LinksTurn.one = 原先打开“{from}”的 1 条“{name}”链接现改打开此页面。
+# en: {n} links to “{name}” opened “{from}” until now and open this page.
+told.LinksTurn.other = 原先打开“{from}”的 {n} 条“{name}”链接现改打开此页面。
+# en: No backup of your notes could be made: {why}. Tine tries again in an hour.
+told.NoBackup = 无法备份笔记：{why}。Tine 将在一小时后重试。
+# en: No backup of your notes could be made for the last large change: {why}. The change is done, and no text is lost: Undo takes it back, and “Older versions…” in the menu of a page has what stood there before.
+told.NoBackupOfAct = 未能为刚才的大范围更改备份笔记：{why}。更改已完成，没有文字丢失：撤销可以恢复，页面菜单中的“此页面的历史版本…”也保存着之前的内容。
+# en: A part of what Tine had written down before it was saved can't be read any more. Please look whether the last changes on your pages are there. What is left of that part is kept in {folder}.
+told.LogDamaged = Tine 在保存之前记下的内容有一部分已无法读取。请检查页面上最近的修改是否还在。这部分的残余保存在 {folder}。
+# en: Older versions of your pages could not be moved into the history: {why}. They are kept where they are, and Tine tries again.
+told.NoHistory = 无法将页面历史版本移入历史记录：{why}。原文件已保留，Tine 将稍后重试。
+# en: Tine can't keep its own copy of all that you type: {why}. Your pages are still saved, but what is not in a file yet would be lost if the computer stopped now.
+told.NoLog = Tine 无法保存输入日志：{why}。页面仍会照常保存，但尚未写入文件的内容若突然断电可能会丢失。
+# en: A line you wrote among the page’s properties is no property (name: value), so it is plain text. It is still there.
+told.NoProperty = 您在页面属性之间写的一行不是属性（名称: 值），因此作为普通文字保留，内容仍在。
+# en: A line you wrote among the page’s properties is no property (name: value). As long as it stands there, all of them are plain text and none counts. Nothing is lost.
+told.NoProperty.all = 您在页面属性之间写的一行不是属性（名称: 值）。只要它还在那里，所有这些属性都只是普通文字，不起作用。内容没有丢失。
+# en: Today begins without its template: there is none named {name}.
+told.NoTemplate = 今日未能套用模板：找不到名为 {name} 的模板。
+# en: The page could not be deleted ({why}). It is back.
+told.NotDeleted = 无法删除页面（{why}），已恢复。
+# en: 1 place was left as it is: its text had changed meanwhile.
+told.NotReplaced.one = 有 1 处保持原样：其文字在此期间已发生变化。
+# en: {n} places were left as they are: their text had changed meanwhile.
+told.NotReplaced.other = 有 {n} 处保持原样：其文字在此期间已发生变化。
+# en: A setting you changed was not saved: another program has changed it too, or left the settings of the graph (logseq/config.edn) so that they can't be read.
+told.NotSet = 你修改的设置未能保存：其他程序同时修改了它，或图谱设置文件（logseq/config.edn）无法读取。
+# en: Not all that was written there could be taken back: something has changed since.
+told.NotTakenBack = 未能恢复全部内容：部分文字在此期间已发生变化。
+# en: In 1 place the old name still stands, as the new one can't be written there: {pages}
+told.OldNameStays.one = 有 1 处仍保留旧名称，因无法写入新名称：{pages}
+# en: In {n} places the old name still stands, as the new one can't be written there: {pages}
+told.OldNameStays.other = 有 {n} 处仍保留旧名称，因无法写入新名称：{pages}
+# en: Another program's file lacked words of yours. They were put back.
+told.PutBack = 其他程序写入的文件缺少了你的部分文字，已自动补回。
+# en: The settings of the graph (logseq/config.edn) can't be written: {why}. Tine goes on trying.
+told.SettingsLate = 无法写入图谱设置（logseq/config.edn）：{why}。Tine 会继续尝试。
+# en: The backup is restored: 1 file was changed. Undo takes the pages back; a backup of what stood before lies with the others.
+told.Restored.one = 备份已恢复：更改了 1 个文件。撤销可恢复页面；恢复前的备份已保存在备份列表中。
+# en: The backup is restored: {n} files were changed. Undo takes the pages back; a backup of what stood before lies with the others.
+told.Restored.other = 备份已恢复：更改了 {n} 个文件。撤销可恢复页面；恢复前的备份已保存在备份列表中。
+# en: The pages are back as they were. The settings, the looks and the highlights are still those of the backup.
+told.OnlyPagesBack = 页面已恢复原状。设置、外观和高亮仍保持备份时的状态。
+# en: The backup is restored in part: 1 file was changed. These stay as they were: {files}
+told.RestoredInPart.one = 备份已部分恢复：更改了 1 个文件。以下文件保持原状：{files}
+# en: The backup is restored in part: {n} files were changed. These stay as they were: {files}
+told.RestoredInPart.other = 备份已部分恢复：更改了 {n} 个文件。以下文件保持原状：{files}
+# en: The pages are one now. Both said something about themselves of the same kind; what the page that went said stands in a block of its own.
+told.StandsApart = 两个页面已合并。两者包含同名页面属性，被合并页面的属性已保留在独立块中。
+# en: {page} was deleted.
+told.PageDeleted = “{page}”已删除。
+# en: Replaced in {n} places.
+told.Replaced = 已在 {n} 处替换。
+# en: Something was changed or written there meanwhile, so it was not removed.
+told.Stayed = 此处在此期间被修改或写入了内容，因此未移除。
+# en: The unfinished tasks of {pages} stayed there. {why}
+told.TasksStayed = {pages} 的未完成任务留在原处。{why}
+# en: Another program changed the same words. Its wording stands in a block of its own.
+told.TwoWordings = 其他程序修改了同一段文字，其版本已保留在独立块中。
+
+# 日志保留未完成任务的原因。
+# en: The file could not be read just now.
+stayed.cannotRead = 该文件暂时无法读取。
+# en: The file can't be written.
+stayed.cannotWrite = 该文件无法写入。
+# en: That is too much for one step.
+stayed.tooLarge = 内容过多，超出单步操作上限。
+
+# 跨文件操作等待中。
+# en: Your change to {pages} is not done yet: a backup is made first.
+waits.Backup = 对 {pages} 的更改尚未完成：正在先创建备份。
+# en: What you asked for is not done yet: a backup is made first.
+waits.Backup.byItself = 请求的操作尚未完成：正在先创建备份。
+# en: Files for {pages} are still on their way. You can go on writing.
+waits.File = {pages} 的文件仍在加入中，你可以继续写作。
+# en: Files are still on their way. You can go on writing.
+waits.File.byItself = 文件仍在加入中，你可以继续写作。
+# en: A plugin has not answered yet. You can go on writing.
+waits.Plugin = 插件尚未响应，你可以继续写作。
+# en: Your change to {pages} is not done yet: the file of {page} does not answer.
+waits.Page = 对 {pages} 的更改尚未完成：{page} 的文件无响应。
+# en: What you asked for is not done yet: the file of {page} does not answer.
+waits.Page.byItself = 请求的操作尚未完成：{page} 的文件无响应。
+# en: Your change to {pages} is not done yet: Tine is still reading the graph.
+waits.Reading = 对 {pages} 的更改尚未完成：Tine 仍在读取图谱。
+# en: What you asked for is not done yet: Tine is still reading the graph.
+waits.Reading.byItself = 请求的操作尚未完成：Tine 仍在读取图谱。
+# en: This waits for what was typed last in another window, and that does not answer.
+waits.Window = 正在等待另一个窗口回报最后输入的内容，但该窗口无响应。
+# en: Call it off
+waits.off = 取消操作
+# en: Do it without that
+waits.without = 不等它直接继续
+
+# 当前窗口的等待状态。
+# en: Your last change is still on its way. What you have typed since goes behind it.
+comes.answer = 上一次更改仍在处理中，你后续输入的内容会接在后面。
+# en: The block of this link is still being looked for. What you have typed since goes there.
+comes.block = 正在查找此链接指向的块，你后续输入的内容会写入那里。
+# en: The clipboard does not answer yet. What you have typed since goes behind it.
+comes.clipboard = 剪贴板尚未响应，你后续输入的内容会接在后面。
+# en: Wait no longer (Escape)
+comes.end = 不再等待（Escape）
+# en: {page} is still on its way.
+comes.page = 正在打开 {page}…
+# en: Cut, with 1 block under it.
+told.cutUnder.one = 已剪切，连同其下 1 个块。
+# en: Cut, with {n} blocks under it.
+told.cutUnder.other = 已剪切，连同其下 {n} 个块。
+# en: Cut, with 1 block under them.
+told.cutUnderThem.one = 已剪切，连同其下 1 个块。
+# en: Cut, with {n} blocks under them.
+told.cutUnderThem.other = 已剪切，连同其下 {n} 个块。
+# en: Deleted, with 1 block under it.
+told.deletedUnder.one = 已删除，连同其下 1 个块。
+# en: Deleted, with {n} blocks under it.
+told.deletedUnder.other = 已删除，连同其下 {n} 个块。
+# en: Deleted, with 1 block under them.
+told.deletedUnderThem.one = 已删除，连同其下 1 个块。
+# en: Deleted, with {n} blocks under them.
+told.deletedUnderThem.other = 已删除，连同其下 {n} 个块。
+# en: This page keeps its name. Left out of the template: {lines}.
+told.KeepsItsName = 此页面保留原名称。模板中未采用：{lines}。
+# en: All files have been read again.
+told.ReadAgain = 所有文件已重新读取。
+# en: All files have been read again, but for these, which can't be read: {pages}
+told.ReadAgain.but = 所有文件已重新读取，但以下文件无法读取：{pages}

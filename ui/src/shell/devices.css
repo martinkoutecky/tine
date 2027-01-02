@@ -1,0 +1,20 @@
+.dialog form:has(.devices) { width: 36em; }
+.devices .buttons { flex-wrap: wrap; }
+.devices .aside { margin-inline-end: auto; }
+.devices label { display: block; margin: 1em 0; }
+.devices textarea {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  margin-top: 6px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--round);
+  background: var(--back);
+  color: inherit;
+  resize: vertical;
+  white-space: pre;
+}
+.devices .differences { max-height: 28vh; overflow: auto; user-select: text; }
+.devices pre { margin: 4px 0 10px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.devices button[aria-disabled="true"] { opacity: 0.5; cursor: default; }

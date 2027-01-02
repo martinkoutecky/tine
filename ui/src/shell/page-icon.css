@@ -1,0 +1,3 @@
+.icons { display: grid; grid-template-columns: repeat(auto-fill, 34px); margin: 8px 0; }
+.icons > button { height: 34px; border-radius: var(--round); font-size: var(--large); }
+.icons > button:hover { background: var(--under); }

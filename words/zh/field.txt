@@ -1,0 +1,14 @@
+# 正在书写的位置不见了（另一个程序删去了它的行、查询或页面），文字由窗口保管。
+
+# en: The page changed while you were writing in “{label}”, and that place is gone. Your words stay here; Escape closes this and offers them for copying.
+field.gone = 您在“{label}”中书写时页面发生了变化，原来的位置已不存在。您的文字留在这里；按 Escape 关闭，并可复制这些文字。
+# en: The page changed while you were writing in “{label}”. Enter, or a click elsewhere, puts your words there; Escape closes this and offers them for copying.
+field.goneKnown = 您在“{label}”中书写时页面发生了变化。按 Enter 或点击别处，会将您的文字写入原处；按 Escape 关闭，并可复制这些文字。
+# en: The page changed while you were writing in “{label}”. Your words go into their block as you type; press Enter when you are done.
+field.goneBlock = 您在“{label}”中书写时页面发生了变化。您输入的文字会直接写入所在的块；写完后按 Enter。
+# en: Your words have gone to “{label}”. What you write now has no place yet; Escape closes this and offers it for copying.
+field.after = 您的文字已送往“{label}”。您现在写的内容还没有位置；按 Escape 关闭，并可复制这些内容。
+# en: The place in which it was written is gone.
+field.hasGone = 书写它的位置已不存在。
+# en: Close
+field.close = 关闭

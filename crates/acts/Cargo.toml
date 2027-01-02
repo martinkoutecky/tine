@@ -1,0 +1,20 @@
+[package]
+name = "acts"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+ts-rs.workspace = true
+rules.workspace = true
+page.workspace = true
+queries.workspace = true
+
+[dev-dependencies]
+sim-signs.workspace = true
+serde_json.workspace = true
+sim-costs.workspace = true
+
+[lints]
+workspace = true

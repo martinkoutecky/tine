@@ -1,0 +1,5 @@
+# Why an embedded block is not shown, behind the text that names it (W14).
+
+embed.Gone = No block has this id.
+embed.InItself = It is shown around this already.
+embed.TooDeep = Too many embeds stand one in the other here.

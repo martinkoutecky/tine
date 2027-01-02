@@ -1,0 +1,14 @@
+# جایی که در آن می‌نوشتید رفته است (برنامه‌ای دیگر سطر، پرس‌وجو یا صفحه‌اش را برداشت) و پنجره نوشته را نگه می‌دارد.
+
+# en: The page changed while you were writing in “{label}”, and that place is gone. Your words stay here; Escape closes this and offers them for copying.
+field.gone = هنگامی که در «{label}» می‌نوشتید صفحه تغییر کرد و آن جا دیگر نیست. نوشته‌تان همین‌جا می‌ماند؛ Escape این را می‌بندد و نوشته را برای کپی پیشنهاد می‌کند.
+# en: The page changed while you were writing in “{label}”. Enter, or a click elsewhere, puts your words there; Escape closes this and offers them for copying.
+field.goneKnown = هنگامی که در «{label}» می‌نوشتید صفحه تغییر کرد. Enter یا کلیک در جایی دیگر نوشته‌تان را همان‌جا می‌گذارد؛ Escape این را می‌بندد و نوشته را برای کپی پیشنهاد می‌کند.
+# en: The page changed while you were writing in “{label}”. Your words go into their block as you type; press Enter when you are done.
+field.goneBlock = هنگامی که در «{label}» می‌نوشتید صفحه تغییر کرد. نوشته‌تان همان‌طور که تایپ می‌کنید در بلوک خودش می‌رود؛ پس از پایان Enter را بزنید.
+# en: Your words have gone to “{label}”. What you write now has no place yet; Escape closes this and offers it for copying.
+field.after = نوشته‌تان به «{label}» فرستاده شد. آنچه اکنون می‌نویسید هنوز جایی ندارد؛ Escape این را می‌بندد و آن را برای کپی پیشنهاد می‌کند.
+# en: The place in which it was written is gone.
+field.hasGone = جایی که در آن نوشته شده بود دیگر نیست.
+# en: Close
+field.close = بستن

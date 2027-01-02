@@ -1,0 +1,14 @@
+# en: Open in the system’s player
+media.system = باز کردن با پخش‌کنندهٔ سیستم
+# en: Larger player
+media.large = پخش‌کنندهٔ بزرگ‌تر
+# en: Smaller player
+media.small = پخش‌کنندهٔ کوچک‌تر
+# en: Playback speed
+media.speed = سرعت پخش
+# en: Play a YouTube video first
+media.none = ابتدا یک ویدیوی یوتیوب پخش کنید
+# en: Open in browser
+media.browser = باز کردن در مرورگر
+# en: Stop and close
+media.stop = توقف و بستن

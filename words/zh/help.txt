@@ -1,0 +1,249 @@
+# en: keys help bindings hotkeys keymap
+also.go/keyboard-shortcuts = 按键 帮助 绑定 热键 键位
+# en: deleted notes history previous versions recover restore lost gone
+also.page/older = 历史 版本 恢复 找回 丢失 以前
+# en: help problems debug log slow crash
+also.ui/diagnostics = 帮助 问题 调试 日志 缓慢 崩溃
+# en: Help
+help.title = 帮助
+# en: Close Help
+help.close = 关闭帮助
+# en: Find a command, key, or topic…
+help.search = 查找命令、按键或主题…
+# en: No command matches that.
+help.none = 没有匹配的命令。
+# en: no key
+help.noKey = 无按键
+# en: fixed
+help.fixed = 固定
+# en: Escape, then
+help.afterEscape = 先按 Escape，再按
+# en: Keys and commands
+help.tab.keys = 按键与命令
+# en: Release notes
+help.tab.release = 版本说明
+# en: First-run screen
+help.tab.welcome = 首次启动页面
+# en: About
+help.tab.about = 关于
+# en: Open the Guide
+help.openGuide = 打开指南
+# en: What Tine can do
+help.openFeatures = Tine 能做什么
+# en: Start the Guide afresh…
+help.resetGuide = 重新开始指南…
+# en: Commands
+help.commandsHeading = 命令
+# en: Fixed keys
+help.fixedHeading = 固定按键
+# en: Close the topmost menu or dialog, or select the current block
+help.fixed.escape = 关闭最上层的菜单或对话框，或选中当前块
+# en: Escape
+help.fixed.escapeKey = Escape
+# en: Move between lines and blocks
+help.fixed.arrows = 在行和块之间移动
+# en: ↑ ↓ ← →
+help.fixed.arrowsKey = ↑ ↓ ← →
+# en: Click a link here; middle-click or {mod}+click in a new tab; Shift+click in the right sidebar; {mod}+Shift+click in the other split
+help.fixed.follow = 单击链接在此处打开；中键或 {mod}+单击在新标签页打开；Shift+单击在右侧边栏打开；{mod}+Shift+单击在另一分栏打开
+# en: Click
+help.fixed.followKey = 单击
+# en: Tine saves automatically as you write — there is no Save command. Backups and older versions are kept on this device.
+help.note.save = Tine 在你书写时自动保存，没有“保存”命令。备份和历史版本保存在本设备上。
+# en: save saving autosave file note notes
+help.note.save.for = 保存 存储 自动保存 文件 笔记
+# en: Changing fonts is not built in this version yet.
+help.note.textSize = 此版本尚不支持更改字体。
+# en: font fonts typeface
+help.note.textSize.for = 字体 字形
+# en: Plugins are not built in this version yet.
+help.note.plugins = 此版本尚不支持插件。
+# en: plugin plugins extension extensions
+help.note.plugins.for = 插件 扩展
+# en: Your own styles for a graph stand in logseq/custom.css, as in Logseq. They apply as soon as the file is saved; Shift+F1 switches them off and on.
+help.note.styles = 图谱的自定义样式写在 logseq/custom.css 中，与 Logseq 相同。文件保存后立即生效；按 Shift+F1 可关闭或重新启用。
+# en: custom css styles stylesheet theme look
+help.note.styles.for = 自定义 css 样式 样式表 主题 外观
+# en: Git sync in the window is not built in this version yet (Git-tracked CLI runs work with tine-next run).
+help.note.sync = 此版本的窗口中尚不支持 Git 同步（用 Git 跟踪的命令行操作可配合 tine-next run 使用）。
+# en: git sync push pull cloud
+help.note.sync.for = git 同步 推送 拉取 云
+# en: Tine Next {version}
+help.release.title = Tine Next {version}
+# en: Built anew over your own Markdown and Org files. What works in this version:
+help.release.intro = 为你自己的 Markdown 和 Org 文件全新构建。此版本已有的功能：
+# en: Writing: outliner, formatting bar, completion menus, / menu, collapsing, zooming, callout boxes, quotes, tables with cells to write in, checklists, numbered blocks, document mode, live calculator, offline KaTeX formulas, pictures, sound and video, and PDFs beside the notes.
+help.release.writing = 书写：大纲、格式工具栏、补全菜单、/ 菜单、折叠、聚焦、提示框、引文、可直接编辑单元格的表格、清单、编号块、文档模式、即时计算器、离线 KaTeX 公式、图片、音频和视频，以及在笔记旁阅读 PDF。
+# en: Pages and tasks: links, tags, block references, embeds, live linked references, renaming, merging on rename, trash restore, properties, templates, endless journal, task workflows, dates with repeaters, time tracking, and carrying unfinished tasks.
+help.release.pages = 页面与任务：链接、标签、块引用、嵌入、实时链接引用、重命名、重命名时合并、从回收站恢复、属性、模板、无尽日志、任务流程、可重复的日期、时间记录，以及带入未完成任务。
+# en: Finding and queries: search box, kept search tabs, find and replace, favorites with headings, All pages with tree view, a builder for queries, and queries in Logseq simple, supported advanced, and Tine query syntax.
+help.release.finding = 查找与查询：搜索框、保留的搜索标签页、查找和替换、带标题的收藏、树状显示的所有页面、查询生成器，以及 Logseq 简单查询、受支持的高级查询和 Tine 查询语法。
+# en: Safety and desktop: automatic saving, crash recovery, automatic backups of notes with restore, per-page older versions, tabs, splits, multiple windows, several graphs, quick capture, printing and export, Light/Dark look, Help and an editable Guide graph, and the tine-next command line.
+help.release.safety = 安全与桌面：自动保存、崩溃恢复、笔记自动备份与还原、单页历史版本、标签页、分栏、多窗口、多个图谱、快速记录、打印和导出、浅色/深色外观、帮助和可编辑的指南图谱，以及 tine-next 命令行。
+# en: Not built yet: plugins, Git sync UI, comments, highlights in PDFs, new rows and columns in tables, boards and grids, fonts, and mobile apps.
+help.release.later = 尚未完成：插件、Git 同步界面、评论、PDF 高亮、在表格中新增行和列、看板和网格、字体，以及移动应用。
+# en: Welcome to Tine Next
+help.welcome.heading = 欢迎使用 Tine Next
+# en: Your notes stay in this folder as ordinary Markdown and Org files — the same format Logseq uses. Your edits save automatically.
+help.welcome.files = 你的笔记以普通的 Markdown 和 Org 文件保存在此文件夹中，格式与 Logseq 相同。所做的修改会自动保存。
+# en: Tine keeps automatic backups and older versions of your pages on this device, and sends nothing over the network on its own.
+help.welcome.safety = Tine 在本设备上自动保留页面的备份和历史版本，并且不会自行通过网络发送任何内容。
+# en: Open the Guide (in a window of its own, without touching your graph) for a five-minute walk and live examples, read "Coming from Logseq" if you already have a Logseq graph, or press F1 any time to search commands and keys.
+help.welcome.start = 打开指南（在单独的窗口中，不会改动你的图谱），五分钟走一遍并查看实际示例；如果你已有 Logseq 图谱，请阅读“Coming from Logseq”；也可以随时按 F1 搜索命令和按键。
+# en: Coming from Logseq
+help.welcome.logseq = 从 Logseq 过来
+# en: Start writing
+help.welcome.done = 开始书写
+# en: Tine Next {version}
+help.about.version = Tine Next {version}
+# en: Copy version
+help.about.copy = 复制版本号
+# en: Copied
+help.about.copied = 已复制
+# en: Licence: GNU AGPL-3.0. Offline math formulas use KaTeX (MIT; fonts OFL; notices in licences/).
+help.about.licence = 许可证：GNU AGPL-3.0。离线数学公式使用 KaTeX（MIT；字体 OFL；声明见 licences/）。
+# en: Privacy: Tine sends no report, statistics, or note text anywhere on its own. Error messages you copy may name a page, file, or part of a broken query — look before you share them.
+help.about.privacy = 隐私：Tine 不会自行向任何地方发送报告、统计数据或笔记内容。你复制的错误信息可能含有页面名、文件名或出错查询的一部分，分享前请先查看。
+# en: This build is not published, so it has no website yet. Put the version above into a report.
+help.about.links = 此版本尚未发布，暂无网站。反馈问题时请附上上面的版本号。
+# en: Could not open the Guide: {why}
+guide.openFailed = 无法打开指南：{why}
+# en: Start the Guide afresh?
+guide.resetAsk = 要重新开始指南吗？
+# en: A new, clean Guide opens in a window of its own. The Guide you have now stays as it is, with all that you wrote in it.
+guide.resetText = 将在单独的窗口中打开一份全新的指南。现有的指南及你在其中写的内容保持原样。
+# en: Start afresh
+guide.resetYes = 重新开始
+# en: A new Guide is open. The one before, with all that you wrote in it, is still there: {folder}
+guide.resetDone = 已打开新的指南。之前的那份及你在其中写的内容仍在：{folder}
+# en: star bookmark favourite favorite pin
+also.command/toggle-favorite = 星标 书签 收藏 固定
+# en: fold close hide collapse outline
+also.editor/collapse-block-children = 折叠 收起 隐藏 大纲
+# en: transclude embed block
+also.editor/copy-embed = 嵌入 块
+# en: block ref reference link uuid id
+also.editor/copy-reference = 块引用 链接 编号
+# en: task checkbox todo doing done later now
+also.editor/cycle-todo = 任务 复选框 待办 进行中 完成
+# en: automatic direction
+also.editor/direction-by-words = 自动方向
+# en: left to right ltr
+also.editor/direction-from-left = 从左到右 左至右
+# en: right to left rtl persian arabic hebrew
+also.editor/direction-from-right = 从右到左 右至左 波斯语 阿拉伯语 希伯来语
+# en: due date calendar task
+also.editor/deadline = 截止日期 到期 日历 任务
+# en: remove erase block
+also.editor/delete-selection = 删除 移除 清除 块
+# en: clone copy block
+also.editor/duplicate = 克隆 复制 块 副本
+# en: unfold open show expand outline
+also.editor/expand-block-children = 展开 打开 显示 大纲
+# en: nest tab right child bullet
+also.editor/indent = 缩进 右移 子块
+# en: calc math arithmetic compute
+also.editor/insert-calculation = 计算器 算术 数学
+# en: add image picture photo attachment upload
+also.editor/insert-file = 添加 图片 照片 附件 上传
+# en: math latex equation katex
+also.editor/insert-formula = 数学 公式 方程
+# en: math latex equation display katex
+also.editor/insert-formula-block = 数学 公式 方程 独立显示
+# en: search filter datalog tql
+also.editor/insert-query = 搜索 过滤 筛选
+# en: snippet boilerplate reuse
+also.editor/insert-template = 片段 样板 重用
+# en: snippet boilerplate reusable template
+also.editor/make-template = 片段 样板 可重用
+# en: make list bullet numbered checklist
+also.editor/number = 列表 项目符号 编号 清单
+# en: unindent shift tab left parent bullet
+also.editor/outdent = 减少缩进 左移 父级
+# en: date calendar plan task repeat
+also.editor/schedule = 日期 日历 计划 任务 重复
+# en: fold unfold collapse expand all
+also.editor/toggle-open-blocks = 折叠 展开 全部
+# en: focus narrow hoist bullet
+also.editor/zoom-in = 聚焦 只看 放大块
+# en: unfocus unhoist back page
+also.editor/zoom-out = 退出聚焦 返回页面
+# en: index list pages tree namespace
+also.go/all-pages = 索引 目录 页面树 命名空间
+# en: back return previous
+also.go/backward = 返回 上一步
+# en: search page text match
+also.go/electron-find-in-page = 查找 页内 文字 匹配
+# en: today daily notes diary
+also.go/journals = 今天 每日笔记 日记
+# en: search tab query filter
+also.go/kept-search = 搜索 标签页 查询 筛选
+# en: substitute find replace
+also.go/replace-in-page = 查找 替换
+# en: new page create jump find open quick switcher
+also.go/search = 新建页面 创建 跳转 查找 打开 快速切换
+# en: recover restore deleted notes snapshot zip backup safety
+also.graph/backups = 恢复 还原 已删除的笔记 快照 压缩包 备份 安全
+# en: version control commits autocommit repository
+also.git/history = 版本 提交 自动提交 仓库 版本控制
+# en: save snapshot version
+also.git/commit = 保存 快照 版本
+# en: version licence license privacy bug report
+also.help/about = 版本 许可证 隐私 问题反馈
+# en: capabilities list built what can do
+also.help/features = 功能 列表 能做什么
+# en: welcome intro start onboarding
+also.help/first-run = 欢迎 入门 开始
+# en: handbook manual tutorial docs examples logseq
+also.help/guide = 手册 教程 文档 示例 logseq
+# en: shortcuts keybindings hotkeys keyboard
+also.help/keys = 快捷键 热键 键盘
+# en: help shortcuts keys guide manual about version
+also.help/open = 帮助 快捷键 指南 手册 关于 版本
+# en: changelog changes what is new version
+also.help/release-notes = 更新日志 变更 新版本
+# en: start afresh reset restore guide tutorial
+also.help/reset-guide = 重新开始 重置 恢复 指南 教程
+# en: remove trash erase page
+also.page/delete = 移除 删除 清除 页面
+# en: title move rename page
+also.page/rename = 标题 移动 改名 页面
+# en: where notes folder file path location finder explorer
+also.page/show-file = 笔记位置 文件夹 路径 资源管理器
+# en: recover restore undelete recycle deleted pages notes files
+also.page/trash = 恢复 还原 撤销删除 回收 已删除的页面和文件
+# en: pane side by side split view
+also.split/other = 窗格 左右 并排 分栏视图
+# en: prose hide bullets writing mode
+also.ui/toggle-document-mode = 纯文字 隐藏项目符号 写作模式
+# en: navigation panel sidebar
+also.ui/toggle-left-sidebar = 导航 面板 侧边栏
+# en: panel sidebar secondary
+also.ui/toggle-right-sidebar = 面板 侧边栏 辅助
+# en: where notes folder path location preferences options theme dark light config
+also.ui/toggle-settings = 笔记位置 文件夹 路径 偏好 选项 主题 深色 浅色 配置
+# en: bigger text zoom in scale size interface
+also.ui/zoom-in = 放大 变大 文字 界面 大小 缩放
+# en: smaller text zoom out scale size interface
+also.ui/zoom-out = 缩小 变小 文字 界面 大小 缩放
+# en: normal default 100% reset zoom scale size interface
+also.ui/zoom-reset = 正常 默认 100% 重置 恢复 缩放 大小
+
+# en: where graph folder path location copy workspace vault
+also.graph/copy-path = 图谱 文件夹 路径 位置 在哪里 复制 工作区 仓库
+# en: create make graph folder notebook vault workspace
+also.graph/new = 新建 创建 图谱 文件夹 笔记本 仓库 工作区
+# en: open graph folder existing notebook vault workspace
+also.graph/open = 打开 图谱 文件夹 已有 笔记本 仓库 工作区
+# en: where graph folder finder explorer open directory workspace vault
+also.graph/show-folder = 图谱 文件夹 在哪里 文件管理器 资源管理器 打开 目录 工作区 仓库
+# en: switch change graph graphs list menu workspace vault notebook
+also.graph/switch = 切换 更换 图谱 列表 菜单 工作区 仓库 笔记本
+# en: pdf paper printer export
+also.page/print = PDF 纸张 打印机 导出
+# en: layout arrangement tabs session switch change
+also.workspaces/choose = 布局 排列 标签页 会话 切换 更换
+# en: layout arrangement tabs session save keep
+also.workspaces/name = 布局 排列 标签页 会话 保存 保留
+# en: layout arrangement tabs session create add
+also.workspaces/new = 布局 排列 标签页 会话 创建 添加

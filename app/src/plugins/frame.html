@@ -1,0 +1,89 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Tine plugin</title>
+<!-- The locked frame of a plugin: app/src/plugins.rs gives it out with its lock. Two workers, one in the other. -->
+
+<script type="text/plain" id="ours">
+  // Our worker round the plugin's. What the plugin says piles up here, in its own process, and goes on only as it is taken.
+  onmessage = ({ data: program }) => {
+    let said = [], at = 0, fault = null, failed = null, isFree = true, hasBegun = false;
+    const next = () => {
+      if (!isFree || (at === said.length && fault === null && failed === null)) return;
+      const first = at;
+      for (let size = 0; at < said.length && (at === first || size + (said[at]?.length ?? 0) <= BATCH); at++) size += 1 + (said[at]?.length ?? 0);
+      postMessage({ said: said.slice(first, at), fault, failed });
+      if (at > 1000 && at * 2 > said.length) (said = said.slice(at)), (at = 0);
+      isFree = false;
+      fault = failed = null;
+    };
+    const plugin = new Worker(URL.createObjectURL(new Blob([program], { type: "text/javascript" })));
+    plugin.onmessage = ({ data }) => {
+      hasBegun ||= data.line === null;
+      if (data.fault !== undefined) fault = data.fault; // of many the newest: they are for whoever mends it
+      else said.push(data.line);
+      next();
+    };
+    plugin.onerror = (e) => {
+      e.preventDefault();
+      if (hasBegun) fault = e.message;
+      else failed = e.message || "its program can't be read";
+      next();
+    };
+    onmessage = ({ data }) => {
+      if (data.taken) (isFree = true), next();
+      else plugin.postMessage(data.line);
+    };
+  };
+</script>
+
+<script type="text/plain" id="around">
+  // What stands round the program in its worker. Before its first line everything goes that is not on the list, also from what
+  // the worker inherits: so there is no way out but `say`, and a name that a browser adds one day is not there either.
+  ((program) => {
+    const post = postMessage.bind(globalThis), text = String, wait = Promise.resolve.bind(Promise);
+    const fault = (e) => post({ fault: text(e?.stack ? `${e}\n${e.stack}` : e).slice(0, 4000) });
+    addEventListener("unhandledrejection", (e) => {
+      e.preventDefault();
+      fault(e.reason);
+    });
+    let hearer = () => {};
+    addEventListener("message", ({ data }) => {
+      wait().then(() => hearer(data)).catch(fault).then(() => post({ line: null }));
+    });
+    const say = (line) => {
+      line = text(line);
+      if (line.length > LINE) throw new RangeError(`a line of ${line.length} letters: at most LINE`);
+      post({ line });
+    };
+    const keep = new Set(
+      `Object Function Array Number parseFloat parseInt Infinity NaN undefined Boolean String Symbol Date Promise RegExp Error
+      AggregateError EvalError RangeError ReferenceError SyntaxError TypeError URIError globalThis self constructor JSON Math Intl
+      ArrayBuffer Uint8Array Int8Array Uint16Array Int16Array Uint32Array Int32Array Float32Array Float64Array Uint8ClampedArray
+      BigUint64Array BigInt64Array DataView Map BigInt Set WeakMap WeakSet WeakRef FinalizationRegistry Proxy Reflect Iterator
+      decodeURI decodeURIComponent encodeURI encodeURIComponent escape unescape isFinite isNaN setTimeout clearTimeout setInterval
+      clearInterval queueMicrotask structuredClone performance TextEncoder TextDecoder crypto atob btoa WebAssembly`.split(/\s+/),
+    );
+    for (let o = STRIPS && globalThis; o && o !== Object.prototype; o = Object.getPrototypeOf(o)) {
+      for (const name of Object.getOwnPropertyNames(o)) {
+        if (keep.has(name)) continue;
+        try { delete o[name]; } catch {}
+        if (name in globalThis) try { Object.defineProperty(globalThis, name, { value: undefined, writable: false, configurable: false }); } catch {}
+      }
+    }
+    program(say, (f) => void (hearer = f));
+    post({ line: null });
+  })((say, hears) => {
+PROGRAM
+  });
+</script>
+
+<script nonce="tine">
+  const text = (id) => document.getElementById(id).textContent;
+  const made = new Worker(URL.createObjectURL(new Blob([text("ours")], { type: "text/javascript" })));
+  made.onmessage = ({ data }) => parent.postMessage(data, "*");
+  onmessage = ({ source, data }) => {
+    if (source !== parent) return;
+    made.postMessage(data.program === undefined ? data : text("around").replace("PROGRAM", () => data.program));
+  };
+  parent.postMessage("stands", "*");
+</script>

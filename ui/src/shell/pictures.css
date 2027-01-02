@@ -1,0 +1,8 @@
+.large { display: flex; flex-direction: column; height: 100%; color: var(--large-text); }
+.large .stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; outline: none; }
+.large img { max-width: 96%; max-height: 96%; min-width: 0; background: repeating-conic-gradient(var(--chequer) 0 25%, var(--chequer-other) 0 50%) 0 / 20px 20px; cursor: grab; }
+.large .about { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 8px 12px; font-size: var(--small); }
+.large .about .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.large .about button { padding: 3px 9px; border-radius: var(--round); color: inherit; }
+.large .about button:hover:not(:disabled), .large .about button:focus-visible { background: var(--large-under); }
+.large .about button:disabled { opacity: 0.35; }

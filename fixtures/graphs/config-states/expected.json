@@ -1,0 +1,187 @@
+[
+ {
+  "file": null,
+  "what": "there is no logseq/config.edn at all",
+  "pages_shown": true,
+  "effective": {
+   "preferred_format": "md",
+   "preferred_workflow": "now",
+   "journal_title_format": "MMM do, yyyy",
+   "journal_file_format": "yyyy_MM_dd",
+   "name_format": "triple-lowbar",
+   "pages_directory": "pages",
+   "journals_directory": "journals",
+   "hidden": [],
+   "start_of_week": 6,
+   "favorites": []
+  }
+ },
+ {
+  "file": "empty-file.edn",
+  "what": "the file is empty",
+  "pages_shown": true,
+  "effective": {
+   "preferred_format": "md",
+   "preferred_workflow": "now",
+   "journal_title_format": "MMM do, yyyy",
+   "journal_file_format": "yyyy_MM_dd",
+   "name_format": "legacy",
+   "pages_directory": "pages",
+   "journals_directory": "journals",
+   "hidden": [],
+   "start_of_week": 6,
+   "favorites": []
+  }
+ },
+ {
+  "file": "empty-map.edn",
+  "what": "an empty map",
+  "pages_shown": true,
+  "effective": {
+   "preferred_format": "md",
+   "preferred_workflow": "now",
+   "journal_title_format": "MMM do, yyyy",
+   "journal_file_format": "yyyy_MM_dd",
+   "name_format": "legacy",
+   "pages_directory": "pages",
+   "journals_directory": "journals",
+   "hidden": [],
+   "start_of_week": 6,
+   "favorites": []
+  }
+ },
+ {
+  "file": "comments-only.edn",
+  "what": "everything is commented out",
+  "pages_shown": true,
+  "effective": {
+   "preferred_format": "md",
+   "preferred_workflow": "now",
+   "journal_title_format": "MMM do, yyyy",
+   "journal_file_format": "yyyy_MM_dd",
+   "name_format": "legacy",
+   "pages_directory": "pages",
+   "journals_directory": "journals",
+   "hidden": [],
+   "start_of_week": 6,
+   "favorites": []
+  }
+ },
+ {
+  "file": "minimal.edn",
+  "what": "one key",
+  "pages_shown": true,
+  "effective": {
+   "preferred_format": "md",
+   "preferred_workflow": "todo",
+   "journal_title_format": "MMM do, yyyy",
+   "journal_file_format": "yyyy_MM_dd",
+   "name_format": "legacy",
+   "pages_directory": "pages",
+   "journals_directory": "journals",
+   "hidden": [],
+   "start_of_week": 6,
+   "favorites": []
+  }
+ },
+ {
+  "file": "rich.edn",
+  "what": "many keys, comments, discarded forms, keys nobody knows",
+  "pages_shown": true,
+  "effective": {
+   "preferred_format": "org",
+   "preferred_workflow": "todo",
+   "journal_title_format": "dd.MM.yyyy",
+   "journal_file_format": "yyyy-MM-dd",
+   "name_format": "triple-lowbar",
+   "pages_directory": "notes",
+   "journals_directory": "days",
+   "hidden": [
+    "secret",
+    "notes/drafts"
+   ],
+   "start_of_week": 6,
+   "favorites": [
+    "Projects",
+    "A page with \"quotes\"",
+    "brace } and ; in a string"
+   ]
+  }
+ },
+ {
+  "file": "older-date-key.edn",
+  "what": "only the older key for the date format",
+  "pages_shown": true,
+  "effective": {
+   "preferred_format": "md",
+   "preferred_workflow": "now",
+   "journal_title_format": "dd-MM-yyyy",
+   "journal_file_format": "yyyy_MM_dd",
+   "name_format": "legacy",
+   "pages_directory": "pages",
+   "journals_directory": "journals",
+   "hidden": [],
+   "start_of_week": 6,
+   "favorites": []
+  }
+ },
+ {
+  "file": "both-date-keys.edn",
+  "what": "both keys for the date format; the newer one counts",
+  "pages_shown": true,
+  "effective": {
+   "preferred_format": "md",
+   "preferred_workflow": "now",
+   "journal_title_format": "yyyy/MM/dd",
+   "journal_file_format": "yyyy_MM_dd",
+   "name_format": "legacy",
+   "pages_directory": "pages",
+   "journals_directory": "journals",
+   "hidden": [],
+   "start_of_week": 6,
+   "favorites": []
+  }
+ },
+ {
+  "file": "nonsense-values.edn",
+  "what": "values that make no sense: the usual value applies to each; the date format lacks a year and is not used",
+  "pages_shown": true,
+  "effective": {
+   "preferred_format": "md",
+   "preferred_workflow": "now",
+   "journal_title_format": "MMM do, yyyy",
+   "journal_file_format": "yyyy_MM_dd",
+   "name_format": "legacy",
+   "pages_directory": "pages",
+   "journals_directory": "journals",
+   "hidden": [],
+   "start_of_week": 6,
+   "favorites": []
+  }
+ },
+ {
+  "file": "unknown-and-odd-layout.edn",
+  "what": "commas, tabs, no final newline",
+  "pages_shown": true,
+  "effective": {
+   "preferred_format": "md",
+   "preferred_workflow": "todo",
+   "journal_title_format": "MMM do, yyyy",
+   "journal_file_format": "yyyy_MM_dd",
+   "name_format": "legacy",
+   "pages_directory": "pages",
+   "journals_directory": "journals",
+   "hidden": [],
+   "start_of_week": 6,
+   "favorites": []
+  }
+ },
+ {
+  "file": "half-written.edn",
+  "what": "cut off in the middle, on a device that has never read it whole: the notes open for reading only, nothing can be published, and Tine says that pages it would hide may show",
+  "pages_shown": true,
+  "read_only": true,
+  "can_publish": false,
+  "effective": null
+ }
+]

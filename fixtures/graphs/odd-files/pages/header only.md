@@ -1,0 +1,2 @@
+type:: stub
+tags:: empty

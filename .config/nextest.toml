@@ -1,0 +1,10 @@
+# The workspace's tests: each in a process of its own, all test programs side by side on all cores.
+# A red one is named where it happens, with what it wrote, and again at the end; none is run a second time.
+[profile.default]
+fail-fast = false
+retries = 0
+status-level = "pass"
+final-status-level = "slow"
+failure-output = "immediate-final"
+slow-timeout = "60s"
+

@@ -1,0 +1,15 @@
+#+alias: Cooking
+#+tags: home, food
+
+* Shopping :errand:
+:PROPERTIES:
+:id: 6a3f0c1e-0003-4c2b-9d5a-7e10b2c40003
+:END:
+** TODO Buy flour [#B]
+SCHEDULED: <2026-12-11 Fri>
+** DONE Clean the oven
+CLOSED: [2026-12-08 Tue 19:02]
+* Words in *bold*, /italic/, _underline_, +struck+, ~code~, =verbatim= and ^^marked^^
+* A checklist
++ [ ] salt
++ [x] oil

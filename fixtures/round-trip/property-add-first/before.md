@@ -1,0 +1,2 @@
+- Measure the beds
+	- with the long tape

@@ -1,0 +1,30 @@
+[package]
+name = "tine"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "tine-next"
+path = "src/main.rs"
+test = false
+
+[dependencies]
+doors.workspace = true
+httparse.workspace = true
+open.workspace = true
+tauri.workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+gdkwayland.workspace = true
+gtk.workspace = true
+webkit2gtk.workspace = true
+
+[target.'cfg(not(target_os = "linux"))'.dependencies]
+rfd.workspace = true
+
+[build-dependencies]
+tauri-build.workspace = true
+
+[lints]
+workspace = true

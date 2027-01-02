@@ -1,0 +1,74 @@
+# 图谱的备份（第 12 章）。
+
+# en: Backups of this graph
+backups.name = 此图谱的备份
+# en: Copies of all your notes, on this device and outside the graph. Pictures and other attachments are not in them.
+backups.about = 所有笔记的副本，保存在本设备上图谱之外的位置。不包含图片和其他附件。
+# en: Looking for the backups…
+backups.looking = 正在查找备份…
+# en: There is no backup yet. Tine makes one when it has read all pages.
+backups.none = 尚无备份。Tine 读取完所有页面后会自动创建。
+# en: The backups can't be listed: {why}
+backups.failed = 无法列出备份：{why}
+# en: 1 file
+backups.files.one = 1 个文件
+# en: {n} files
+backups.files.other = {n} 个文件
+# en: 1 file missing
+backups.missing.one = 缺少 1 个文件
+# en: {n} files missing
+backups.missing.other = 缺少 {n} 个文件
+# en: Made before a restore
+backups.beforeRestoring = 恢复前创建
+# en: Damaged
+backups.Damaged = 已损坏
+# en: Can't be read at the moment
+backups.Unreadable = 暂时无法读取
+# en: Made by a newer Tine
+backups.Newer = 由更新版本的 Tine 创建
+# en: Show their folder
+backups.show = 打开所在文件夹
+# en: Close
+backups.close = 关闭
+# en: Restore…
+backups.restore = 恢复…
+# en: Restore the backup of {from}?
+backups.ask = 恢复 {from} 的备份？
+# en: The settings and the looks of this graph become what they were then, too. What stands now is backed up first.
+backups.askText = 此图谱的设置和外观也会随之恢复。恢复前会先备份当前内容。
+# en: Looking what would change…
+backups.weighing = 正在检查将发生的更改…
+# en: The pages stay as they are.
+backups.doesNothing = 所有页面均保持不变。
+# en: 1 page changes.
+backups.change.one = 1 个页面将被更改。
+# en: {n} pages change.
+backups.change.other = {n} 个页面将被更改。
+# en: 1 page comes back.
+backups.comeBack.one = 1 个页面将被找回。
+# en: {n} pages come back.
+backups.comeBack.other = {n} 个页面将被找回。
+# en: 1 page that the backup doesn't have goes to the trash.
+backups.go.one = 备份中没有的 1 个页面将移入回收站。
+# en: {n} pages that the backup doesn't have go to the trash.
+backups.go.other = 备份中没有的 {n} 个页面将移入回收站。
+# en: This is a backup of another graph, which lay at {graph}. The open graph becomes what that one was.
+backups.askOther = 这是另一个图谱的备份，原位于 {graph}。当前打开的图谱将变为该备份的内容。
+# en: Restore
+backups.askYes = 恢复
+# en: Backups of other graphs, or of this one at another place
+backups.others = 其他图谱的备份，或此图谱曾位于别处时的备份
+# en: a graph whose place is not known
+backups.nowhere = 位置未知的图谱
+# en: (no longer there)
+backups.gone = （已不存在）
+# en: Delete these backups…
+backups.remove = 删除这些备份…
+# en: Delete all backups of this graph?
+backups.removeAsk = 删除此图谱的全部备份？
+# en: Its notes lay at {graph}, and are not there now. These backups may be the last copy of them. This can't be undone.
+backups.removeText = 其笔记原位于 {graph}，现已不在该处。这些备份可能是最后的副本，删除后无法撤销。
+# en: Delete the backups
+backups.removeYes = 删除备份
+# en: That graph is open, so its backups were not deleted.
+backups.isOpen = 该图谱正处于打开状态，未删除其备份。

@@ -1,0 +1,7 @@
+/* the parts that stand with today: under them, small, the way to arrange them; a line above, where they are no boxes */
+.today-line { height: 0; margin: 10px 0; border: 0; border-top: 1px solid var(--line); }
+.today-foot { padding: 20px 0 0; }
+.today-foot > button { color: var(--quiet); font-size: var(--fine); }
+.today-foot > button:hover { color: var(--text); }
+.upcoming > .fold { width: 18px; color: var(--faint); }
+.names-under.upcoming > .none { display: inline; padding-block: 0; padding-inline: 0.5em 0; }

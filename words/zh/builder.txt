@@ -1,0 +1,192 @@
+# 不用输入即可编写查询。
+
+# en: Find
+build.find = 查找
+# en: blocks
+build.Blocks = 块
+# en: pages
+build.Pages = 页面
+# en: where
+build.where = ，条件为
+# en: Find what
+build.what = 查找内容
+# en: Add condition
+build.add = 添加条件
+# en: Field
+build.field = 字段
+# en: Value
+build.value = 值
+# en: New property…
+build.newKey = 新属性…
+# en: Property name
+build.key = 属性名称
+# en: On the page · {name}
+build.ofPage = 所在页面 · {name}
+# en: Comparison
+build.compare = 比较方式
+# en: and
+build.through = 到
+# en: Why no matches?
+build.why = 为何没有结果？
+# en: {alone} alone · {without} without this
+build.counts = 单独 {alone} · 去掉此条件 {without}
+# en: The query changed. Check the new rows before editing again.
+build.changed = 查询已更改。请先查看新的条件，再继续编辑。
+# en: This can’t be changed here. Edit the query as text.
+build.failed = 无法在此更改。请以文本方式编辑查询。
+# en: Logseq shows this query as plain text.
+build.logseq = Logseq 会将此查询显示为纯文本。
+# en: Logseq can’t answer this
+build.leaves = Logseq 无法回答此查询
+# en: Logseq has no such condition. With it the whole query is written in Tine’s own words, and Logseq shows it as plain text. Undo brings the old one back.
+build.leavesText = Logseq 没有这样的条件。加上它之后，整个查询将改用 Tine 自己的写法，Logseq 会将其显示为纯文本。撤销可恢复原来的查询。
+# en: Do it
+build.leavesYes = 继续
+# en: “{part}” can’t stand beside that condition. Edit the query as text.
+build.noWords = “{part}”不能与该条件并用。请以文本方式编辑查询。
+# en: Tine can’t ask this: {part}
+build.mistake = Tine 无法查询：{part}
+# en: Edit as text
+build.text = 以文本编辑
+# en: Group
+command.clause/group = 分组
+# en: Ungroup
+command.clause/ungroup = 取消分组
+# en: Combine conditions
+build.join = 组合条件
+# en: all of
+build.All = 满足全部
+# en: any of
+build.Any = 满足任一
+# en: not all of
+build.NotAll = 不同时满足
+# en: Switch off
+build.off = 停用
+# en: Switch on
+build.on = 启用
+# en: Delete
+command.clause/remove = 删除
+# en: Add task condition
+command.clause/add-task = 添加任务条件
+# en: Up
+command.clause/up = 上移
+# en: Down
+command.clause/down = 下移
+# en: Move into group {n}
+build.into = 移入第 {n} 组
+# en: Group {n}
+build.group.number = 第 {n} 组
+# en: Exclude
+command.clause/exclude = 排除
+# en: open tasks
+build.open = 未完成的任务
+# en: any task
+build.anyTask = 任何任务
+# en: {name} · {kind}
+build.kind = {name} · {kind}
+# en: observed {kind}
+build.observed = 推断为{kind}
+# en: list of {kind}
+build.list = {kind}列表
+# en: {n} value does not fit
+build.wrong.one = {n} 个值不符合
+# en: {n} values do not fit
+build.wrong.other = {n} 个值不符合
+# en: no values yet
+build.Unknown = 尚无值
+# en: number
+build.Number = 数字
+# en: text
+build.Text = 文本
+# en: date
+build.Date = 日期
+# en: date and time
+build.Datetime = 日期和时间
+# en: page link
+build.RefKind = 页面链接
+# en: yes or no
+build.Checkbox = 是或否
+# en: choice
+build.Choice = 选项
+# en: Task
+build.Task = 任务
+# en: Priority
+build.Priority = 优先级
+# en: Text
+build.Content = 文本
+# en: Scheduled
+build.Scheduled = 计划日期
+# en: Deadline
+build.Deadline = 截止日期
+# en: Created
+build.Created = 创建时间
+# en: Last modified
+build.Modified = 最后修改
+# en: Page name
+build.Name = 页面名称
+# en: Journal date
+build.Day = 日志日期
+# en: Journal page
+build.Journal = 日志页面
+# en: Namespace
+build.Namespace = 命名空间
+# en: Used as a tag
+build.UsedAsTag = 用作标签
+# en: Links to or under
+build.Ref = 链接到该页或其下级
+# en: Directly links to
+build.DirectRef = 直接链接到
+# en: Tagged
+build.Tag = 标签为
+# en: Page tagged
+build.PageTag = 页面标签为
+# en: is
+build.Equal = 是
+# en: is different from
+build.Different = 不是
+# en: less than
+build.Less = 小于
+# en: more than
+build.More = 大于
+# en: at least
+build.AtLeast = 至少
+# en: at most
+build.AtMost = 至多
+# en: before
+build.before = 早于
+# en: after
+build.after = 晚于
+# en: between
+build.Between = 介于
+# en: matches pattern (%)
+build.Like = 符合模式（%）
+# en: matches search
+build.Matches = 符合搜索
+# en: matches expression
+build.Regexp = 符合正则表达式
+# en: contains exactly
+build.Contains = 包含原文
+# en: is set
+build.Set = 已设置
+# en: is not set
+build.Missing = 未设置
+# en: today
+build.today = 今天
+# en: yesterday
+build.yesterday = 昨天
+# en: tomorrow
+build.tomorrow = 明天
+# en: in a week
+build.next = 一周后
+# en: a month ago
+build.past = 一个月前
+# en: yes
+build.yes = 是
+# en: no
+build.no = 否
+# en: Other…
+build.custom = 其他…
+# en: Off
+build.disabled = 已停用
+# en: More options
+build.options = 更多选项

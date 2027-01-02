@@ -1,0 +1,6 @@
+{
+  "identifier": "notes",
+  "description": "Permissions for Tine's own webviews (notes, the boxes for captures) only (never child PDF readers).",
+  "webviews": ["window-*", "capture-*"],
+  "permissions": ["notes"]
+}

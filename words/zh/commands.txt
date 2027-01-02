@@ -1,0 +1,661 @@
+# 命令名称：用于菜单、命令列表和按钮。
+
+# en: Insert block above
+command.editor/add-block-above = 在上方新建块
+# en: New block below, after everything in this one
+command.editor/add-block-behind = 在此块及子块下方新建块
+# en: New child block
+command.editor/add-child = 新建子块
+# en: Erase backwards
+command.editor/backspace = 删除前一个字符
+# en: Bold
+command.editor/bold = 粗体
+# en: Inline code
+command.editor/code = 行内代码
+# en: Collapse
+command.editor/collapse-block-children = 折叠
+# en: Copy
+command.editor/copy = 复制
+# en: Copy
+command.selected/copy = 复制
+# en: Copy calculator result
+command.editor/copy-calculator-result = 复制计算结果
+# en: Copy block embed
+command.editor/copy-embed = 复制为嵌入
+# en: Copy block ref
+command.editor/copy-reference = 复制块引用
+# en: Cut
+command.editor/cut = 剪切
+# en: Cut
+command.selected/cut = 剪切
+# en: Change the task's state
+command.editor/cycle-todo = 切换任务状态
+# en: Set a deadline
+command.editor/deadline = 设置截止日期
+# en: Erase forwards
+command.editor/delete = 删除后一个字符
+# en: Delete block
+command.editor/delete-selection = 删除块
+# en: Duplicate
+command.editor/duplicate = 创建副本
+# en: Duplicate above
+command.editor/duplicate-above = 在上方创建副本
+# en: Expand
+command.editor/expand-block-children = 展开
+# en: Heading 1
+command.editor/heading-1 = 标题 1
+# en: Heading 2
+command.editor/heading-2 = 标题 2
+# en: Heading 3
+command.editor/heading-3 = 标题 3
+# en: Heading 4
+command.editor/heading-4 = 标题 4
+# en: Heading 5
+command.editor/heading-5 = 标题 5
+# en: Heading 6
+command.editor/heading-6 = 标题 6
+# en: Heading, sized by depth
+command.editor/heading-auto = 按层级自动调整标题
+# en: No heading
+command.editor/heading-none = 取消标题
+# en: Colour the block yellow
+command.editor/colour-yellow = 块背景设为黄色
+# en: Colour the block red
+command.editor/colour-red = 块背景设为红色
+# en: Colour the block pink
+command.editor/colour-pink = 块背景设为粉色
+# en: Colour the block green
+command.editor/colour-green = 块背景设为绿色
+# en: Colour the block blue
+command.editor/colour-blue = 块背景设为蓝色
+# en: Colour the block purple
+command.editor/colour-purple = 块背景设为紫色
+# en: Colour the block gray
+command.editor/colour-gray = 块背景设为灰色
+# en: Take the colour off the block
+command.editor/colour-none = 清除块背景颜色
+# en: Read the block the way its first word is read
+command.editor/direction-by-words = 按首词确定块的阅读方向
+# en: Read the block from left to right
+command.editor/direction-from-left = 从左到右阅读此块
+# en: Read the block from right to left
+command.editor/direction-from-right = 从右到左阅读此块
+# en: Collapse all under block
+command.editor/fold-all-under = 折叠此块及全部子块
+# en: Expand all under block
+command.editor/unfold-all-under = 展开此块下全部内容
+# en: Collapse one level
+command.editor/fold-level = 折叠一层
+# en: Expand one level
+command.editor/unfold-level = 展开一层
+# en: Show children only
+command.editor/show-children = 仅显示子块
+# en: Open or close everything on the page
+command.editor/toggle-open-blocks = 展开或折叠页面全部内容
+# en: Collapse everything on the page
+command.page/fold-all = 折叠页面全部内容
+# en: Expand everything on the page
+command.page/unfold-all = 展开页面全部内容
+# en: Collapse one level of the page
+command.page/fold-level = 页面折叠一层
+# en: Expand one level of the page
+command.page/unfold-level = 页面展开一层
+# en: Show one level of the page
+command.page/show-one-level = 页面显示一层
+# en: Show two levels of the page
+command.page/show-two-levels = 页面显示两层
+# en: Show three levels of the page
+command.page/show-three-levels = 页面显示三层
+# en: Go to the next block on the same level
+command.editor/go-to-next-sibling = 跳至下一个同级块
+# en: Go to the parent block
+command.editor/go-to-parent-block = 跳至父块
+# en: Go to the previous block on the same level
+command.editor/go-to-previous-sibling = 跳至上一个同级块
+# en: Write the words in yellow
+command.editor/text-colour-yellow = 文字设为黄色
+# en: Write the words in red
+command.editor/text-colour-red = 文字设为红色
+# en: Write the words in pink
+command.editor/text-colour-pink = 文字设为粉色
+# en: Write the words in green
+command.editor/text-colour-green = 文字设为绿色
+# en: Write the words in blue
+command.editor/text-colour-blue = 文字设为蓝色
+# en: Write the words in purple
+command.editor/text-colour-purple = 文字设为紫色
+# en: Write the words in gray
+command.editor/text-colour-gray = 文字设为灰色
+# en: Take the colour off the words
+command.editor/text-colour-none = 清除文字颜色
+# en: Highlight
+command.editor/highlight = 高亮
+# en: Indent
+command.editor/indent = 缩进
+# en: Link to a block
+command.editor/insert-block-link = 链接到块
+# en: Calculation
+command.editor/insert-calculation = 计算
+# en: Caution box
+command.editor/insert-caution = 注意框
+# en: Centered text
+command.editor/insert-centered = 居中文本
+# en: Code block
+command.editor/insert-code = 代码块
+# en: Embed a block
+command.editor/insert-embed-of-block = 嵌入块
+# en: Embed a page
+command.editor/insert-embed-of-page = 嵌入页面
+# en: Example box
+command.editor/insert-example = 示例框
+# en: Insert a picture or file…
+command.editor/insert-file = 插入图片或文件…
+# en: Formula in the sentence
+command.editor/insert-formula = 行内公式
+# en: Formula on lines of its own
+command.editor/insert-formula-block = 独立公式块
+# en: Important box
+command.editor/insert-important = 重要框
+# en: Link
+command.editor/insert-link = 链接
+# en: Note box
+command.editor/insert-note = 备注框
+# en: Link to a page
+command.editor/insert-page-link = 链接到页面
+# en: Pinned box
+command.editor/insert-pinned = 置顶框
+# en: Property
+command.editor/insert-property = 属性
+# en: Query
+command.editor/insert-query = 查询
+# en: Quote
+command.editor/insert-quote = 引文
+# en: Table
+command.editor/insert-table = 表格
+# en: Template
+command.editor/insert-template = 模板
+# en: Make a template…
+command.editor/make-template = 设为模板…
+# en: Insert the time
+command.editor/insert-time = 插入当前时间
+# en: Tip box
+command.editor/insert-tip = 提示框
+# en: Verse
+command.editor/insert-verse = 诗行
+# en: Warning box
+command.editor/insert-warning = 警告框
+# en: Italic
+command.editor/italics = 斜体
+# en: Join selected blocks
+command.editor/join-lines = 合并选中的块（每块一行）
+# en: Insert a link to a day
+command.editor/link-day = 插入日期链接
+# en: Insert a link to the day you are in
+command.editor/link-this-day = 插入当前日志的日期链接
+# en: Insert a link to today
+command.editor/link-today = 插入今天的链接
+# en: Insert a link to tomorrow
+command.editor/link-tomorrow = 插入明天的链接
+# en: Insert a link to yesterday
+command.editor/link-yesterday = 插入昨天的链接
+# en: Move block down
+command.editor/move-block-down = 向下移动块
+# en: Move block up
+command.editor/move-block-up = 向上移动块
+# en: Move from the linked references onto the page
+command.editor/move-to-page = 从链接引用移到页面上
+# en: New block
+command.editor/new-block = 新建块
+# en: New line in the block
+command.editor/new-line = 块内换行
+# en: Numbered list
+command.editor/number = 开关编号列表
+# en: Outdent
+command.editor/outdent = 取消缩进
+# en: Paste
+command.editor/paste = 粘贴
+# en: Paste
+command.selected/paste = 粘贴
+# en: Paste as a link
+command.editor/paste-as-link = 粘贴为链接
+# en: Paste as plain text
+command.editor/paste-text-in-one-block-at-point = 粘贴为纯文本
+# en: Choose a priority
+command.editor/priority = 选择优先级
+# en: Give priority A
+command.editor/priority-a = 设为优先级 A
+# en: Give priority B
+command.editor/priority-b = 设为优先级 B
+# en: Give priority C
+command.editor/priority-c = 设为优先级 C
+# en: Take the priority off
+command.editor/priority-none = 清除优先级
+# en: Redo
+command.editor/redo = 重做
+# en: Schedule
+command.editor/schedule = 设置计划日期
+# en: Select all, step by step
+command.editor/select-all-blocks = 逐级全选
+# en: Sort children by name
+command.editor/sort-children = 按名称排序子块
+# en: Make each line a block
+command.editor/split-lines = 将每行拆分为独立块
+# en: Task: CANCELED
+command.editor/state-canceled = 任务：CANCELED
+# en: Task: DOING
+command.editor/state-doing = 任务：DOING
+# en: Task: DONE
+command.editor/state-done = 任务：DONE
+# en: Task: LATER
+command.editor/state-later = 任务：LATER
+# en: No task any more
+command.editor/state-none = 取消任务状态
+# en: Task: NOW
+command.editor/state-now = 任务：NOW
+# en: Task: TODO
+command.editor/state-todo = 任务：TODO
+# en: Task: WAITING
+command.editor/state-waiting = 任务：WAITING
+# en: Strike through
+command.editor/strike-through = 删除线
+# en: Remove author's name
+command.editor/take-author-off = 移除作者标记
+# en: Undo
+command.editor/undo = 撤销
+# en: Undo only on the page I am on: turn on or off
+command.editor/toggle-undo-redo-mode = 仅撤销当前页面的操作：开启或关闭
+# en: All commands
+command.command-palette/toggle = 所有命令
+# en: Favourite block
+command.editor/toggle-favorite-block = 收藏或取消收藏此块
+# en: Add this page to favorites, or remove it
+command.command/toggle-favorite = 收藏或取消收藏此页面
+# en: Back
+command.go/backward = 后退
+# en: Find on the page
+command.go/electron-find-in-page = 页内查找
+# en: Go to the next match
+command.go/electron-jump-to-the-next = 跳至下一个匹配项
+# en: Go to the previous match
+command.go/electron-jump-to-the-previous = 跳至上一个匹配项
+# en: Forward
+command.go/forward = 前进
+# en: Go to the home page
+command.go/home = 前往首页
+# en: Go to the list of all pages
+command.go/all-pages = 前往所有页面
+# en: New search tab
+command.go/kept-search = 新建搜索标签页
+# en: Go to a day…
+command.go/day = 前往某一天…
+# en: Go to today, in the journals
+command.go/journals = 前往今天的日志
+# en: Go to the next day
+command.go/next-journal = 前往下一天
+# en: Go to the previous day
+command.go/prev-journal = 前往上一天
+# en: Go to tomorrow
+command.go/tomorrow = 前往明天
+# en: Find on the page and replace
+command.go/replace-in-page = 页内查找并替换
+# en: A new page…
+command.go/new-page = 新建页面…
+# en: Search or go to a page
+command.go/search = 搜索或跳转页面
+# en: Search this page
+command.go/search-in-page = 搜索当前页面
+# en: Fetch unfinished tasks to today
+command.journal/carry = 将未完成任务带到今天
+# en: Fetch unfinished tasks of the last day with notes
+command.journal/carry-last-day = 带入最近有笔记那天的未完成任务
+# en: Fetch unfinished tasks of the last month
+command.journal/carry-month = 带入最近一个月的未完成任务
+# en: Fetch unfinished tasks of the last week
+command.journal/carry-week = 带入最近一周的未完成任务
+# en: Fetch unfinished tasks of the last year
+command.journal/carry-year = 带入最近一年的未完成任务
+# en: Carry unfinished tasks to today
+command.page/carry-tasks = 将这天的未完成任务带到今天
+# en: Copy page embed
+command.page/copy-embed = 复制页面嵌入
+# en: Copy page link
+command.page/copy-link = 复制页面链接
+# en: Delete page…
+command.page/delete = 删除此页面…
+# en: Fetch unfinished tasks to today
+command.page/fetch-tasks = 带入未完成任务到今天
+# en: Use as home page
+command.page/home = 设为首页
+# en: Set page icon…
+command.page/icon = 设置页面图标…
+# en: Older versions…
+command.page/older = 此页面的历史版本…
+# en: Open
+command.page/open = 打开
+# en: Open
+command.favourite/open = 打开
+# en: Open in new tab
+command.page/open-behind = 在后台标签页打开
+# en: Open in new tab
+command.favourite/open-behind = 在后台标签页打开
+# en: Open in other split
+command.page/open-beside = 在另一分栏打开
+# en: Open in other split
+command.favourite/open-beside = 在另一分栏打开
+# en: Open with default app
+command.page/outside = 用外部程序打开此页面文件
+# en: Rename page…
+command.page/rename = 重命名此页面…
+# en: Show in folder
+command.page/show-file = 在文件夹中显示此页面文件
+# en: Rename what the link here leads to…
+command.page/rename-linked = 重命名此链接指向的页面…
+# en: Deleted pages and files…
+command.page/trash = 已删除的页面和文件…
+# en: Copy reference
+command.reference/copy = 复制引用
+# en: Show whole block (embed)
+command.reference/embed = 在此处显示完整块（嵌入）
+# en: Set its words…
+command.reference/label = 为引用设置自定义文字
+# en: Go to block
+command.reference/open = 前往此块
+# en: Open block in sidebar
+command.reference/open-aside = 在右侧边栏打开此块
+# en: Open block in new tab
+command.reference/open-behind = 在后台标签页打开此块
+# en: Open block in other split
+command.reference/open-beside = 在另一分栏打开此块
+# en: Remove reference
+command.reference/remove = 移除引用
+# en: Open in sidebar
+command.sidebar/park-page = 在右侧边栏打开
+# en: Open in sidebar
+command.favourite/open-aside = 在右侧边栏打开
+# en: Close split
+command.split/close = 关闭分栏
+# en: Go to next split, or make one
+command.split/other = 转到下一个分栏或新建分栏
+# en: Another handful
+command.query/another-sample = 重新抽样
+# en: As excerpts
+command.query/as-excerpts = 摘要视图
+# en: As a list
+command.query/as-list = 列表视图
+# en: As a table
+command.query/as-table = 表格视图
+# en: Build query
+command.query/build = 构建查询
+# en: Columns…
+command.query/columns = 列…
+# en: Formulas and filter…
+command.query/computed = 公式和筛选…
+# en: Open as a search tab
+command.query/as-search = 在搜索标签页中打开
+# en: Copy the results
+command.query/copy = 复制结果
+# en: Collapse all results
+command.query/fold-all = 折叠所有结果
+# en: Group…
+command.query/group = 分组…
+# en: Only a handful by chance…
+command.query/sample = 随机抽样…
+# en: Sort…
+command.query/sort = 排序…
+# en: Totals…
+command.query/totals = 统计…
+# en: Expand all results
+command.query/unfold-all = 展开所有结果
+# en: Find pages too…
+command.query/pages = 同时查找页面…
+# en: Show where each result stands
+command.query/ways = 显示每条结果的所在路径
+# en: Close tab
+command.tab/close = 关闭标签页
+# en: Close other tabs
+command.tab/close-others = 关闭其他标签页
+# en: Go to a tab
+command.tab/list = 切换标签页
+# en: Compare two devices
+command.graph/compare = 比较两台设备
+# en: Read all files again
+command.graph/reread = 重新读取所有文件
+# en: Show the backups of this graph
+command.graph/backups = 查看此图谱的备份
+# en: Git history
+command.git/history = Git 历史
+# en: Commit the notes now
+command.git/commit = 立即提交笔记
+# en: Move the tab to the left
+command.tab/move-left = 向左移动标签页
+# en: Move the tab to the right
+command.tab/move-right = 向右移动标签页
+# en: New tab
+command.tab/new = 新建标签页
+# en: Next tab
+command.tab/next = 下一个标签页
+# en: Take out of group
+command.tab/out = 移出标签页分组
+# en: Pin tab
+command.tab/pin = 固定标签页
+# en: Previous tab
+command.tab/previous = 上一个标签页
+# en: Reopen closed tab
+command.tab/reopen = 重新打开关闭的标签页
+# en: Go to tab 1
+command.tab/to-1 = 前往标签页 1
+# en: Go to tab 2
+command.tab/to-2 = 前往标签页 2
+# en: Go to tab 3
+command.tab/to-3 = 前往标签页 3
+# en: Go to tab 4
+command.tab/to-4 = 前往标签页 4
+# en: Go to tab 5
+command.tab/to-5 = 前往标签页 5
+# en: Go to tab 6
+command.tab/to-6 = 前往标签页 6
+# en: Go to tab 7
+command.tab/to-7 = 前往标签页 7
+# en: Go to tab 8
+command.tab/to-8 = 前往标签页 8
+# en: Go to the last tab
+command.tab/to-last = 前往最后一个标签页
+# en: Put under tab above
+command.tab/under = 归入上方标签页之下
+# en: Quick capture
+command.ui/quick-capture = 快速记录
+# en: Document mode: on or off
+command.ui/toggle-document-mode = 开关文档模式
+# en: Show or hide the left sidebar
+command.ui/toggle-left-sidebar = 显示或隐藏左侧边栏
+# en: Show or hide the right sidebar
+command.ui/toggle-right-sidebar = 显示或隐藏右侧边栏
+# en: Language
+command.ui/language = 语言
+# en: Light or dark
+command.ui/toggle-theme = 浅色或深色
+# en: Switch my own styles off or on
+command.ui/toggle-own-styles = 关闭或启用我的样式
+# en: Settings
+command.ui/toggle-settings = 设置
+# en: Make everything larger
+command.ui/zoom-in = 放大整个界面
+# en: Make everything smaller
+command.ui/zoom-out = 缩小整个界面
+# en: Normal size (100%)
+command.ui/zoom-reset = 恢复正常大小（100%）
+# en: New window
+command.window/new = 新建窗口
+# en: Quit Tine
+command.window/quit = 退出 Tine
+
+# en: This needs the cursor in a block or on a link.
+command.nothingHere = 需要将光标放在块或链接上。
+# en: There is nothing here to do that with.
+command.notHere = 此处没有可执行此操作的对象。
+# en: {key} waits for a second key.
+command.secondKey = {key} 正在等待第二个按键。
+# en: This needs the cursor at a reference to a block.
+command.noReference = 需要将光标放在块引用上。
+# en: This needs a page. Go to one first.
+command.noPage = 此操作需要在一个页面上进行，请先打开页面。
+# en: No page is open here, and Undo is set to this page only.
+command.noPageToUndo = 此处没有打开的页面，而撤销已设为仅限当前页面。
+# en: No page is open here, and Redo is set to this page only.
+command.noPageToRedo = 此处没有打开的页面，而重做已设为仅限当前页面。
+# en: No block has the cursor, so nothing was written. Click where you want to write.
+command.noCursor = 光标未停留在任何块中，未写入内容。请先点击要输入的位置。
+
+# en: Show what refers to this block
+command.editor/references-of-block = 查看指向此块的引用
+# en: Show unlinked references
+command.go/unlinked-references = 查看未链接引用
+# en: Replace with block's text
+command.editor/replace-block-reference-at-point = 将引用替换为原块文字
+# en: Open the link at the cursor or in the selected block
+command.editor/follow-link = 打开光标处或选中块中的链接
+# en: Open the link at the cursor or in the selected block, in the other split
+command.editor/open-link-in-other-split = 在另一分栏打开光标处或选中块中的链接
+# en: Open the link at the cursor or in the selected block, in the right sidebar
+command.editor/open-link-in-sidebar = 在右侧边栏打开光标处或选中块中的链接
+# en: Open the link at the cursor or in the selected block, in a background tab
+command.editor/open-link-in-tab = 在后台标签页打开光标处或选中块中的链接
+# en: Show the time spent on the task
+command.editor/time-spent = 查看任务用时
+# en: Show only this block and what is under it
+command.editor/zoom-in = 聚焦到此块及其子块
+# en: Zoom out: to the block above, or the page
+command.editor/zoom-out = 退出聚焦：返回上级块或页面
+
+# en: Links in what is selected
+links.menu = 选中内容中的链接
+# en: There is no link in what is selected.
+links.none = 选中内容中没有链接。
+# en: Copy the picture
+command.picture/copy = 复制图片
+# en: See the picture large
+command.picture/large = 查看大图
+# en: Remove the picture and its file
+command.picture/remove = 移除图片并删除文件
+# en: Picture as wide as the text
+command.picture/width-100 = 图片与正文同宽
+# en: Picture a quarter as wide as the text
+command.picture/width-25 = 图片宽度为正文四分之一
+# en: Picture half as wide as the text
+command.picture/width-50 = 图片宽度为正文一半
+# en: Picture three quarters as wide as the text
+command.picture/width-75 = 图片宽度为正文四分之三
+# en: Picture in its own size
+command.picture/width-own = 图片恢复原始大小
+
+# en: Diagnostic report
+command.ui/diagnostics = 诊断报告
+# en: Recent errors
+command.ui/recent-errors = 最近的错误
+
+# en: Keyboard shortcuts
+command.go/keyboard-shortcuts = 键盘快捷键
+# en: Go to the start of the block
+command.editor/beginning-of-block = 移到块的开头
+# en: Go to the end of the block
+command.editor/end-of-block = 移到块的末尾
+# en: Go one word back
+command.editor/backward-word = 向前移一个词
+# en: Go one word on
+command.editor/forward-word = 向后移一个词
+# en: Delete the word before the cursor
+command.editor/backward-kill-word = 删除光标前的词
+# en: Delete the word behind the cursor
+command.editor/forward-kill-word = 删除光标后的词
+# en: Delete to the start of the line
+command.editor/kill-line-before = 删除到行首
+# en: Delete to the end of the line
+command.editor/kill-line-after = 删除到行尾
+# en: Delete all words of the block
+command.editor/clear-block = 删除块中的所有文字
+# en: Copy the code
+command.code/copy = 复制代码
+# en: Set the language of the code
+command.code/language = 设置代码语言
+# en: About Tine and version
+command.help/about = 关于 Tine 与版本
+# en: What Tine can do (feature list)
+command.help/features = Tine 能做什么（功能列表）
+# en: First-run screen
+command.help/first-run = 首次启动页面
+# en: Open the Guide
+command.help/guide = 打开指南
+# en: List of keys and commands
+command.help/keys = 快捷键与命令列表
+# en: Help
+command.help/open = 帮助
+# en: Release notes
+command.help/release-notes = 版本说明
+# en: Start the Guide afresh…
+command.help/reset-guide = 重新开始指南…
+# en: Insert Upcoming, the days to come
+command.editor/insert-upcoming = 插入“即将到来”（未来几天）
+# en: Arrange what shows with today, on a page
+command.go/arrange-today = 在页面上编排今日相关内容
+# en: Choose a split or a border with the arrows
+command.split/choose = 用方向键选择分栏或边界
+# en: Split down
+command.split/down = 向下分栏
+# en: Let split fill the window
+command.split/fill = 让此分栏占满窗口
+# en: Go to the split before
+command.split/previous = 转到上一个分栏
+# en: Split right
+command.split/right = 向右分栏
+# en: Move tab to next split
+command.tab/to-next-split = 将标签页移到下一个分栏
+
+# en: Insert YouTube timestamp
+command.editor/insert-youtube-timestamp = 插入 YouTube 时间戳
+
+# en: Export selection…
+command.editor/export = 导出所选内容…
+# en: Show children as outline
+command.editor/show-as-outline = 将块下内容显示为大纲
+# en: Show children as table
+command.editor/show-as-table = 将块下内容显示为表格
+# en: Export page…
+command.page/export = 导出此页面…
+# en: Print / export to PDF…
+command.page/print = 打印或另存为 PDF…
+# en: Export the results…
+command.query/export = 导出结果…
+# en: Largest groups first
+command.query/largest-first = 最大的分组在前
+# en: Copy this graph's path
+command.graph/copy-path = 复制此图谱的路径
+# en: Create a new graph…
+command.graph/new = 新建图谱…
+# en: Open a graph folder…
+command.graph/open = 打开图谱文件夹…
+# en: Show this graph's folder
+command.graph/show-folder = 显示此图谱的文件夹
+# en: Switch graph…
+command.graph/switch = 切换图谱…
+# en: PDF: fit whole page
+command.pdf/fit-page = PDF：适合整页
+# en: PDF: fit width
+command.pdf/fit-width = PDF：适合宽度
+# en: PDF: show or hide outline
+command.pdf/outline = PDF：显示或隐藏大纲
+# en: PDF: rotate clockwise
+command.pdf/rotate = PDF：顺时针旋转
+# en: PDF: open a second view
+command.pdf/second-view = PDF：打开第二个视图
+# en: PDF: zoom in
+command.pdf/zoom-in = PDF：放大
+# en: PDF: zoom out
+command.pdf/zoom-out = PDF：缩小
+# en: PDF: reset zoom
+command.pdf/zoom-reset = PDF：重置缩放
+# en: Choose a theme
+command.ui/select-theme-color = 选择主题
+# en: Choose an accent colour
+command.ui/accent-colors-picker = 选择强调色
+# en: Wide mode
+command.ui/toggle-wide-mode = 宽屏模式

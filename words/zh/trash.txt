@@ -1,0 +1,24 @@
+# 已删除且可恢复的内容（第 12 章）。
+
+# en: Deleted pages and files
+trash.title = 已删除的页面和文件
+# en: They lie in the folder logseq/.recycle of the graph.
+trash.text = 它们存放在图谱的 logseq/.recycle 文件夹中。
+# en: There is nothing.
+trash.empty = 回收站为空。
+# en: last changed {age}
+trash.changed = 上次修改于 {age}
+# en: Put back
+trash.putBack = 恢复
+# en: Its old folder is not known; move it by hand.
+trash.byHand = 原文件夹位置未知，请手动移回。
+# en: Close
+trash.close = 关闭
+# en: {name} is back.
+trash.back = 已恢复 {name}。
+# en: {name} is back as {path}: there is another one by now.
+trash.backAs = {name} 已恢复为 {path}：原路径已有同名文件。
+# en: The trash cannot be read: {why}
+trash.notRead = 无法读取回收站：{why}
+# en: {name} was not put back: {why}
+trash.notBack = 无法恢复 {name}：{why}

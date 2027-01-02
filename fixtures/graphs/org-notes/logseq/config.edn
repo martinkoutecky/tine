@@ -1,0 +1,5 @@
+{:meta/version 1
+ :preferred-format "Org"
+ :preferred-workflow :todo
+ :file/name-format :triple-lowbar
+ :journal/page-title-format "yyyy-MM-dd EEEE"}

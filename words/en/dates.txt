@@ -1,0 +1,48 @@
+# The calendar in which a block gets its date, and what stands in it.
+
+date.Scheduled = Scheduled
+date.Deadline = Deadline
+date.turnTo.Scheduled = Scheduled instead
+date.turnTo.Deadline = Deadline instead
+date.calendar = Choose a day
+date.previous = Previous month
+date.next = Next month
+date.time = Time
+date.timeHint = none
+date.noTime = That is no time of day.
+date.none = No date
+date.set = Set
+date.today = Today
+date.link = Link to a day
+date.goTo = Go to a day
+date.hasNotes = has notes
+date.mentioned = no notes, but mentioned
+date.hoursNeedTime = Repeating by the hour needs a time of day.
+date.repeat = Repeat
+date.every = How many
+date.never = Never
+date.unit.Hour = hours
+date.unit.Day = days
+date.unit.Week = weeks
+date.unit.Month = months
+date.unit.Year = years
+date.countedFrom = Counted from
+date.from.Planned = from the planned date
+date.from.NextToCome = past the missed times
+date.from.Finished = from the day it is done
+
+priority.menu = Priority
+priority.none = No priority
+
+# What shows with today, under its blocks. The title is also the name of the page that arranges it.
+today.title = With today
+today.arrange = Customize today's sections…
+today.due = Scheduled & Deadline
+today.overdue = Long overdue
+today.upcoming = Upcoming
+today.foldUpcoming = Show the days to come
+today.days.one = 1 day
+today.days.other = {n} days
+
+journal.newDay = It is {day}. Go to today
+journal.templateMayCome = Your notes are still being read. The template of the day may still come, below what you write.

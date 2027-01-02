@@ -1,0 +1,19 @@
+# The same walls as bin/walls, held by the compiler where names hide something from that tool (a macro that puts a path together).
+disallowed-types = [
+  { path = "serde_json::Value", reason = "no bags without a type" },
+  { path = "std::fs::File", reason = "only store touches files" },
+  { path = "std::fs::OpenOptions", reason = "only store touches files" },
+  { path = "std::fs::DirBuilder", reason = "only store touches files" },
+]
+disallowed-methods = [
+  { path = "std::fs::write", reason = "only store touches files" },
+  { path = "std::fs::copy", reason = "only store touches files" },
+  { path = "std::fs::rename", reason = "only store touches files" },
+  { path = "std::fs::hard_link", reason = "only store touches files" },
+  { path = "std::fs::remove_file", reason = "only store touches files" },
+  { path = "std::fs::remove_dir", reason = "only store touches files" },
+  { path = "std::fs::remove_dir_all", reason = "only store touches files" },
+  { path = "std::fs::create_dir", reason = "only store touches files" },
+  { path = "std::fs::create_dir_all", reason = "only store touches files" },
+  { path = "std::fs::set_permissions", reason = "only store touches files" },
+]

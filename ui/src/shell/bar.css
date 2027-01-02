@@ -1,0 +1,2 @@
+/* what stands at the text: the bar at a selection, the menu of what is being typed */
+.bar { position: fixed; display: flex; gap: 1px; padding: 3px; background: var(--over); border: 1px solid var(--line); border-radius: var(--round-box); box-shadow: 0 4px 16px var(--shadow); }

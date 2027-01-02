@@ -1,0 +1,7 @@
+.places { display: flex; flex-direction: column; gap: 6px; box-sizing: border-box; width: calc(32em + 20px); max-width: 100%; padding: 10px; font-size: var(--small); }
+.places > h2 { margin: 0; font-size: inherit; font-weight: 600; }
+.places .page:of(entries) { color: var(--link); font-weight: 600; }
+.places .place { display: block; box-sizing: border-box; width: 100%; padding: 4px 6px; border-radius: var(--round-chip); text-align: start; }
+.places .place > span { display: block; }
+.places .place:hover { background: var(--chosen); }
+.places .above-it { color: var(--quiet); }

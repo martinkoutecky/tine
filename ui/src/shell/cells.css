@@ -1,0 +1,13 @@
+.cells { position: absolute; inset-inline-start: 0; top: 0; z-index: 1; }
+.cells > * { position: absolute; box-sizing: border-box; pointer-events: none; }
+.cells > .marked { background: color-mix(in srgb, var(--accent) 14%, transparent); outline: 1px solid var(--accent); }
+.cells > input { opacity: 0; border: 0; margin: 0; padding: var(--cell); font: inherit; color: inherit; background: var(--back); }
+.cells > input:focus { opacity: 1; background: transparent; caret-color: transparent; outline: 2px solid var(--accent); outline-offset: -2px; }
+/* also while a dialog has the keys: the cell under it has only the first letter */
+.cells > input.open { opacity: 1; background: var(--back); caret-color: auto; pointer-events: auto; }
+.cells > input.gone { opacity: 0; }
+.cells > .words { pointer-events: auto; min-height: 100%; height: auto !important; background: var(--back); outline: 2px solid var(--accent); outline-offset: -2px; padding: var(--cell); box-sizing: border-box; }
+.cells .cm-editor { height: auto; --margin: 0px; }
+.cells .cm-content { min-height: 0; padding: 0; }
+.cells .cm-content .row { padding: 0; --guides: none; }
+.cells .cm-content .row::before { content: none; }

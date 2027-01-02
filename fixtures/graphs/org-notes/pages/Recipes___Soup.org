@@ -1,0 +1,23 @@
+#+title: Recipes/Soup
+
+* Leek soup for [[Kitchen]] and [[Cooking][the cooks]]
+:PROPERTIES:
+:serves: 4
+:END:
+** DOING Simmer for twenty minutes
+:LOGBOOK:
+CLOCK: [2026-12-10 Thu 17:00:00]
+:END:
+** See [[id:6a3f0c1e-0003-4c2b-9d5a-7e10b2c40003][the shopping list]] and ((6a3f0c1e-0003-4c2b-9d5a-7e10b2c40003))
+* #+BEGIN_QUOTE
+Salt late.
+#+END_QUOTE
+* #+BEGIN_SRC python
+def litres(cups):
+    return cups * 0.24
+#+END_SRC
+* Folded part
+:PROPERTIES:
+:collapsed: true
+:END:
+** under the fold

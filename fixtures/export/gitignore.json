@@ -1,0 +1,18 @@
+[
+ {
+  "before": null,
+  "after": ".syncthing.*\nlogseq/.recycle\nlogseq/.tine-*\n"
+ },
+ {
+  "before": "*.tmp\n",
+  "after": "*.tmp\n.syncthing.*\nlogseq/.recycle\nlogseq/.tine-*\n"
+ },
+ {
+  "before": "*.tmp\r\nbuild/\r\n",
+  "after": "*.tmp\r\nbuild/\r\n.syncthing.*\r\nlogseq/.recycle\r\nlogseq/.tine-*\r\n"
+ },
+ {
+  "before": "logseq/.recycle\n",
+  "after": "logseq/.recycle\n.syncthing.*\nlogseq/.tine-*\n"
+ }
+]

@@ -1,0 +1,4 @@
+- DOING Paint
+  :LOGBOOK:
+  CLOCK: [2026-12-10 Thu 14:00]
+  :END:

@@ -1,0 +1,9 @@
+.slot:has(> .worked) { overflow: visible; vertical-align: baseline; }
+.slot .worked { display: inline-block; margin-inline-start: 6px; padding: 0 6px; border-radius: var(--round-chip); background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--quiet); font-size: 0.76em; font-weight: 700; line-height: 18px; vertical-align: 1px; cursor: pointer; white-space: nowrap; }
+.spans { display: flex; flex-direction: column; gap: 6px; padding: 10px; font-size: var(--small); max-height: 60vh; overflow: auto; }
+.spans > h2 { margin: 0; font-size: inherit; font-weight: 600; }
+.spans > div { display: flex; align-items: center; gap: 8px; }
+.spans input { width: 11.5em; padding: 4px 6px; border: 1px solid var(--line); border-radius: var(--round); background: none; }
+.spans input[aria-invalid="true"] { border-color: var(--harm); }
+.spans .still { width: 11.5em; color: var(--quiet); }
+.spans .lasted { flex: 1; text-align: end; white-space: nowrap; }

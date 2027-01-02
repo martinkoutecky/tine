@@ -1,0 +1,57 @@
+# 页内查找与替换。
+
+# en: Find on the page
+find.name = 页内查找
+# en: Find in what is open
+find.words = 在已打开内容中查找
+# en: Replace with
+find.with = 替换为
+# en: {at} of {n}
+find.count = 第 {at} / {n} 项
+# en: Not found
+find.none = 未找到
+# en: Next match
+find.next = 下一个匹配项
+# en: Previous match
+find.previous = 上一个匹配项
+# en: Close
+find.close = 关闭
+# en: Replace
+find.replace = 替换
+# en: Replace all {n} on this page
+find.all = 替换本页全部 {n} 处
+# en: Remove all {n} on this page
+find.removeAll = 删除本页全部 {n} 处
+# en: Case and accents count
+find.exactly = 区分大小写和重音符号
+# en: Replace…
+find.showReplace = 替换…
+# en: Signs of the text that are not shown stand in this match. Tine leaves it as it is.
+find.cannot = 此匹配项包含隐藏的语法符号，Tine 保持原样未替换。
+# en: This match stands in the text of another page. Tine changes only the page on which you began.
+find.elsewhere = 此匹配项位于另一个页面的文本中。Tine 只修改您开始查找的页面。
+
+# en: 1 match was left as it is: signs that are not shown stand in it.
+find.leftOut.one = 有 1 处匹配未替换：其中包含隐藏的语法符号。
+# en: {n} matches were left as they are: signs that are not shown stand in them.
+find.leftOut.other = 有 {n} 处匹配未替换：其中包含隐藏的语法符号。
+
+# 未参与查找的范围。
+# en: Not searched: {parts}.
+find.left = 未搜索：{parts}。
+# en: 1 embed that is not shown
+find.left.embeds.one = 1 个未展开的嵌入
+# en: {n} embeds that are not shown
+find.left.embeds.other = {n} 个未展开的嵌入
+# en: the answer of 1 query
+find.left.answers.one = 1 个查询的结果
+# en: the answers of {n} queries
+find.left.answers.other = {n} 个查询的结果
+# en: the lists of links under the page
+find.left.lists = 页面下方的链接列表
+# en: older days of the journal
+find.left.days = 更早的日志
+# en: Show and search them
+find.open = 展开并搜索
+# en: Search all pages
+find.everywhere = 搜索所有页面

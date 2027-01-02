@@ -1,0 +1,6 @@
+.chosen-rows { margin: 0; padding: 0; list-style: none; max-height: 50vh; overflow-y: auto; }
+.chosen-rows > li { display: flex; align-items: center; gap: 4px; min-height: 32px; }
+.chosen-rows > .none { padding: 0; }
+.chosen-rows .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chosen-rows .how { padding: 2px 8px; border-radius: var(--round); background: var(--raised); }
+.dialog .more-rows:of(look, answer-table) { display: flex; gap: 1em; margin: 0.5em 0 0; }

@@ -1,0 +1,27 @@
+[
+ {
+  "name": "simple",
+  "link": "[[simple]]",
+  "tag": "#simple"
+ },
+ {
+  "name": "Project/Plan",
+  "link": "[[Project/Plan]]",
+  "tag": "#Project/Plan"
+ },
+ {
+  "name": "Čeština",
+  "link": "[[Čeština]]",
+  "tag": "#Čeština"
+ },
+ {
+  "name": "two words",
+  "link": "[[two words]]",
+  "tag": "#[[two words]]"
+ },
+ {
+  "name": "Notes on [[Ada]]",
+  "link": "[[Notes on [[Ada]]]]",
+  "tag": "#[[Notes on [[Ada]]]]"
+ }
+]

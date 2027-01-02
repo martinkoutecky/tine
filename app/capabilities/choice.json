@@ -1,0 +1,6 @@
+{
+  "identifier": "choice",
+  "description": "Permissions for the window in which a graph is chosen (app/src/graphs.rs).",
+  "webviews": ["choice"],
+  "permissions": ["choice"]
+}

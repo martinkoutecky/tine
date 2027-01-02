@@ -1,0 +1,677 @@
+[
+ {
+  "name": "read-page",
+  "graph": "graph",
+  "args": [
+   "page",
+   "show",
+   "Proof"
+  ],
+  "exit": 0,
+  "stdout": "# Proof\nid pages/Proof.md rev <REV>\n1~<FP> one\n     id:: 6a3f0c1e-0041-4c2b-9d5a-7e10b2c40041\n  1.1~<FP> child\n2~<FP> TODO two\n3~<FP> same\n4~<FP> same\n"
+ },
+ {
+  "name": "read-page-other-capitals",
+  "graph": "graph",
+  "args": [
+   "page",
+   "show",
+   "proof"
+  ],
+  "exit": 0,
+  "stdout_starts": "# Proof\n"
+ },
+ {
+  "name": "read-page-json",
+  "graph": "graph",
+  "args": [
+   "--json",
+   "page",
+   "show",
+   "Proof"
+  ],
+  "exit": 0,
+  "json": {
+   "schema": "tine.cli/1",
+   "kind": "page",
+   "id": "pages/Proof.md",
+   "page": {
+    "name": "Proof",
+    "kind": "page",
+    "format": "md"
+   }
+  }
+ },
+ {
+  "name": "read-journal",
+  "graph": "graph",
+  "args": [
+   "journal",
+   "2026-12-10"
+  ],
+  "exit": 0,
+  "stdout": "# Dec 10th, 2026\nid journals/2026_12_10.md rev <REV>\n1~<FP> journal line\n"
+ },
+ {
+  "name": "read-missing-page",
+  "graph": "graph",
+  "args": [
+   "page",
+   "show",
+   "Nothing here"
+  ],
+  "exit": 3,
+  "stderr_starts": "tine: not-found:"
+ },
+ {
+  "name": "read-missing-page-json",
+  "graph": "graph",
+  "args": [
+   "--json",
+   "page",
+   "show",
+   "Nothing here"
+  ],
+  "exit": 3,
+  "stderr_json": {
+   "schema": "tine.cli/1",
+   "error": {
+    "code": "not-found"
+   }
+  }
+ },
+ {
+  "name": "read-block-json",
+  "graph": "graph",
+  "args": [
+   "--json",
+   "block",
+   "show",
+   "6a3f0c1e-0041-4c2b-9d5a-7e10b2c40041"
+  ],
+  "exit": 0,
+  "json": {
+   "schema": "tine.cli/1",
+   "kind": "block",
+   "block": {
+    "group": {
+     "page": "Proof"
+    }
+   }
+  }
+ },
+ {
+  "name": "refs-page",
+  "graph": "graph",
+  "args": [
+   "--json",
+   "refs",
+   "Proof"
+  ],
+  "exit": 0,
+  "json": {
+   "schema": "tine.cli/1",
+   "kind": "refs",
+   "target": "Proof",
+   "block": false,
+   "groups": [
+    {
+     "page": "Shed"
+    }
+   ]
+  }
+ },
+ {
+  "name": "refs-block",
+  "graph": "graph",
+  "args": [
+   "--json",
+   "refs",
+   "6a3f0c1e-0041-4c2b-9d5a-7e10b2c40041",
+   "--block"
+  ],
+  "exit": 0,
+  "json": {
+   "schema": "tine.cli/1",
+   "kind": "refs",
+   "block": true,
+   "groups": [
+    {
+     "page": "Shed"
+    }
+   ]
+  }
+ },
+ {
+  "name": "query",
+  "graph": "graph",
+  "args": [
+   "--json",
+   "query",
+   "(task TODO)"
+  ],
+  "exit": 0,
+  "json": {
+   "schema": "tine.cli/1",
+   "kind": "query",
+   "groups": [
+    {
+     "page": "Proof"
+    }
+   ]
+  }
+ },
+ {
+  "name": "pages",
+  "graph": "graph",
+  "args": [
+   "--json",
+   "pages"
+  ],
+  "exit": 0,
+  "json": {
+   "schema": "tine.cli/1",
+   "kind": "pages"
+  },
+  "names_include": [
+   "Proof",
+   "Shed",
+   "Shed/Tools",
+   "Dec 10th, 2026"
+  ]
+ },
+ {
+  "name": "pages-namespace",
+  "graph": "graph",
+  "args": [
+   "--json",
+   "pages",
+   "--namespace",
+   "Shed"
+  ],
+  "exit": 0,
+  "json": {
+   "schema": "tine.cli/1",
+   "kind": "pages"
+  },
+  "names_include": [
+   "Shed/Tools"
+  ]
+ },
+ {
+  "name": "current-page-without-a-window",
+  "graph": "graph",
+  "args": [
+   "page",
+   "current"
+  ],
+  "exit": 3
+ },
+ {
+  "name": "doctor-clean",
+  "graph": "graph",
+  "args": [
+   "doctor",
+   "<GRAPH>"
+  ],
+  "exit": 0
+ },
+ {
+  "name": "unknown-command",
+  "graph": "graph",
+  "args": [
+   "frobnicate"
+  ],
+  "exit": 2
+ },
+ {
+  "name": "author-and-no-author",
+  "graph": "graph",
+  "args": [
+   "add",
+   "x",
+   "--page",
+   "Proof",
+   "--author",
+   "a",
+   "--no-author"
+  ],
+  "exit": 2,
+  "files_after": {
+   "pages/Proof.md": "- one\n  id:: 6a3f0c1e-0041-4c2b-9d5a-7e10b2c40041\n\t- child\n- TODO two\n- same\n- same\n"
+  }
+ },
+ {
+  "name": "block-reference",
+  "graph": "graph",
+  "args": [
+   "ref",
+   "6a3f0c1e-0041-4c2b-9d5a-7e10b2c40041"
+  ],
+  "exit": 0,
+  "stdout": "((6a3f0c1e-0041-4c2b-9d5a-7e10b2c40041))\n",
+  "files_after": {
+   "pages/Proof.md": "- one\n  id:: 6a3f0c1e-0041-4c2b-9d5a-7e10b2c40041\n\t- child\n- TODO two\n- same\n- same\n"
+  }
+ },
+ {
+  "name": "block-embed",
+  "graph": "graph",
+  "args": [
+   "embed",
+   "6a3f0c1e-0041-4c2b-9d5a-7e10b2c40041"
+  ],
+  "exit": 0,
+  "stdout": "{{embed ((6a3f0c1e-0041-4c2b-9d5a-7e10b2c40041))}}\n",
+  "files_after": {
+   "pages/Proof.md": "- one\n  id:: 6a3f0c1e-0041-4c2b-9d5a-7e10b2c40041\n\t- child\n- TODO two\n- same\n- same\n"
+  }
+ },
+ {
+  "name": "add-to-page",
+  "graph": "graph",
+  "args": [
+   "add",
+   "new",
+   "--page",
+   "Proof"
+  ],
+  "exit": 0,
+  "files_after": {
+   "pages/Proof.md": "- one\n  id:: 6a3f0c1e-0041-4c2b-9d5a-7e10b2c40041\n\t- child\n- TODO two\n- same\n- same\n- new\n  tine.author:: agent\n"
+  },
+  "stdout_starts": "written Proof rev <REV>\n"
+ },
+ {
+  "name": "add-outline-to-page",
+  "graph": "graph",
+  "args": [
+   "add",
+   "- new\n\t- nested",
+   "--page",
+   "Proof",
+   "--author",
+   "claude"
+  ],
+  "exit": 0,
+  "files_after": {
+   "pages/Proof.md": "- one\n  id:: 6a3f0c1e-0041-4c2b-9d5a-7e10b2c40041\n\t- child\n- TODO two\n- same\n- same\n- new\n  tine.author:: claude\n\t- nested\n\t  tine.author:: claude\n"
+  },
+  "stdout_starts": "written Proof rev <REV>\n"
+ },
+ {
+  "name": "add-without-author",
+  "graph": "graph",
+  "args": [
+   "add",
+   "new",
+   "--page",
+   "Proof",
+   "--no-author"
+  ],
+  "exit": 0,
+  "files_after": {
+   "pages/Proof.md": "- one\n  id:: 6a3f0c1e-0041-4c2b-9d5a-7e10b2c40041\n\t- child\n- TODO two\n- same\n- same\n- new\n"
+  },
+  "stdout_starts": "written Proof rev <REV>\n"
+ },
+ {
+  "name": "add-from-stdin",
+  "graph": "graph",
+  "args": [
+   "add",
+   "-",
+   "--page",
+   "Proof",
+   "--no-author"
+  ],
+  "exit": 0,
+  "files_after": {
+   "pages/Proof.md": "- one\n  id:: 6a3f0c1e-0041-4c2b-9d5a-7e10b2c40041\n\t- child\n- TODO two\n- same\n- same\n- piped in\n"
+  },
+  "stdout_starts": "written Proof rev <REV>\n",
+  "stdin": "piped in\n"
+ },
+ {
+  "name": "add-under",
+  "graph": "graph",
+  "args": [
+   "add",
+   "new",
+   "--under",
+   "6a3f0c1e-0041-4c2b-9d5a-7e10b2c40041",
+   "--no-author"
+  ],
+  "exit": 0,
+  "files_after": {
+   "pages/Proof.md": "- one\n  id:: 6a3f0c1e-0041-4c2b-9d5a-7e10b2c40041\n\t- child\n\t- new\n- TODO two\n- same\n- same\n"
+  },
+  "stdout_starts": "written Proof rev <REV>\n"
+ },
+ {
+  "name": "add-after",
+  "graph": "graph",
+  "args": [
+   "add",
+   "new",
+   "--after",
+   "6a3f0c1e-0041-4c2b-9d5a-7e10b2c40041",
+   "--no-author"
+  ],
+  "exit": 0,
+  "files_after": {
+   "pages/Proof.md": "- one\n  id:: 6a3f0c1e-0041-4c2b-9d5a-7e10b2c40041\n\t- child\n- new\n- TODO two\n- same\n- same\n"
+  },
+  "stdout_starts": "written Proof rev <REV>\n"
+ },
+ {
+  "name": "add-before",
+  "graph": "graph",
+  "args": [
+   "add",
+   "new",
+   "--before",
+   "6a3f0c1e-0041-4c2b-9d5a-7e10b2c40041",
+   "--no-author"
+  ],
+  "exit": 0,
+  "files_after": {
+   "pages/Proof.md": "- new\n- one\n  id:: 6a3f0c1e-0041-4c2b-9d5a-7e10b2c40041\n\t- child\n- TODO two\n- same\n- same\n"
+  },
+  "stdout_starts": "written Proof rev <REV>\n"
+ },
+ {
+  "name": "edit-overwriting",
+  "graph": "graph",
+  "args": [
+   "edit",
+   "6a3f0c1e-0041-4c2b-9d5a-7e10b2c40041",
+   "ONE",
+   "--overwrite"
+  ],
+  "exit": 0,
+  "files_after": {
+   "pages/Proof.md": "- ONE\n  id:: 6a3f0c1e-0041-4c2b-9d5a-7e10b2c40041\n\t- child\n- TODO two\n- same\n- same\n"
+  },
+  "stdout_starts": "written Proof rev <REV>\n"
+ },
+ {
+  "name": "edit-overwriting-with-author",
+  "graph": "graph",
+  "args": [
+   "edit",
+   "6a3f0c1e-0041-4c2b-9d5a-7e10b2c40041",
+   "ONE",
+   "--overwrite",
+   "--author",
+   "codex"
+  ],
+  "exit": 0,
+  "files_after": {
+   "pages/Proof.md": "- ONE\n  id:: 6a3f0c1e-0041-4c2b-9d5a-7e10b2c40041\n  tine.author:: codex\n\t- child\n- TODO two\n- same\n- same\n"
+  },
+  "stdout_starts": "written Proof rev <REV>\n"
+ },
+ {
+  "name": "prop-set",
+  "graph": "graph",
+  "args": [
+   "prop",
+   "set",
+   "6a3f0c1e-0041-4c2b-9d5a-7e10b2c40041",
+   "status",
+   "ready"
+  ],
+  "exit": 0,
+  "files_after": {
+   "pages/Proof.md": "- one\n  id:: 6a3f0c1e-0041-4c2b-9d5a-7e10b2c40041\n  status:: ready\n\t- child\n- TODO two\n- same\n- same\n"
+  },
+  "stdout_starts": "written Proof rev <REV>\n"
+ },
+ {
+  "name": "move-after",
+  "graph": "graph",
+  "args": [
+   "move",
+   "6a3f0c1e-0041-4c2b-9d5a-7e10b2c40041",
+   "--after",
+   "Proof/2~<FP2>"
+  ],
+  "exit": 0,
+  "files_after": {
+   "pages/Proof.md": "- TODO two\n- one\n  id:: 6a3f0c1e-0041-4c2b-9d5a-7e10b2c40041\n\t- child\n- same\n- same\n"
+  },
+  "stdout_starts": "written Proof rev <REV>\n",
+  "before": [
+   {
+    "args": [
+     "page",
+     "show",
+     "Proof"
+    ],
+    "take": "<FP2> is the mark of block 2"
+   }
+  ]
+ },
+ {
+  "name": "add-to-new-page",
+  "graph": "graph",
+  "args": [
+   "add",
+   "first words",
+   "--page",
+   "New page"
+  ],
+  "exit": 0,
+  "files_after": {
+   "pages/New page.md": "- first words\n  tine.author:: agent\n"
+  },
+  "stdout_starts": "written New page rev <REV>\n"
+ },
+ {
+  "name": "add-to-journal",
+  "graph": "graph",
+  "args": [
+   "add",
+   "later",
+   "--journal=2026-12-10",
+   "--no-author"
+  ],
+  "exit": 0,
+  "files_after": {
+   "journals/2026_12_10.md": "- journal line\n- later\n"
+  },
+  "stdout_starts": "written Dec 10th, 2026 rev <REV>\n"
+ },
+ {
+  "name": "edit-without-proof",
+  "graph": "graph",
+  "args": [
+   "edit",
+   "6a3f0c1e-0041-4c2b-9d5a-7e10b2c40041",
+   "ONE"
+  ],
+  "exit": 6,
+  "stderr_starts": "tine: refused:revision-required:",
+  "files_after": {
+   "pages/Proof.md": "- one\n  id:: 6a3f0c1e-0041-4c2b-9d5a-7e10b2c40041\n\t- child\n- TODO two\n- same\n- same\n"
+  }
+ },
+ {
+  "name": "edit-position-without-mark",
+  "graph": "graph",
+  "args": [
+   "edit",
+   "Proof/2",
+   "x"
+  ],
+  "exit": 6,
+  "stderr_starts": "tine: refused:revision-required:",
+  "files_after": {
+   "pages/Proof.md": "- one\n  id:: 6a3f0c1e-0041-4c2b-9d5a-7e10b2c40041\n\t- child\n- TODO two\n- same\n- same\n"
+  }
+ },
+ {
+  "name": "edit-old-revision",
+  "graph": "graph",
+  "args": [
+   "edit",
+   "6a3f0c1e-0041-4c2b-9d5a-7e10b2c40041",
+   "ONE",
+   "--rev",
+   "0000000000000000"
+  ],
+  "exit": 6,
+  "stderr_starts": "tine: stale:",
+  "files_after": {
+   "pages/Proof.md": "- one\n  id:: 6a3f0c1e-0041-4c2b-9d5a-7e10b2c40041\n\t- child\n- TODO two\n- same\n- same\n"
+  }
+ },
+ {
+  "name": "edit-mark-shared-by-two-blocks-that-moved",
+  "graph": "graph",
+  "args": [
+   "edit",
+   "Proof/1~<FP3>",
+   "changed"
+  ],
+  "exit": 6,
+  "stderr_starts": "tine: stale:",
+  "files_after": {
+   "pages/Proof.md": "- one\n  id:: 6a3f0c1e-0041-4c2b-9d5a-7e10b2c40041\n\t- child\n- TODO two\n- same\n- same\n"
+  },
+  "before": [
+   {
+    "args": [
+     "page",
+     "show",
+     "Proof"
+    ],
+    "take": "<FP3> is the mark of block 3 (`same`), here given with position 1"
+   }
+  ]
+ },
+ {
+  "name": "delete-referenced-without-yes",
+  "graph": "graph",
+  "args": [
+   "delete",
+   "6a3f0c1e-0041-4c2b-9d5a-7e10b2c40041",
+   "--overwrite"
+  ],
+  "exit": 6,
+  "stderr_starts": "tine: refused:confirmation:",
+  "files_after": {
+   "pages/Proof.md": "- one\n  id:: 6a3f0c1e-0041-4c2b-9d5a-7e10b2c40041\n\t- child\n- TODO two\n- same\n- same\n"
+  }
+ },
+ {
+  "name": "delete-confirmed",
+  "graph": "graph",
+  "args": [
+   "delete",
+   "6a3f0c1e-0041-4c2b-9d5a-7e10b2c40041",
+   "--overwrite",
+   "--yes"
+  ],
+  "exit": 0,
+  "files_after": {
+   "pages/Proof.md": "- TODO two\n- same\n- same\n"
+  }
+ },
+ {
+  "name": "page-create-existing",
+  "graph": "graph",
+  "args": [
+   "page",
+   "create",
+   "proof"
+  ],
+  "exit": 6,
+  "stderr_starts": "tine: refused:page-exists:",
+  "files_after": {
+   "pages/Proof.md": "- one\n  id:: 6a3f0c1e-0041-4c2b-9d5a-7e10b2c40041\n\t- child\n- TODO two\n- same\n- same\n"
+  }
+ },
+ {
+  "name": "page-delete-without-yes",
+  "graph": "graph",
+  "args": [
+   "page",
+   "delete",
+   "Proof"
+  ],
+  "exit": 6,
+  "stderr_starts": "tine: refused:confirmation:",
+  "files_after": {
+   "pages/Proof.md": "- one\n  id:: 6a3f0c1e-0041-4c2b-9d5a-7e10b2c40041\n\t- child\n- TODO two\n- same\n- same\n"
+  }
+ },
+ {
+  "name": "page-delete",
+  "graph": "graph",
+  "args": [
+   "page",
+   "delete",
+   "Proof",
+   "--yes"
+  ],
+  "exit": 0,
+  "files_after": {
+   "pages/Proof.md": null
+  },
+  "recycled": [
+   {
+    "name_ends": "__pages_Proof.md",
+    "content": "- one\n  id:: 6a3f0c1e-0041-4c2b-9d5a-7e10b2c40041\n\t- child\n- TODO two\n- same\n- same\n"
+   }
+  ]
+ },
+ {
+  "name": "org-add",
+  "graph": "graph-org",
+  "args": [
+   "add",
+   "new",
+   "--page",
+   "Proof"
+  ],
+  "exit": 0,
+  "files_after": {
+   "pages/Proof.org": "* one\n:PROPERTIES:\n:id: 6a3f0c1e-0041-4c2b-9d5a-7e10b2c40041\n:END:\n** child\n* two\n* new\n:PROPERTIES:\n:tine.author: agent\n:END:\n"
+  },
+  "stdout_starts": "written Proof rev <REV>\n"
+ },
+ {
+  "name": "org-prop-set",
+  "graph": "graph-org",
+  "args": [
+   "prop",
+   "set",
+   "6a3f0c1e-0041-4c2b-9d5a-7e10b2c40041",
+   "status",
+   "ready"
+  ],
+  "exit": 0,
+  "files_after": {
+   "pages/Proof.org": "* one\n:PROPERTIES:\n:id: 6a3f0c1e-0041-4c2b-9d5a-7e10b2c40041\n:status: ready\n:END:\n** child\n* two\n"
+  },
+  "stdout_starts": "written Proof rev <REV>\n"
+ },
+ {
+  "name": "org-add-under",
+  "graph": "graph-org",
+  "args": [
+   "add",
+   "new",
+   "--under",
+   "6a3f0c1e-0041-4c2b-9d5a-7e10b2c40041",
+   "--no-author"
+  ],
+  "exit": 0,
+  "files_after": {
+   "pages/Proof.org": "* one\n:PROPERTIES:\n:id: 6a3f0c1e-0041-4c2b-9d5a-7e10b2c40041\n:END:\n** child\n** new\n* two\n"
+  },
+  "stdout_starts": "written Proof rev <REV>\n"
+ }
+]

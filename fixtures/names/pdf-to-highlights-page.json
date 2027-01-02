@@ -1,0 +1,62 @@
+[
+ {
+  "asset": "assets/Attention.pdf",
+  "key": "Attention",
+  "highlights_file": "assets/Attention.edn",
+  "page": "hls__Attention"
+ },
+ {
+  "asset": "assets/My Paper.pdf",
+  "key": "My Paper",
+  "highlights_file": "assets/My Paper.edn",
+  "page": "hls__My Paper"
+ },
+ {
+  "asset": "assets/notes.PDF",
+  "key": "notes",
+  "highlights_file": "assets/notes.edn",
+  "page": "hls__notes"
+ },
+ {
+  "asset": "assets/v1.2 final.pdf",
+  "key": "v1.2 final",
+  "highlights_file": "assets/v1.2 final.edn",
+  "page": "hls__v1.2 final"
+ },
+ {
+  "asset": "assets/a%20b.pdf",
+  "key": "a%20b",
+  "highlights_file": "assets/a%20b.edn",
+  "page": "hls__a%20b"
+ },
+ {
+  "asset": "assets/what? why.pdf",
+  "key": "what why",
+  "highlights_file": "assets/what why.edn",
+  "page": "hls__what why"
+ },
+ {
+  "asset": "assets/a:b|c.pdf",
+  "key": "abc",
+  "highlights_file": "assets/abc.edn",
+  "page": "hls__abc"
+ },
+ {
+  "asset": "assets/trailing dot..pdf",
+  "key": "trailing dot",
+  "highlights_file": "assets/trailing dot.edn",
+  "page": "hls__trailing dot"
+ },
+ {
+  "asset": "assets/sub/inner.pdf",
+  "key": "subinner",
+  "highlights_file": "assets/subinner.edn",
+  "page": "hls__subinner"
+ },
+ {
+  "asset": "assets/Čeština.pdf",
+  "key": "Čeština",
+  "highlights_file": "assets/Čeština.edn",
+  "page": "hls__Čeština"
+ }
+]

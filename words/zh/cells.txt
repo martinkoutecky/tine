@@ -1,0 +1,67 @@
+# en: Cell of the table
+cell.field = 表格单元格
+# en: This is only shown here and can't be written.
+cell.onlyShown = 此处仅供显示，无法写入。
+# en: What you copied has more rows or columns than there are here. Nothing was written.
+cell.tooMany = 复制内容的行或列多于这里现有的。未写入任何内容。
+# en: No task
+cell.noState = 无任务状态
+# en: Tine ended before it was sure that it is saved. Look whether it stands there; if not, copy it.
+cell.before = Tine 结束前未能确认已保存。请查看内容是否在那里；若不在，请复制它。
+
+# en: New column
+command.field/new = 新建列
+# en: Tine gives this column; only a property's is renamed or deleted.
+column.isFixed = 此列由 Tine 提供；只有属性列可以重命名或删除。
+# en: Change the formula…
+command.field/formula = 更改公式…
+# en: Column “{field}”
+column.menu = 列“{field}”
+# en: Rename the column
+command.field/rename = 重命名此列
+# en: Rename the column “{field}”
+column.renameAsk = 重命名列“{field}”
+# en: New name of the column
+column.newName = 列的新名称
+# en: Rename
+column.renameYes = 重命名
+# en: Delete the column
+command.field/delete = 删除此列
+# en: Delete the column “{field}”?
+column.deleteAsk = 删除列“{field}”？
+# en: All rows lose this value, also those that are not shown now.
+column.deleteText = 所有行都会失去此值，包括当前未显示的行。
+# en: Delete
+column.deleteYes = 删除
+# en: {blocks} on {pages} have it.
+column.where = {pages}上的 {blocks}有此属性。
+# en: {pages} have it.
+column.wherePages = {pages}有此属性。
+# en: 1 block inside another result keeps it.
+column.inside.one = 另一结果内部的 1 个块会保留它。
+# en: {n} blocks inside other results keep it.
+column.inside.other = 其他结果内部的 {n} 个块会保留它。
+# en: No row has it.
+column.nowhere = 没有行有此属性。
+# en: Counting the rows…
+column.counting = 正在统计行数…
+# en: These can't be read and stay as they are: {pages}
+column.notRead = 以下页面无法读取，将保持原样：{pages}
+# en: 1 row has “{name}” already. Nothing was renamed.
+column.isUsed.one = 已有 1 行有“{name}”。未重命名任何内容。
+# en: {n} rows have “{name}” already. Nothing was renamed.
+column.isUsed.other = 已有 {n} 行有“{name}”。未重命名任何内容。
+# en: The rows can't be counted now. Nothing was changed.
+column.failed = 现在无法统计行数。未作任何更改。
+# en: Row
+row.menu = 行
+# en: New row
+command.row/new = 新建行
+# en: Delete the row
+command.row/delete = 删除此行
+# en: This row is a page.
+row.isPage = 此行是一个页面。
+# en: A query's table has no place for a new row. Write it where it belongs, and it is found.
+row.noPlace = 查询表格没有放置新行的位置。请写在它所属的地方，查询就会找到它。
+# en: This row is gone, or its page can't be read.
+row.gone = 此行已不存在，或其页面无法读取。

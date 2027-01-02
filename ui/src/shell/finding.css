@@ -1,0 +1,13 @@
+/* find on the page */
+.find-bar { display: grid; grid-template-columns: minmax(4em, 1fr) auto; gap: 5px 4px; position: absolute; top: calc(var(--head) + 6px); inset-inline-end: 18px; box-sizing: border-box; width: min(30em, calc(100% - 24px)); padding: 6px; background: var(--over); border: 1px solid var(--line); border-radius: var(--round-box); box-shadow: 0 6px 22px var(--shadow); font-size: var(--small); }
+.find-bar.low { top: auto; bottom: 14px; }
+.find-bar .line { grid-column: 2; display: flex; justify-content: end; align-items: center; gap: 4px; }
+.find-bar .line:first-of-type { grid-row: 1; }
+.find-bar :is(label, p) { grid-column: 1 / -1; }
+.find-bar input[type="text"] { grid-column: 1; min-width: 0; padding: 5px 8px; border: 1px solid var(--line); border-radius: var(--round); background: var(--back); }
+.find-bar output { flex: none; min-width: 4.5em; text-align: end; color: var(--quiet); }
+.find-bar .line > button:not(.picture:of(parts/icon)) { flex: none; padding: 5px 8px; border: 1px solid var(--line); border-radius: var(--round); }
+.find-bar button[aria-disabled="true"] { color: var(--faint); cursor: default; }
+.find-bar label { display: flex; align-items: center; gap: 6px; padding: 1px 2px 0; }
+.find-bar p { margin: 6px 2px 0; color: var(--quiet); }
+.find-bar p button { color: var(--accent); text-decoration: underline; }

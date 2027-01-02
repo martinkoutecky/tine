@@ -1,0 +1,27 @@
+.player { display: block; max-width: 100%; font-size: var(--small); white-space: normal; }
+.player button, .player select { padding: .35em .6em; color: var(--accent); }
+.player button:hover { text-decoration: underline; }
+.player audio { display: block; width: 320px; max-width: 100%; }
+.player.expanded { width: 580px; }
+.player.expanded audio { width: 100%; }
+.player canvas { display: block; width: 100%; color: var(--wave); cursor: pointer; background: var(--raised); }
+.player .screen { display: grid; place-items: center; width: 480px; max-width: 100%; aspect-ratio: 16/9; border-radius: var(--round); background: var(--screen); color: var(--on-screen); font-size: 1.15em; }
+
+.player .screen button { color: inherit; }
+.player.moment { display: inline-block; font-size: inherit; }
+.player.moment button { padding: 0; }
+.slot:has(.player.moment) { display: inline; overflow: visible; vertical-align: baseline; }
+/* the grip is a film's, not of what stands there when it can't be played */
+.slot:has(.player):not(:has(video)) .grip:of(slots) { display: none; }
+
+/* what plays on while its row is out of sight: in a line of its own, as a PDF would lie over it */
+body:has(> .playing) { display: flex; flex-direction: column; }
+body:has(> .playing) > #window { flex: 1; min-height: 0; }
+.playing { display: flex; flex-wrap: wrap; gap: 4px 24px; padding: 6px 12px; border-top: 1px solid var(--line); background: var(--side); }
+.playing > div { display: flex; align-items: center; gap: 10px; min-width: 0; max-width: 100%; }
+.playing .name { max-width: 16em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--small); }
+.playing .player { display: flex; align-items: center; }
+.playing .player.expanded { width: auto; }
+.playing canvas { height: 40px; }
+.playing video { height: 160px; max-width: 320px; }
+.playing .screen { width: 284px; }

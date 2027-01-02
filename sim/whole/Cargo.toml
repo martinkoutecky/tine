@@ -1,0 +1,26 @@
+[package]
+name = "sim-whole"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "The real core over the real store in the simulated world, with windows before it. See src/lib.rs."
+
+[lints]
+workspace = true
+
+[dependencies]
+acts.workspace = true
+authority.workspace = true
+calls.workspace = true
+near.workspace = true
+page.workspace = true
+rules.workspace = true
+serde_json.workspace = true
+sim-signs.workspace = true
+sim-world.workspace = true
+store.workspace = true
+zip.workspace = true
+
+[[test]]
+name = "acts"
+harness = false

@@ -1,0 +1,110 @@
+[
+ {
+  "files": {
+   "pages/Ideas.md": "- one\n",
+   "pages/sub/Ideas.md": "- two\n"
+  },
+  "name": "Ideas",
+  "opens": "pages/Ideas.md"
+ },
+ {
+  "files": {
+   "archive/Ideas.md": "- one\n",
+   "pages/Ideas.md": "- two\n"
+  },
+  "name": "ideas",
+  "opens": "archive/Ideas.md"
+ },
+ {
+  "files": {
+   "pages/a.md": "title:: Ideas\n\n- one\n",
+   "pages/b.md": "title:: ideas\n\n- two\n"
+  },
+  "name": "Ideas",
+  "opens": "pages/a.md"
+ },
+ {
+  "files": {
+   "pages/Ideas.md": "- one\n",
+   "pages/Ideas.org": "* two\n"
+  },
+  "name": "Ideas",
+  "opens": "pages/Ideas.md"
+ },
+ {
+  "files": {
+   "journals/2026_12_10.md": "- in the journals folder\n",
+   "pages/2026-12-10.md": "- among the pages\n"
+  },
+  "name": "Dec 10th, 2026",
+  "opens": "journals/2026_12_10.md"
+ },
+ {
+  "files": {
+   "journals/2026_12_10.md": "- md\n",
+   "journals/2026_12_10.org": "* org\n"
+  },
+  "name": "Dec 10th, 2026",
+  "opens": "journals/2026_12_10.md"
+ },
+ {
+  "files": {
+   "pages/2026-12-10.md": "- one\n",
+   "pages/Dec 10th, 2026.md": "- two\n"
+  },
+  "name": "Dec 10th, 2026",
+  "opens": "pages/2026-12-10.md"
+ },
+ {
+  "files": {
+   "pages/ML.md": "",
+   "pages/Machine Learning.md": "alias:: ML\n\n- text\n"
+  },
+  "name": "ML",
+  "opens": "pages/ML.md"
+ },
+ {
+  "files": {
+   "pages/Beta.md": "alias:: shared\n\n- b\n",
+   "pages/Alpha.md": "alias:: shared\n\n- a\n"
+  },
+  "name": "shared",
+  "opens": "pages/Alpha.md"
+ },
+ {
+  "files": {
+   "pages/Alpha.md": "alias:: A1\n\n- a\n",
+   "pages/Beta.md": "alias:: A1, B1\n\n- b\n"
+  },
+  "name": "B1",
+  "opens": "pages/Beta.md"
+ },
+ {
+  "files": {
+   "pages/x.md": "title:: Project/Plan\n\n- t\n"
+  },
+  "name": "project/plan",
+  "opens": "pages/x.md"
+ },
+ {
+  "files": {
+   "pages/x.md": "title:: Real name\n\n- t\n"
+  },
+  "name": "x",
+  "opens": null
+ },
+ {
+  "files": {
+   "pages/Project___Plan.org": "#+title: Another name\n\n* t\n"
+  },
+  "name": "Another name",
+  "opens": "pages/Project___Plan.org"
+ },
+ {
+  "files": {
+   "pages/first.md": "- title:: From the first bullet\n- text\n"
+  },
+  "name": "From the first bullet",
+  "opens": "pages/first.md"
+ }
+]

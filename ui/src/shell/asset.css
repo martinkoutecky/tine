@@ -1,0 +1,3 @@
+/* it leads to the question whether the folder is allowed */
+.slot .missing button { margin-inline-start: 0.6em; color: var(--accent); font-size: var(--small); cursor: pointer; }
+.slot .missing { display: inline-block; padding: 0 0.6em; border: 1px dashed var(--faint); border-radius: var(--round-least); color: var(--quiet); }

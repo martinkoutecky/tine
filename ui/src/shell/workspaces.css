@@ -1,0 +1,12 @@
+.workspace-switch { display: flex; align-items: center; gap: 5px; box-sizing: border-box; height: 28px; max-width: 180px; margin-bottom: 18px; padding: 0 7px; border: 1px solid var(--line); border-radius: var(--round); font-size: var(--fine); text-align: start; }
+.workspace-switch > .mark { flex: none; display: grid; place-items: center; width: 17px; height: 17px; border-radius: var(--round-chip); background: var(--accent); color: var(--on-accent); font-size: var(--tiny); font-weight: 700; }
+.workspace-switch > .mark + span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.workspace-switch:hover { background: var(--raised); color: var(--text); }
+.workspace-switch::after { content: ""; flex: none; width: 12px; height: 12px; margin-inline-start: auto; background: var(--faint); -webkit-mask: var(--triangle) center / contain no-repeat; mask: var(--triangle) center / contain no-repeat; }
+/* what is done with all stays in sight under many */
+.picker:of(parts/picker) .list:of(parts/list) > :has(> .stays) { position: sticky; z-index: 1; bottom: -6px; }
+.picker:of(parts/picker) .list:of(parts/list) > :has(> .stays.above) { bottom: 34px; }
+.layer:of(parts/layers):not(.free:of(parts/layers)) .picker:of(parts/picker) .list:of(parts/list) > :has(> .stays) { bottom: -4px; }
+.layer:of(parts/layers):not(.free:of(parts/layers)) .picker:of(parts/picker) .list:of(parts/list) > :has(> .stays.above) { bottom: 29px; }
+.picker:of(parts/picker) .list:of(parts/list) > [aria-selected="false"]:has(> .stays) { background: var(--over, var(--back)); }
+.picker:of(parts/picker) .list:of(parts/list):has(> :last-child > .stays) { scroll-padding-bottom: 80px; }

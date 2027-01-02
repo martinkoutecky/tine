@@ -1,0 +1,39 @@
+/* Each split has its place by numbers (areas.ts): so none is ever taken out of the page and put in elsewhere, which would cost it its cursor. */
+.split { position: absolute; box-sizing: border-box; overflow: hidden; display: flex; flex-direction: column; }
+/* It keeps its size, so where he was in it stays. */
+.split.away { visibility: hidden; }
+/* another web view lies there: it goes by where this stands (`measure` in placement.ts) */
+.split.away :is(.pdf-stage-host:of(views/pdf), .player:of(playing) .screen:of(players)) { translate: -200vw; }
+.split > .held > .column:of(frame) { --margin: min(var(--text-beside), 10%); }
+.narrow:of(shell) .split > .held > .column:of(frame) { --margin: 0.6em; }
+
+/* the bar over a split: the row of the tabs shrinks first, then what the menu at its end holds too goes */
+.head { flex: none; box-sizing: border-box; display: flex; align-items: center; gap: 2px; height: var(--head); padding: 0 14px; border-bottom: 1px solid var(--line); font-size: var(--less); container: head / inline-size; }
+.head > .room { flex: 1; }
+.head .picture:of(parts/icon) { color: var(--faint); }
+.head .picture:of(parts/icon):hover { color: var(--text); }
+.ends, .spare { display: flex; align-items: center; gap: 2px; flex: none; }
+.ends > .divides { width: 1px; height: 18px; margin: 0 6px; background: var(--line); }
+@container head (max-width: 560px) { .spare, .ends > .divides { display: none; } }
+.if-long { display: contents; }
+.if-short { display: none; }
+/* only the tab in front, with its name and its way to close it, and the menu that has the rest */
+@container head (max-width: 330px) {
+  .if-long, .tabs:of(tabs) > .tab:of(tabs):not(.front:of(tabs)), .tabs:of(tabs) + .picture:of(parts/icon), .head > .room { display: none; }
+  .if-short { display: block; }
+  .tabs:of(tabs) { flex: 1; }
+  .tabs:of(tabs) > .tab:of(tabs).front:of(tabs) { min-width: 0; }
+}
+/* WebKitGTK 2.50 reckons with the width that a container has before everything is made larger, in px; 2.54 doesn't, but does so in em. Of a narrow window both know it */
+@media (max-width: 560px) { .spare, .ends > .divides { display: none; } }
+@media (max-width: 330px) {
+  .if-long, .tabs:of(tabs) > .tab:of(tabs):not(.front:of(tabs)), .tabs:of(tabs) + .picture:of(parts/icon), .head > .room { display: none; }
+  .if-short { display: block; }
+  .tabs:of(tabs) { flex: 1; }
+  .tabs:of(tabs) > .tab:of(tabs).front:of(tabs) { min-width: 0; }
+}
+.split.here .tab:of(tabs).front:of(tabs) { box-shadow: inset 0 -2px var(--accent); }
+
+/* the list of all pages (chapter 07); the column it takes the place of stays, out of sight */
+.held { display: contents; }
+.held.away { display: none; }

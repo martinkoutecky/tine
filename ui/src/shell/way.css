@@ -1,0 +1,8 @@
+.way { display: flex; flex-wrap: wrap; padding: 4px 0 0 calc(1rem * var(--first-letters)); font-size: var(--less); color: var(--quiet); }
+.way > button { max-width: min(24em, 100%); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.way.to-block { padding-block: 10px 4px; padding-inline: 0 28px; }
+.way > .none { flex-basis: 100%; }
+.way > button:hover { color: var(--accent); }
+.way > button + button::before, .way > .went:of(went) + button::before { content: "\203A"; margin: 0 0.4em; color: var(--faint); }
+.way .went:of(went) > button { margin-inline-start: 1.2em; }
+.way .sign:of(went) { color: var(--accent); }

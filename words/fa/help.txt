@@ -1,0 +1,249 @@
+# en: keys help bindings hotkeys keymap
+also.go/keyboard-shortcuts = کلیدها راهنما میانبر کلید ترکیبی نقشهٔ کلید
+# en: deleted notes history previous versions recover restore lost gone
+also.page/older = تاریخچه نسخه قبلی بازیابی گمشده بازگردانی
+# en: help problems debug log slow crash
+also.ui/diagnostics = راهنما مشکل اشکال گزارش کندی خرابی
+# en: Help
+help.title = راهنما
+# en: Close Help
+help.close = بستن راهنما
+# en: Find a command, key, or topic…
+help.search = جستجوی فرمان، کلید یا موضوع…
+# en: No command matches that.
+help.none = هیچ فرمانی با این مطابقت ندارد.
+# en: no key
+help.noKey = بدون کلید
+# en: fixed
+help.fixed = ثابت
+# en: Escape, then
+help.afterEscape = اول Escape، سپس
+# en: Keys and commands
+help.tab.keys = کلیدها و فرمان‌ها
+# en: Release notes
+help.tab.release = یادداشت‌های انتشار
+# en: First-run screen
+help.tab.welcome = صفحهٔ نخستین اجرا
+# en: About
+help.tab.about = درباره
+# en: Open the Guide
+help.openGuide = باز کردن کتابچهٔ راهنما
+# en: What Tine can do
+help.openFeatures = Tine چه می‌کند
+# en: Start the Guide afresh…
+help.resetGuide = شروع دوبارهٔ کتابچهٔ راهنما…
+# en: Commands
+help.commandsHeading = فرمان‌ها
+# en: Fixed keys
+help.fixedHeading = کلیدهای ثابت
+# en: Close the topmost menu or dialog, or select the current block
+help.fixed.escape = بستن بالاترین منو یا گفتگو، یا انتخاب بلوک کنونی
+# en: Escape
+help.fixed.escapeKey = Escape
+# en: Move between lines and blocks
+help.fixed.arrows = جابه‌جایی میان سطرها و بلوک‌ها
+# en: ↑ ↓ ← →
+help.fixed.arrowsKey = ↑ ↓ ← →
+# en: Click a link here; middle-click or {mod}+click in a new tab; Shift+click in the right sidebar; {mod}+Shift+click in the other split
+help.fixed.follow = کلیک روی پیوند آن را همین‌جا باز می‌کند؛ کلیک میانی یا ⁦{mod}⁩+کلیک در زبانهٔ جدید؛ Shift+کلیک در نوار کناری چپ؛ ⁦{mod}⁩+Shift+کلیک در بخش دیگر
+# en: Click
+help.fixed.followKey = کلیک
+# en: Tine saves automatically as you write — there is no Save command. Backups and older versions are kept on this device.
+help.note.save = Tine هنگام نوشتن خودکار ذخیره می‌کند؛ فرمانی برای «ذخیره» وجود ندارد. پشتیبان‌ها و نسخه‌های قبلی روی همین دستگاه نگه داشته می‌شوند.
+# en: save saving autosave file note notes
+help.note.save.for = ذخیره ذخیرهٔ خودکار فایل یادداشت
+# en: Changing fonts is not built in this version yet.
+help.note.textSize = تغییر قلم هنوز در این نسخه نیست.
+# en: font fonts typeface
+help.note.textSize.for = قلم فونت
+# en: Plugins are not built in this version yet.
+help.note.plugins = افزونه‌ها هنوز در این نسخه نیستند.
+# en: plugin plugins extension extensions
+help.note.plugins.for = افزونه پلاگین
+# en: Your own styles for a graph stand in logseq/custom.css, as in Logseq. They apply as soon as the file is saved; Shift+F1 switches them off and on.
+help.note.styles = سبک‌های خودتان برای یک گراف در logseq/custom.css است، مانند Logseq. با ذخیرهٔ فایل به کار می‌افتند؛ Shift+F1 آن‌ها را خاموش و روشن می‌کند.
+# en: custom css styles stylesheet theme look
+help.note.styles.for = سبک css پوسته ظاهر
+# en: Git sync in the window is not built in this version yet (Git-tracked CLI runs work with tine-next run).
+help.note.sync = همگام‌سازی Git در پنجره هنوز در این نسخه نیست (اجراهای خط فرمانی که Git دنبال می‌کند با ⁦tine-next run⁩ کار می‌کنند).
+# en: git sync push pull cloud
+help.note.sync.for = git همگام‌سازی ابر
+# en: Tine Next {version}
+help.release.title = Tine Next {version}
+# en: Built anew over your own Markdown and Org files. What works in this version:
+help.release.intro = از نو ساخته شده، برای فایل‌های Markdown و Org خودتان. آنچه در این نسخه کار می‌کند:
+# en: Writing: outliner, formatting bar, completion menus, / menu, collapsing, zooming, callout boxes, quotes, tables with cells to write in, checklists, numbered blocks, document mode, live calculator, offline KaTeX formulas, pictures, sound and video, and PDFs beside the notes.
+help.release.writing = نوشتن: طرح‌نما، نوار قالب‌بندی، منوهای تکمیل، منوی /، جمع کردن، تمرکز روی بلوک، کادرهای نکته، نقل‌قول، جدول با خانه‌های قابل نوشتن، فهرست‌های بازبینی، بلوک‌های شماره‌دار، حالت سند، ماشین‌حساب زنده، فرمول‌های KaTeX بدون اینترنت، تصویر، صدا و ویدئو، و PDF در کنار یادداشت‌ها.
+# en: Pages and tasks: links, tags, block references, embeds, live linked references, renaming, merging on rename, trash restore, properties, templates, endless journal, task workflows, dates with repeaters, time tracking, and carrying unfinished tasks.
+help.release.pages = صفحه‌ها و وظیفه‌ها: پیوند، برچسب، ارجاع بلوک، جاسازی، ارجاع‌های پیوندشدهٔ زنده، تغییر نام، ادغام هنگام تغییر نام، بازیابی از سطل بازیافت، ویژگی‌ها، الگوها، روزنگار بی‌پایان، روند کار وظیفه‌ها، تاریخ‌های تکرارشونده، ثبت زمان و انتقال وظیفه‌های ناتمام.
+# en: Finding and queries: search box, kept search tabs, find and replace, favorites with headings, All pages with tree view, a builder for queries, and queries in Logseq simple, supported advanced, and Tine query syntax.
+help.release.finding = یافتن و پرس‌وجو: کادر جستجو، زبانه‌های جستجوی نگه‌داشته‌شده، جستجو و جایگزینی، علاقه‌مندی‌ها با سرتیتر، همهٔ صفحه‌ها با نمای درختی، سازندهٔ پرس‌وجو، و پرس‌وجوهای ساده و پیشرفتهٔ پشتیبانی‌شدهٔ Logseq و نحو پرس‌وجوی Tine.
+# en: Safety and desktop: automatic saving, crash recovery, automatic backups of notes with restore, per-page older versions, tabs, splits, multiple windows, several graphs, quick capture, printing and export, Light/Dark look, Help and an editable Guide graph, and the tine-next command line.
+help.release.safety = ایمنی و میز کار: ذخیرهٔ خودکار، بازیابی پس از خرابی، پشتیبان خودکار از یادداشت‌ها با بازگردانی، نسخه‌های قبلی هر صفحه، زبانه‌ها، بخش‌های کنار هم، چند پنجره، چند گراف، یادداشت سریع، چاپ و برون‌بری، نمای روشن/تیره، راهنما و گراف راهنمای قابل ویرایش، و خط فرمان ⁦tine-next⁩.
+# en: Not built yet: plugins, Git sync UI, comments, highlights in PDFs, new rows and columns in tables, boards and grids, fonts, and mobile apps.
+help.release.later = هنوز ساخته نشده: افزونه‌ها، رابط همگام‌سازی Git، دیدگاه‌ها، برجسته‌سازی در PDF، سطر و ستون تازه در جدول، تخته و شبکه، قلم، و برنامه‌های همراه.
+# en: Welcome to Tine Next
+help.welcome.heading = به Tine Next خوش آمدید
+# en: Your notes stay in this folder as ordinary Markdown and Org files — the same format Logseq uses. Your edits save automatically.
+help.welcome.files = یادداشت‌هایتان به صورت فایل‌های معمولی Markdown و Org در همین پوشه می‌مانند، با همان قالبی که Logseq به کار می‌برد. ویرایش‌ها خودکار ذخیره می‌شوند.
+# en: Tine keeps automatic backups and older versions of your pages on this device, and sends nothing over the network on its own.
+help.welcome.safety = Tine از صفحه‌هایتان روی همین دستگاه خودکار پشتیبان و نسخه‌های قبلی نگه می‌دارد و خودبه‌خود چیزی به شبکه نمی‌فرستد.
+# en: Open the Guide (in a window of its own, without touching your graph) for a five-minute walk and live examples, read "Coming from Logseq" if you already have a Logseq graph, or press F1 any time to search commands and keys.
+help.welcome.start = کتابچهٔ راهنما را باز کنید (در پنجره‌ای جداگانه، بدون دست زدن به گراف شما) برای گشتی پنج‌دقیقه‌ای و نمونه‌های زنده؛ اگر از پیش گراف Logseq دارید «Coming from Logseq» را بخوانید؛ یا هر زمان F1 را بزنید تا میان فرمان‌ها و کلیدها جستجو کنید.
+# en: Coming from Logseq
+help.welcome.logseq = آمدن از Logseq
+# en: Start writing
+help.welcome.done = شروع نوشتن
+# en: Tine Next {version}
+help.about.version = Tine Next {version}
+# en: Copy version
+help.about.copy = کپی نسخه
+# en: Copied
+help.about.copied = کپی شد
+# en: Licence: GNU AGPL-3.0. Offline math formulas use KaTeX (MIT; fonts OFL; notices in licences/).
+help.about.licence = پروانه: ⁦GNU AGPL-3.0⁩. فرمول‌های ریاضی بدون اینترنت از KaTeX استفاده می‌کنند (⁦MIT⁩؛ قلم‌ها ⁦OFL⁩؛ اعلان‌ها در ⁦licences/⁩).
+# en: Privacy: Tine sends no report, statistics, or note text anywhere on its own. Error messages you copy may name a page, file, or part of a broken query — look before you share them.
+help.about.privacy = حریم خصوصی: Tine خودبه‌خود هیچ گزارش، آمار یا متن یادداشتی به جایی نمی‌فرستد. پیام‌های خطایی که کپی می‌کنید ممکن است نام صفحه یا فایل یا بخشی از یک پرس‌وجوی خراب را داشته باشند؛ پیش از هم‌رسانی آن‌ها را ببینید.
+# en: This build is not published, so it has no website yet. Put the version above into a report.
+help.about.links = این نسخه منتشر نشده و هنوز وبگاهی ندارد. نسخهٔ بالا را در گزارش مشکل بیاورید.
+# en: Could not open the Guide: {why}
+guide.openFailed = باز کردن کتابچهٔ راهنما ممکن نشد: {why}
+# en: Start the Guide afresh?
+guide.resetAsk = کتابچهٔ راهنما از نو شروع شود؟
+# en: A new, clean Guide opens in a window of its own. The Guide you have now stays as it is, with all that you wrote in it.
+guide.resetText = کتابچهٔ راهنمای تازه و پاکی در پنجره‌ای جداگانه باز می‌شود. کتابچهٔ کنونی با همهٔ آنچه در آن نوشته‌اید همان‌گونه می‌ماند.
+# en: Start afresh
+guide.resetYes = شروع از نو
+# en: A new Guide is open. The one before, with all that you wrote in it, is still there: {folder}
+guide.resetDone = کتابچهٔ راهنمای تازه باز شد. کتابچهٔ پیشین با همهٔ نوشته‌هایتان هنوز هست: {folder}
+# en: star bookmark favourite favorite pin
+also.command/toggle-favorite = ستاره نشانک دلخواه سنجاق
+# en: fold close hide collapse outline
+also.editor/collapse-block-children = جمع کردن بستن پنهان کردن طرح‌نما
+# en: transclude embed block
+also.editor/copy-embed = جاسازی بلوک
+# en: block ref reference link uuid id
+also.editor/copy-reference = ارجاع بلوک پیوند شناسه
+# en: task checkbox todo doing done later now
+also.editor/cycle-todo = وظیفه کادر انتخاب انجام‌شده
+# en: automatic direction
+also.editor/direction-by-words = جهت خودکار
+# en: left to right ltr
+also.editor/direction-from-left = چپ به راست
+# en: right to left rtl persian arabic hebrew
+also.editor/direction-from-right = راست به چپ فارسی عربی عبری
+# en: due date calendar task
+also.editor/deadline = مهلت سررسید تقویم وظیفه
+# en: remove erase block
+also.editor/delete-selection = حذف پاک کردن برداشتن بلوک
+# en: clone copy block
+also.editor/duplicate = تکثیر همانندسازی بلوک
+# en: unfold open show expand outline
+also.editor/expand-block-children = گستردن باز کردن نمایش طرح‌نما
+# en: nest tab right child bullet
+also.editor/indent = تورفتگی راست زیربلوک
+# en: calc math arithmetic compute
+also.editor/insert-calculation = ماشین‌حساب ریاضی محاسبه
+# en: add image picture photo attachment upload
+also.editor/insert-file = افزودن تصویر عکس پیوست بارگذاری
+# en: math latex equation katex
+also.editor/insert-formula = ریاضی فرمول معادله
+# en: math latex equation display katex
+also.editor/insert-formula-block = ریاضی فرمول معادله جداگانه
+# en: search filter datalog tql
+also.editor/insert-query = جستجو پالایه
+# en: snippet boilerplate reuse
+also.editor/insert-template = تکه متن آماده استفادهٔ دوباره
+# en: snippet boilerplate reusable template
+also.editor/make-template = تکه متن آماده قابل استفادهٔ دوباره
+# en: make list bullet numbered checklist
+also.editor/number = فهرست شماره‌دار گلوله
+# en: unindent shift tab left parent bullet
+also.editor/outdent = بیرون‌رفتگی چپ بلوک والد
+# en: date calendar plan task repeat
+also.editor/schedule = تاریخ تقویم برنامه وظیفه تکرار
+# en: fold unfold collapse expand all
+also.editor/toggle-open-blocks = جمع کردن گستردن همه
+# en: focus narrow hoist bullet
+also.editor/zoom-in = تمرکز بلوک
+# en: unfocus unhoist back page
+also.editor/zoom-out = خروج از تمرکز بازگشت به صفحه
+# en: index list pages tree namespace
+also.go/all-pages = نمایه فهرست درخت صفحه‌ها
+# en: back return previous
+also.go/backward = بازگشت قبلی
+# en: search page text match
+also.go/electron-find-in-page = جستجو در صفحه متن
+# en: today daily notes diary
+also.go/journals = امروز یادداشت روزانه
+# en: search tab query filter
+also.go/kept-search = جستجو زبانه پرس‌وجو پالایه
+# en: substitute find replace
+also.go/replace-in-page = جستجو جایگزینی
+# en: new page create jump find open quick switcher
+also.go/search = صفحهٔ جدید ساختن رفتن یافتن باز کردن
+# en: recover restore deleted notes snapshot zip backup safety
+also.graph/backups = بازیابی بازگردانی یادداشت حذف‌شده پشتیبان ایمنی
+# en: version control commits autocommit repository
+also.git/history = نسخه کامیت خودکار مخزن
+# en: save snapshot version
+also.git/commit = ذخیره نسخه
+# en: version licence license privacy bug report
+also.help/about = نسخه پروانه حریم خصوصی گزارش اشکال
+# en: capabilities list built what can do
+also.help/features = قابلیت‌ها امکانات فهرست
+# en: welcome intro start onboarding
+also.help/first-run = خوشامد آغاز معرفی
+# en: handbook manual tutorial docs examples logseq
+also.help/guide = دفترچه آموزش مستندات نمونه
+# en: shortcuts keybindings hotkeys keyboard
+also.help/keys = میانبرها صفحه‌کلید کلیدها
+# en: help shortcuts keys guide manual about version
+also.help/open = کمک میانبرها راهنما درباره نسخه
+# en: changelog changes what is new version
+also.help/release-notes = تغییرات تازه‌ها نسخه
+# en: start afresh reset restore guide tutorial
+also.help/reset-guide = از نو بازنشانی راهنما آموزش
+# en: remove trash erase page
+also.page/delete = برداشتن پاک کردن صفحه
+# en: title move rename page
+also.page/rename = عنوان جابه‌جایی نام صفحه
+# en: where notes folder file path location finder explorer
+also.page/show-file = محل یادداشت پوشه مسیر فایل
+# en: recover restore undelete recycle deleted pages notes files
+also.page/trash = بازیابی بازگرداندن صفحه‌ها و فایل‌های حذف‌شده
+# en: pane side by side split view
+also.split/other = پنل کنار هم نمای دوبخشی
+# en: prose hide bullets writing mode
+also.ui/toggle-document-mode = نثر بدون گلوله حالت نوشتن
+# en: navigation panel sidebar
+also.ui/toggle-left-sidebar = ناوبری پنل نوار کناری
+# en: panel sidebar secondary
+also.ui/toggle-right-sidebar = پنل نوار کناری دوم
+# en: where notes folder path location preferences options theme dark light config
+also.ui/toggle-settings = محل یادداشت پوشه ترجیحات گزینه‌ها پوسته تیره روشن پیکربندی
+# en: bigger text zoom in scale size interface
+also.ui/zoom-in = بزرگ‌تر متن بزرگ‌نمایی اندازه رابط
+# en: smaller text zoom out scale size interface
+also.ui/zoom-out = کوچک‌تر متن کوچک‌نمایی اندازه رابط
+# en: normal default 100% reset zoom scale size interface
+also.ui/zoom-reset = عادی پیش‌فرض ۱۰۰٪ بازنشانی اندازه رابط
+
+# en: where graph folder path location copy workspace vault
+also.graph/copy-path = کجا پوشهٔ گراف مسیر مکان کپی فضای کار مخزن
+# en: create make graph folder notebook vault workspace
+also.graph/new = ساختن ایجاد گراف پوشه دفترچه مخزن فضای کار
+# en: open graph folder existing notebook vault workspace
+also.graph/open = باز کردن گراف پوشه موجود دفترچه مخزن فضای کار
+# en: where graph folder finder explorer open directory workspace vault
+also.graph/show-folder = کجا پوشهٔ گراف مدیر فایل باز کردن شاخه فضای کار مخزن
+# en: switch change graph graphs list menu workspace vault notebook
+also.graph/switch = رفتن تغییر عوض کردن گراف فهرست منو فضای کار مخزن دفترچه
+# en: pdf paper printer export
+also.page/print = پی‌دی‌اف کاغذ چاپگر برون‌بری
+# en: layout arrangement tabs session switch change
+also.workspaces/choose = چیدمان زبانه نشست رفتن تغییر
+# en: layout arrangement tabs session save keep
+also.workspaces/name = چیدمان زبانه نشست ذخیره نگه داشتن
+# en: layout arrangement tabs session create add
+also.workspaces/new = چیدمان زبانه نشست ساختن افزودن

@@ -1,0 +1,27 @@
+{
+  "name": "tine",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@codemirror/commands": "6.11.2",
+    "@codemirror/language": "6.13.1",
+    "@codemirror/language-data": "6.5.2",
+    "@codemirror/state": "6.7.6",
+    "@codemirror/view": "6.44.5",
+    "@lezer/highlight": "1.2.5",
+    "@tauri-apps/api": "2.13.0",
+    "inter-ui": "4.1.1",
+    "katex": "0.19.1",
+    "pdfjs-dist": "6.5.438",
+    "solid-js": "1.9.21",
+    "twemoji-colr-font": "15.0.3"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.8",
+    "tree-sitter-rust": "0.24.0",
+    "typescript": "7.1.2",
+    "vite": "8.4.6",
+    "vite-plugin-solid": "2.11.17",
+    "web-tree-sitter": "0.27.3"
+  }
+}

@@ -1,0 +1,20 @@
+# عبارت‌های مشترک در گفت‌وگوها و فهرست‌های جستجو.
+
+# en: Cancel
+dialog.cancel = لغو
+# en: That’s already in progress.
+dialog.busy = این کار در حال انجام است.
+# en: Tine couldn’t do that. Try again.
+dialog.failed = تاین نتوانست این کار را انجام دهد. دوباره تلاش کنید.
+# en: The name could not be checked. Try again.
+dialog.checkFailed = بررسی نام ممکن نشد. دوباره تلاش کنید.
+
+# هنگامی که هسته هنوز در حال جستجو است.
+# en: Still looking…
+list.looking = در حال جستجو…
+# en: Tine broke down over this search.
+list.failed = Tine در این جستجو دچار خطا شد.
+# en: Try again
+list.again = تلاش دوباره
+# en: These pages can't be read and were not searched: {pages}
+list.notRead = این صفحه‌ها خوانده نشدند و در جستجو نیامدند: {pages}

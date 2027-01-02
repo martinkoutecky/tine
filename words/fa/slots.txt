@@ -1,0 +1,41 @@
+# آنچه در یک سطر می‌آید و متن ساده نیست.
+
+# en: not allowed here…
+slot.notAllowed = اینجا مجاز نیست…
+# en: The attachments lie outside your graph, in {folder}, and you have not allowed that on this device.
+slot.whyNotAllowed = پیوست‌ها بیرون از گراف، در {folder} هستند و روی این دستگاه اجازهٔ دسترسی نداده‌اید.
+# en: {file} isn't there or can't be shown.
+slot.missing = {file} پیدا نشد یا قابل نمایش نیست.
+# en: This formula can't be typeset: {why}
+slot.formula = این فرمول را نمی‌توان نمایش داد: {why}
+
+# en: Click to copy
+calculated.copy = برای کپی کلیک کنید
+# en: Copied
+calculated.copied = کپی شد
+# en: This line is no sum
+calculated.notRead = این خط محاسبه نیست
+# en: A comma only parts thousands
+calculated.comma = کاما فقط برای جدا کردن هزارگان است
+# en: {number}; a comma only parts thousands
+calculated.commaFor = {number}؛ کاما فقط برای جدا کردن هزارگان است
+# en: A name here has no value from a line above
+calculated.noName = نامی در اینجا از خط‌های بالا مقدار نگرفته است
+# en: PI and E can't be given another value
+calculated.fixed = نمی‌توان به PI و E مقدار دیگری داد
+# en: No number comes out of this
+calculated.noNumber = عددی از این عبارت به دست نیامد
+# en: Too large to work out
+calculated.tooLarge = برای محاسبه بیش از حد بزرگ است
+# en: {name} has no value, see line {line}
+calculated.inVain = {name} مقداری ندارد؛ سطر {line} را ببینید
+# en: Copied
+code.copied = کپی شد
+# en: Copy the code
+code.copy = کپی کد
+# en: Copy
+code.copyShort = کپی
+# en: The language of the code
+code.language = زبان کد
+# en: Language
+code.languageShort = زبان

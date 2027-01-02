@@ -1,0 +1,33 @@
+icon:: 🧪
+
+- # What Tine can do
+- Everything listed here is built in this version of Tine Next.
+- ## Writing and outlining
+	- Outliner over Markdown (`.md`) and Org (`.org`) files: nest (`Tab` / `Shift+Tab`), move (`Alt+Shift+Up`/`Down` or drag), duplicate (`Ctrl+D`), join plain blocks (`Ctrl+Shift+J`), split lines, collapse (`Ctrl+Up`/`Down` or `Escape`, then `t` `o`), zoom (click a bullet or `Ctrl+.` / `Ctrl+Shift+.`), undo (`Ctrl+Z`) and redo (`Ctrl+Shift+Z`).
+	- Inline formatting (`**bold**`, `*italic*`, `~~strike~~`, `==highlight==`, `` `code` ``, links, selection bar, text colours on Markdown), auto-closing brackets and quotes, headings (levels 1–6 and auto), block colours, quotes, callout boxes, text tables, lists, checklists (`* [ ]`), numbered blocks, footnotes, rules, and `{{cloze ...}}`.
+	- Tables with cells to write in: **Show children as table**, and back with **Show children as outline**; a query's table can be written in, too. Rows and columns can't yet be added or removed there.
+	- Completion menus for `[[` pages, `#` tags, `((` block references, `::` properties, code languages, `<` boxes, `<%` template placeholders, and `/` commands.
+	- Document mode (`Escape`, then `t` `d`) and arrow/dash display (`->`, `--`).
+	- Live `calc` calculator blocks, offline KaTeX math and chemistry (`\ce{...}`), local pictures (paste, drop, resize, view large, copy, remove), and guarded external links.
+	- Sound and video of the graph play in the note; players for YouTube, Vimeo, Loom and Bilibili load on a press.
+	- PDFs kept beside the notes open in Tine: outline, zoom, find, page colour, second view. Highlights are not built yet.
+- ## Pages, links, days, and tasks
+	- Create or open pages with `Ctrl+K` or `[[Page]]`, go back with `Alt+Left` / `Ctrl+[`, tags, aliases, icons, namespace trees (`{{namespace ...}}`), short nested names, missing pages without files, live block references (`((<block-id>))`) with reference counts, live editable embeds (`{{embed ...}}`), and live editable linked references with filters and "move to page".
+	- Rename (carrying links, tags, embeds, aliases, namespaces, favorites, home page, and page names in queries, Undoable with `Ctrl+Z`), merge on rename (same format), delete to trash and restore, templates with date and page placeholders, and automatic day templates for today.
+	- Endless journal (`Escape`, then `g` `j`), calendar date picker, task workflows (`LATER/NOW/DONE` or `TODO/DOING/DONE`), priorities `[#A]`–`[#C]`, `SCHEDULED:` and `DEADLINE:` dates with repeaters, task time tracking (`:LOGBOOK:`), and carrying unfinished journal tasks to today.
+- ## Finding, queries, and window layout
+	- Search box (`Ctrl+K`) with multi-word, phrase, exclusion, `OR`, accent/Pinyin options, and command matching; kept search tabs that refine and save as pages; find and replace on open pages (`Ctrl+F` / `Ctrl+H`); favorites with optional headings page; recent pages; home page; All pages (`Escape`, then `g` `a`) with filtering, sorting, and tree view.
+	- Queries in Logseq simple syntax, supported Logseq `BEGIN_QUERY` Datalog, and Tine's own `tine-query` language; **Build query** for putting one together by hand; List, Table (with click-to-sort), and Excerpts views; sort, group, columns, totals, random sample, and copy results.
+	- Tabs (pin, reorder, group in left sidebar, reopen closed with `Ctrl+Shift+T`), back/forward history per tab, splits to the right (`Ctrl+\`) and downwards (`Ctrl+Shift+\`), as many as fit (`F6` goes to the next), right sidebar (`Escape`, then `t` `r`), multiple windows (`Ctrl+N`), and remembered layouts.
+	- Several graphs: **Switch graph…** (`Ctrl+Alt+G`, or `Escape`, then `g` `g`), open a folder or create a new graph.
+	- **Quick capture** (`Ctrl+Shift+N`): a small box that adds to today. Settings can give it a key that works from any program, if your system allows it.
+- ## Printing and export
+	- **Print / export to PDF…** (`Ctrl+P`) with text size, margins and collapsed blocks.
+	- **Publish as a website…** makes a folder of plain pages that open in any browser. Only pages with `public:: true` go into it (or, if you choose so, all without `public:: false`), and before anything is written you see how many they are, which are new in the website, and which have the word “public” in their first lines without being marked. Pictures and other files go out as they are, also with what stands inside them, such as the place of a photo. A style sheet `logseq/export.css` of yours goes along and can change how the website looks. Single files that you or your web host put at the top of the website's folder, such as `CNAME`, are still there after the next time. Nothing is uploaded.
+	- **Export page…**, **Export selection…** or **Export the results…** as text, Markdown, Org, OPML or HTML, to copy or save.
+- ## Safety, settings, help, and command line
+	- Automatic saves, recovery log, automatic backups of notes with restore, per-page older versions with side-by-side diff and restore, trash restore, and Light / Dark / System look.
+	- **Your own styles** for a graph stand in `logseq/custom.css`, as in Logseq. They apply as soon as the file is saved, in whichever program, and fetch nothing from the web. If they ever hide something, `Shift+F1` switches them off and on.
+	- Searchable Settings (`Ctrl+,`) in categories, showing which choices live in `logseq/config.edn` and which stay on this device; your own keys (**Keyboard shortcuts**); menus and messages in English, 简体中文 or فارسی; searchable Help (`F1`, even while Settings or a dialog is open) with live keys, an editable Guide graph in its own window (with **Start the Guide afresh**), release notes, first-run screen, and version info.
+	- Full `tine-next` CLI for reading, writing, searching, querying, checking (`doctor`), and Git-recorded agent runs (`run begin/show/end/revert`).
+- Back to [[Guide]].

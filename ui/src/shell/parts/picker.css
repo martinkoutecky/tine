@@ -1,0 +1,24 @@
+.picker { display: flex; flex-direction: column; width: 558px; max-width: 100%; max-height: 70vh; }
+.picker > input { flex: none; padding: 14px 18px; border: 0; border-bottom: 1px solid var(--line); background: none; outline: none; }
+.picker .list:of(parts/list):has(> :last-child > .keep:of(search)) { scroll-padding-bottom: 32px; }
+.picker .list:of(parts/list) > :last-child:has(> .keep:of(search)) { position: sticky; bottom: -6px; /* under it there is nothing to be seen in the room of the list */ border-top: 1px solid var(--line); border-radius: 0; }
+.picker .list:of(parts/list) > [aria-selected="false"]:has(> .keep:of(search)) { background: var(--back); }
+.picker > .none { margin: 0; padding: 12px 18px; }
+.picker > .foot { margin: 0; padding: 8px 14px; border-top: 1px solid var(--line); color: var(--quiet); font-size: var(--tiny); }
+/* the keys at the one end; at the other, small, among what one looks */
+.picker > footer { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; padding: 5px 14px; border-top: 1px solid var(--line); color: var(--faint); font-size: var(--tiny); line-height: 16.5px; }
+.picker > footer kbd { padding: 1px 4px; border-radius: var(--round-least); background: var(--side); }
+.picker .among { display: flex; flex-wrap: wrap; margin-inline-start: auto; }
+.picker .among > button { max-width: 14em; padding: 3px 5px; border-radius: var(--round-chip); color: var(--quiet); font-size: var(--tiny); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.picker .among > button:hover { background: var(--raised); }
+.picker .among > button[aria-checked="true"] { color: var(--accent); font-weight: 600; }
+.picker .list:of(parts/list) { max-height: 50vh; padding: 6px; }
+.picker .list:of(parts/list) > [role="option"] { gap: 10px; min-height: 40px; padding: 0 12px; border-radius: var(--round); font-size: inherit; }
+.picker .list:of(parts/list) > [aria-selected="true"] { background: var(--raised); }
+.picker .list:of(parts/list) > [data-sign]::before { content: attr(data-sign); flex: none; box-sizing: border-box; min-width: 48px; padding: 1px 6px; border-radius: var(--round-chip); background: var(--side); color: var(--faint); font-size: var(--tiny); line-height: 16px; text-align: center; }
+.picker .list:of(parts/list) > [data-kind="new"]::before { color: var(--tip); }
+.picker .list:of(parts/list) > [data-kind="command"]::before { color: var(--accent); }
+.picker .list:of(parts/list) > .part:of(parts/list) { display: flex; justify-content: space-between; margin: 0; padding: 6px 12px 2px; color: var(--faint); font-size: var(--tiny); font-weight: 700; line-height: 16px; letter-spacing: 0.04em; text-transform: uppercase; }
+.picker .part:of(parts/list) > span { padding: 0 6px; border-radius: var(--round-box); background: var(--side); font-weight: 600; }
+.picker kbd { font: var(--tiny) var(--code-font); color: var(--faint); }
+.picker .list:of(parts/list) > [role="option"]:has(> :is(.keep:of(search), .extra:of(search))) { min-height: 32px; color: var(--accent); font-size: var(--less); font-weight: 600; }

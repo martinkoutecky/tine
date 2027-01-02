@@ -1,0 +1,23 @@
+.group.of-answer { flex-wrap: wrap; align-items: baseline; gap: 0 4px; border-bottom: 1px solid var(--line); }
+.group.of-answer > strong { margin-inline-end: 0.5em; }
+.group.of-answer > .none { margin-inline-end: 0.75em; }
+.group.of-answer .page { font-weight: 600; color: var(--link); }
+.group.of-answer > .none, .excerpt > .none { padding: 0; }
+.group.of-answer > .totals:of(answer-table) { font-size: var(--small); }
+.page.missing { color: var(--weak-link); }
+.slot.whole { display: inline-block; width: 100%; vertical-align: top; }
+.group { display: flex; align-items: center; gap: 4px; padding-top: 0.75em; }
+.group > .fold { width: 18px; color: var(--faint); }
+.group > .page { font-weight: 600; color: var(--link); text-align: start; }
+/* in an answer the page's name begins at the edge, and its arrow shows behind it: where the mouse is, or what is folded */
+:is(.under-page:of(text), .answer) .group { gap: 6px; height: 37px; box-sizing: border-box; padding: 9px 0 7px; font-size: var(--small); line-height: 21px; }
+:is(.under-page:of(text), .answer) .group.first { height: 29px; padding-top: 1px; }
+.lineless:of(text) .group { gap: 10px; height: 36px; padding: 12px 0 3px; }
+.lineless:of(text) .group.first { height: 25px; padding-top: 1px; }
+.lineless:of(text) .group > .fold { order: 0 !important; margin-inline-start: 5px; width: 12px; opacity: 1 !important; }
+.in-row .group { height: 38px; padding: 11px 0 6px; }
+.in-row .group.first { height: 36px; padding-top: 9px; }
+:is(.under-page:of(text), .answer) .group:not(.of-answer) > .fold { order: 1; }
+@media (hover: hover) { :is(.under-page:of(text), .answer) .group:not(.of-answer, :hover, :focus-within) > .fold[aria-expanded="true"] { opacity: 0; } }
+:is(.under-page:of(text), .answer) .way:of(way) { padding-inline-start: 2px; font-size: var(--aside); color: var(--faint); }
+html[dir=rtl] .slot :is(.query, .under-page:of(text), .around:of(around)) { direction: rtl; } /* also in a row that is read from the left */

@@ -1,0 +1,134 @@
+# en: Tine didn’t finish closing last time. You can check what happened.
+trouble.interrupted = دفعهٔ پیش بسته شدن Tine کامل نشد. می‌توانید ببینید چه رخ داده است.
+# en: Tine can’t use the requested log path. Look for debug.remembered in Tine’s data folder.
+trouble.redirected = Tine نمی‌تواند از مسیر خواسته‌شده برای گزارش رخدادها استفاده کند. ⁦debug.remembered⁩ را در پوشهٔ دادهٔ Tine ببینید.
+# en: Open Tine’s data folder
+trouble.folder = باز کردن پوشهٔ دادهٔ Tine
+# en: Draw again
+trouble.again = رسم دوباره
+# en: Tine couldn’t draw this part of the window. Any unsent text in its fields may be lost.
+trouble.draw = Tine نتوانست این بخش پنجره را رسم کند. نوشته‌هایی که در کادرهای آن هنوز فرستاده نشده‌اند ممکن است از دست بروند.
+# en: Tine couldn’t draw a page and has drawn it again. Your notes are safe, but text not yet sent from a field on the page may be lost.
+trouble.drawnAgain = Tine نتوانست صفحه‌ای را رسم کند و آن را دوباره رسم کرد. یادداشت‌های شما در امان است، ولی نوشته‌هایی که در کادرهای آن صفحه هنوز فرستاده نشده‌اند ممکن است از دست بروند.
+# en: No recent errors in this window.
+trouble.none = در این پنجره خطای تازه‌ای نیست.
+# en: Check for private details before sharing an error message.
+trouble.review = پیش از هم‌رسانی پیام خطا، ببینید چیز خصوصی در آن نباشد.
+# en: Close
+trouble.close = بستن
+# en: Only system information, counts and timings are included. Nothing is sent.
+trouble.about = فقط اطلاعات سیستم، شمارش‌ها و زمان‌ها در آن است. هیچ چیزی فرستاده نمی‌شود.
+# en: Each entry shows milliseconds since opening, the activity and its duration in milliseconds when known.
+trouble.legend = هر سطر، میلی‌ثانیه از زمان باز شدن، کار انجام‌شده و، اگر دانسته باشد، مدت آن به میلی‌ثانیه را نشان می‌دهد.
+# en: Copy report
+trouble.copy = کپی گزارش
+# en: Copied
+trouble.copied = کپی شد
+# en: Save report
+trouble.save = ذخیرهٔ گزارش
+# en: Report saved.
+trouble.saved = گزارش ذخیره شد.
+# en: Couldn’t save the report. Choose a writable folder outside your graphs or reopen the report.
+trouble.saveFailed = گزارش ذخیره نشد. پوشه‌ای قابل نوشتن بیرون از گراف‌هایتان برگزینید یا گزارش را دوباره باز کنید.
+# en: Clear
+trouble.clear = پاک کردن
+# en: Cleared the history and detailed log. Copies you saved are unchanged.
+trouble.cleared = تاریخچه و گزارش مفصل پاک شد. نسخه‌هایی که ذخیره کرده‌اید دست‌نخورده‌اند.
+# en: Start detailed log
+trouble.start = آغاز ثبت گزارش مفصل
+# en: Stop detailed log
+trouble.stop = پایان ثبت گزارش مفصل
+# en: Review debug.remembered in Tine’s data folder before sharing it. Logging ends when Tine closes.
+trouble.log = پیش از هم‌رسانی ⁦debug.remembered⁩ که در پوشهٔ دادهٔ Tine است، آن را بازبینی کنید. با بستن Tine ثبت پایان می‌یابد.
+# en: Tine couldn’t update the files. Try opening the report again.
+trouble.failed = Tine نتوانست فایل‌ها را به‌روز کند. گزارش را دوباره باز کنید.
+# en: Tine couldn’t make the report. Try again.
+trouble.busy = Tine نتوانست گزارش را بسازد. دوباره تلاش کنید.
+# en: This run
+diagnostic.current = اجرای کنونی
+# en: Previous run
+diagnostic.previous = اجرای پیشین
+# en: Didn’t finish closing
+diagnostic.interrupted = بسته شدن کامل نشد
+# en: Closed normally
+diagnostic.finished = عادی بسته شد
+# en: Pages {pages} · Blocks {blocks} · Unreadable {unread}
+diagnostic.size = صفحه‌ها {pages} · بلوک‌ها {blocks} · خوانده‌نشدنی {unread}
+# en: Still reading
+diagnostic.reading = هنوز در حال خواندن
+# en: Letters typed {letters} · Stalls over 100 ms {stalls}
+diagnostic.typing = نویسه‌های تایپ‌شده {letters} · مکث‌های بیش از ۱۰۰ میلی‌ثانیه {stalls}
+# en: Slowest key to frame {duration} ms at {at} ms
+diagnostic.slowest = کندترین فاصلهٔ کلید تا تصویر {duration} میلی‌ثانیه، در {at} میلی‌ثانیه
+# en: The drive is full. Free some space so Tine can save.
+diagnostic.full = حافظهٔ دیسک پر است. کمی جا باز کنید تا Tine بتواند ذخیره کند.
+# en: Tine can’t write here. Check the file and folder permissions.
+diagnostic.denied = Tine نمی‌تواند اینجا بنویسد. دسترسی‌های فایل و پوشه را بررسی کنید.
+# en: Another program is using the file. Close it there and try again.
+diagnostic.busy = برنامهٔ دیگری از فایل استفاده می‌کند. آن را آنجا ببندید و دوباره تلاش کنید.
+# en: The graph folder is missing. Check the drive and reopen the graph.
+diagnostic.gone = پوشهٔ گراف پیدا نیست. دیسک را بررسی کنید و گراف را دوباره باز کنید.
+# en: Tine can’t save this file. Check the drive and the folder.
+diagnostic.unsaved = Tine نمی‌تواند این فایل را ذخیره کند. دیسک و پوشه را بررسی کنید.
+# en: Cancel
+diagnostic.cancel = لغو
+# en: Save report
+diagnostic.save = ذخیرهٔ گزارش
+# en: Opening
+diagnostic.eventOpening = باز شدن
+# en: Window opened
+diagnostic.eventWindow = پنجره باز شد
+# en: Search
+diagnostic.eventSearch = جستجو
+# en: References
+diagnostic.eventReferences = ارجاع‌ها
+# en: Query
+diagnostic.eventQuery = پرس‌وجو
+# en: Edit
+diagnostic.eventEdit = ویرایش
+# en: Notice
+diagnostic.eventNotice = پیام
+# en: Action refused
+diagnostic.eventRefusal = کار پذیرفته نشد
+# en: File not saved
+diagnostic.eventUnsaved = فایل ذخیره نشد
+# en: Input method stalled
+diagnostic.eventInputMethod = روش ورودی گیر کرد
+# en: Drawing failed
+diagnostic.eventDrawingFailed = رسم ناموفق
+# en: Answer failed
+diagnostic.eventAnswerFailed = پاسخ ناموفق
+# en: Window lost
+diagnostic.eventWindowLost = پنجره از دست رفت
+# en: Key to frame
+diagnostic.eventKeyToFrame = کلید تا تصویر
+# en: Drive full
+diagnostic.eventDriveFull = دیسک پر است
+# en: No write permission
+diagnostic.eventNoRights = اجازهٔ نوشتن نیست
+# en: Changed elsewhere
+diagnostic.eventChangedElsewhere = در جای دیگر تغییر کرده
+# en: Cannot read file
+diagnostic.eventCannotRead = فایل خواندنی نیست
+# en: File busy
+diagnostic.eventFileBusy = فایل مشغول است
+# en: Folder gone
+diagnostic.eventFolderGone = پوشه از دست رفته
+# en: Cannot write log
+diagnostic.eventCannotLog = نوشتن گزارش رخداد ممکن نیست
+# en: Cannot back up
+diagnostic.eventCannotBackUp = پشتیبان‌گیری ممکن نیست
+# en: Read only
+diagnostic.eventReadOnly = فقط خواندنی
+# en: Template missing
+diagnostic.eventMissingTemplate = الگو پیدا نیست
+# en: Typed {count}
+diagnostic.eventTyped = تایپ شد: {count}
+# en: Both blocks have the same property, so they can’t be joined.
+trouble.property = هر دو بلوک یک ویژگی را دارند، پس نمی‌توان آن‌ها را به هم پیوست.
+# en: The template couldn’t be found.
+trouble.noTemplate = الگو پیدا نشد.
+# en: The template has nothing to insert.
+trouble.emptyTemplate = الگو چیزی برای درج ندارد.
+# en: A template already has this name.
+trouble.templateIsTaken = الگویی دیگر همین نام را دارد.

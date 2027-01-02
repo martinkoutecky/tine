@@ -1,0 +1,126 @@
+# en: Switch or open a graph
+graphs.menu = 切换或打开图谱
+# en: Filter remembered graphs…
+graphs.search = 筛选记住的图谱…
+# en: Open folder…
+graphs.openExisting = 打开文件夹…
+# en: Create new graph…
+graphs.createNew = 新建图谱…
+# en: Actions for {name}
+graphs.rowMenu = {name} 的操作
+# en: Open here
+graphs.current = 已在此打开
+# en: Open in another window
+graphs.openElsewhere = 已在另一窗口打开
+# en: Switch to this graph
+command.listed/switch = 切换到此图谱
+# en: Bring its window to front
+command.listed/focus = 将其窗口置于前面
+# en: Open in a new window
+command.listed/new-window = 在新窗口中打开
+# en: Locate folder…
+command.listed/locate = 指定文件夹位置…
+# en: Try again
+command.listed/try-again = 重试
+# en: Show folder
+command.listed/show-folder = 显示文件夹
+# en: Copy path
+command.listed/copy-path = 复制路径
+# en: Remove from list
+command.listed/remove = 从列表中移除
+# en: Copied path: {path}
+graphs.copied = 已复制路径：{path}
+# en: Removed {name} from the list. Its files stay where they are.
+graphs.removed = 已从列表中移除 {name}。其文件仍在原处。
+# en: Could not open the folder: {path}
+graphs.showFailed = 无法打开文件夹：{path}
+# en: Could not remove {name} from the list: {why}
+graphs.removeFailed = 无法从列表中移除 {name}：{why}
+# en: Open a graph folder
+graphs.openTitle = 打开图谱文件夹
+# en: Locate {name}
+graphs.locateTitle = 指定 {name} 的位置
+# en: Choose a folder with Markdown or Org notes, one of Logseq, or an empty one. Looking at a folder changes nothing in it.
+graphs.openHint = 请选择包含 Markdown 或 Org 笔记的文件夹、Logseq 的文件夹或空文件夹。查看文件夹不会改动其中任何内容。
+# en: Folder path
+graphs.folderLabel = 文件夹路径
+# en: Choose folder…
+graphs.browse = 选择文件夹…
+# en: Choose a graph folder
+graphs.browseTitle = 选择图谱文件夹
+# en: Choose
+graphs.browseChoose = 选择
+# en: Open in a new window
+graphs.newWindowOption = 在新窗口中打开
+# en: Open graph
+graphs.openYes = 打开图谱
+# en: Create a new graph
+graphs.newTitle = 新建图谱
+# en: Creates a new folder with logseq/config.edn, pages/, journals/, and assets/.
+graphs.newHint = 将新建一个文件夹，内含 logseq/config.edn、pages/、journals/ 和 assets/。
+# en: Graph name
+graphs.nameLabel = 图谱名称
+# en: My Notes
+graphs.namePlaceholder = 我的笔记
+# en: Location
+graphs.parentLabel = 位置
+# en: Choose where to create the graph
+graphs.parentBrowseTitle = 选择图谱的创建位置
+# en: Will create {path}
+graphs.preview = 将创建 {path}
+# en: Create graph
+graphs.newYes = 创建图谱
+# en: Welcome to Tine Next
+graphs.start.title = 欢迎使用 Tine Next
+# en: Your notes stay in plain Markdown and Org folders on your computer. Choose a graph to begin, or try the built-in Guide without touching your files.
+graphs.start.lead = 你的笔记保存在本机的普通 Markdown 和 Org 文件夹中。选择一个图谱开始，或试用内置指南，不会触及你的文件。
+# en: Could not open your last graph
+graphs.start.failedTitle = 无法打开上次的图谱
+# en: Try again
+graphs.start.tryAgain = 重试
+# en: Copy details
+graphs.start.copyDetails = 复制详情
+# en: Copied details
+graphs.start.detailsCopied = 已复制详情
+# en: Remembered graphs
+graphs.start.remembered = 记住的图谱
+# en: Open an existing graph…
+graphs.start.open = 打开已有图谱…
+# en: Create a new graph…
+graphs.start.create = 新建图谱…
+# en: Try the Guide
+graphs.start.guide = 试用指南
+# en: The Guide is an example graph that you can change as you like. It lies in Tine's own folder.
+graphs.start.guideNote = 指南是一个示例图谱，可以随意修改。它位于 Tine 自己的文件夹中。
+# en: Not saved yet in {graph}: {pages}. Tine keeps trying while it is open.
+graphs.stillUnsaved = {graph} 中尚未保存：{pages}。只要图谱开着，Tine 就会继续尝试。
+# en: Name a folder.
+graph.which = 请指定一个文件夹。
+# en: There is no folder {folder}
+graph.noFolder = 没有文件夹 {folder}
+# en: {folder} can't be read: {why}
+graph.unread = 无法读取 {folder}：{why}
+# en: {folder} is a database graph of Logseq. Tine works with graphs of Markdown and Org files.
+graph.database = {folder} 是 Logseq 的数据库图谱。Tine 只处理由 Markdown 和 Org 文件组成的图谱。
+# en: There are no notes in {folder}, that is, no Markdown or Org files. To begin anew, create a graph or choose an empty folder.
+graph.noNotes = {folder} 中没有笔记，即没有 Markdown 或 Org 文件。要从头开始，请新建图谱或选择空文件夹。
+# en: {folder} lies inside {graph}, which is open. Close that first.
+graph.within = {folder} 位于已打开的 {graph} 内部。请先关闭后者。
+# en: {graph}, which is open, lies inside {folder}. Close that first.
+graph.around = 已打开的 {graph} 位于 {folder} 内部。请先关闭前者。
+# en: A folder can't have this name on every system. It must not be empty or longer than 255 letters, begin with a dot, end with a dot or a blank, or contain / \ < > : " | ? *; and Windows keeps a few names for itself, such as CON.
+graph.badName = 并非所有系统都允许用此名称命名文件夹。名称不能为空或超过 255 个字符，不能以点开头，不能以点或空格结尾，不能包含 / \ < > : " | ? *；Windows 还保留了少数名称，例如 CON。
+# en: There is something at {folder} already. Choose another name, or open that folder.
+graph.nameTaken = {folder} 处已有内容。请换一个名称，或打开该文件夹。
+# en: {folder} can't be made: {why}
+graph.notMade = 无法创建 {folder}：{why}
+# en: {folder} is not that graph, or Tine has opened it there already. The old entry stays, as text that is not saved yet may wait for it. To open this folder by itself, choose “Open folder…”.
+graph.notThatOne = {folder} 不是那个图谱，或 Tine 已在该处打开过它。旧条目会保留，因为可能还有未保存的文本在等待它。要单独打开此文件夹，请选择“打开文件夹…”。
+# en: The folder is gone or has another name
+graph.gone = 文件夹已不存在或已改名
+# en: Its drive is not connected, or the folders above it are gone
+graph.noDrive = 其所在磁盘未连接，或其上级文件夹已不存在
+# en: You may not read this folder
+graph.notAllowed = 你无权读取此文件夹
+# en: Another graph stands here now
+graph.another = 此处现在是另一个图谱

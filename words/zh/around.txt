@@ -1,0 +1,31 @@
+# 页面周边：别名、上级与下级页面、带有此标签的页面。
+
+# en: The pages above this one
+around.above = 上级页面
+# en: Also called:
+around.aliases = 别名：
+# en: Pages that share a name with it:
+around.others = 共用此名称的页面：
+# en: One of these pages has the name of another in its alias property. Links to any of them count as links to all.
+around.othersWhy = 其中有页面在别名属性中写进了另一页面的名称。指向任意一个的链接都会计入全部。
+# en: Another file has the same name:
+around.sameName = 另一个文件使用了相同名称：
+# en: Links lead to only one of these files. Rename one of them, so that each has a name of its own, or merge them.
+around.sameNameWhy = 链接只会指向其中一个文件。请重命名其中一个让每个文件各有名称，或将两者合并。
+# en: 1 page under {page}
+around.below.one = {page} 下有 1 个页面
+# en: {n} pages under {page}
+around.below.other = {page} 下有 {n} 个页面
+# en: 1 page tagged with {page}
+around.tagged.one = 1 个带有 {page} 标签的页面
+# en: Pages tagged with {page}: {n}
+around.tagged.other = 带有 {page} 标签的页面：{n}
+
+# en: There are no pages under this name.
+tree.none = 此名称下没有页面。
+# en: 1 more isn't shown.
+tree.more.one = 还有 1 个未显示。
+# en: {n} more aren't shown.
+tree.more.other = 还有 {n} 个未显示。
+# en: Merge…
+around.merge = 合并……

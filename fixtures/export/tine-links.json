@@ -1,0 +1,38 @@
+[
+ {
+  "what": "page Projects in graph 6a3f0c1e-0031-4c2b-9d5a-7e10b2c40031",
+  "link": "tine://page/Projects?graph=6a3f0c1e-0031-4c2b-9d5a-7e10b2c40031"
+ },
+ {
+  "what": "page Project/Plan in graph 6a3f0c1e-0031-4c2b-9d5a-7e10b2c40031",
+  "link": "tine://page/Project%2FPlan?graph=6a3f0c1e-0031-4c2b-9d5a-7e10b2c40031"
+ },
+ {
+  "what": "page two words",
+  "link": "tine://page/two%20words"
+ },
+ {
+  "what": "page Čeština",
+  "link": "tine://page/%C4%8Ce%C5%A1tina"
+ },
+ {
+  "what": "block 6a3f0c1e-0032-4c2b-9d5a-7e10b2c40032",
+  "link": "tine://block/6a3f0c1e-0032-4c2b-9d5a-7e10b2c40032"
+ },
+ {
+  "what": "today",
+  "link": "tine://today"
+ },
+ {
+  "what": "capture",
+  "link": "tine://capture"
+ },
+ {
+  "what": "search for a&b c",
+  "link": "tine://search?q=a%26b%20c"
+ },
+ {
+  "what": "graph 6a3f0c1e-0031-4c2b-9d5a-7e10b2c40031",
+  "link": "tine://graph/6a3f0c1e-0031-4c2b-9d5a-7e10b2c40031"
+ }
+]

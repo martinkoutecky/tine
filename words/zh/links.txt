@@ -1,0 +1,36 @@
+# en: Copy link to block
+command.editor/copy-external-link = 复制指向此块的链接
+# en: Copy link to graph
+command.graph/copy-link = 复制指向此图谱的链接
+# en: Copy page link for other programs
+command.page/copy-external-link = 复制供其他程序使用的页面链接
+# en: Open
+links.follow = 打开
+# en: This tine:// link can't be read, so nothing was opened.
+link.malformed = 无法读取此 tine:// 链接，因此未打开任何内容。
+# en: This tine:// link is to a graph that isn't in your list of graphs.
+link.noGraph = 此 tine:// 链接指向的图谱不在您的图谱列表中。
+# en: There is no graph to open this tine:// link in yet.
+link.noLastGraph = 还没有可以打开此 tine:// 链接的图谱。
+# en: A tine:// link is to the page “{page}”, and there is no such page.
+link.noPage = 一个 tine:// 链接指向页面“{page}”，但没有这个页面。
+# en: A tine:// link is to a block that isn't in any of your graphs.
+link.noBlock = 一个 tine:// 链接指向的块不在您的任何图谱中。
+# en: A tine:// link fits several of your graphs, as one is a copy of the other. Nothing was opened.
+link.several = 一个 tine:// 链接与您的多个图谱相符，因为其中一个是另一个的副本。未打开任何内容。
+# en: The graph of this tine:// link is open in another Tine, which was asked to show it.
+link.elsewhere = 此 tine:// 链接的图谱已在另一个 Tine 中打开，已请它显示。
+# en: Another program has sent a tine:// link: {what}
+link.came = 另一个程序发来了 tine:// 链接：{what}
+# en: today's journal
+link.today = 今天的日志
+# en: search for “{text}”
+link.search = 搜索“{text}”
+# en: Other programs can't link to the Guide.
+link.notForGuide = 其他程序无法链接到指南。
+# en: This graph has no identity of its own yet, as it is kept in Git, so there is no link to it. A link to a page can be copied.
+link.noGraphId = 此图谱保存在 Git 中，还没有自己的标识，因此没有指向它的链接。可以复制指向页面的链接。
+# en: Only a single block has a link: put the cursor into it.
+links.oneBlock = 只有单个块才有链接：请把光标放到该块中。
+# en: This link is copied without its graph, which is kept in Git and has no identity of its own yet: it opens the page of this name in the graph that was used last.
+links.anyGraph = 复制的链接不含图谱：此图谱保存在 Git 中，还没有自己的标识。因此该链接会在最近使用的图谱中打开同名页面。

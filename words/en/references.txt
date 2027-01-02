@@ -1,0 +1,41 @@
+# What links to a page, under it.
+
+references.title = Linked References
+references.count.one = 1 linked reference
+references.count.other = {n} linked references
+references.fold = Collapse what is on {page}
+references.foldAll = Collapse all
+references.unfoldAll = Expand all
+references.open = Show it with all that is under it
+references.more.one = Show the last one
+references.more.other = Show more ({n} left)
+references.reading = Some pages are still being read.
+references.notRead.one = 1 page could not be read.
+references.notRead.other = {n} pages could not be read.
+references.failed = This list could not be made.
+references.again = Try again
+references.narrow = Narrow
+references.narrowed = Narrowed: {by}
+references.with = with {names}
+references.without = without {names}
+
+unlinked.title = Unlinked References
+unlinked.before = {n} before
+unlinked.old = So many there were when this was open last; it may be otherwise now.
+unlinked.none = Nobody says its name without a link.
+unlinked.whole = Whole blocks
+unlinked.excerpts = Excerpts
+unlinked.go = Go there, with these words selected
+unlinked.further = further down ({n})
+unlinked.link.one = Make it a link
+unlinked.link.other = Make {n} links
+
+filters.hint = A page, a tag, a state or words
+filters.with = with {name}
+filters.without = without {name}
+filters.words = with the words "{words}"
+filters.byWords = Entries with the words "{words}"
+filters.entries.one = in 1 entry
+filters.entries.other = in {n} entries
+filters.none = Nothing else is named in these entries.
+filters.foot = Choose once: only entries with it. Again: only those without. Once more: all.

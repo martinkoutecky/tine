@@ -1,0 +1,8 @@
+# 嵌入块无法显示的原因（W14）。
+
+# en: No block has this id.
+embed.Gone = 没有块使用此编号。
+# en: It is shown around this already.
+embed.InItself = 此块已在外层显示。
+# en: Too many embeds stand one in the other here.
+embed.TooDeep = 嵌入层级过深。

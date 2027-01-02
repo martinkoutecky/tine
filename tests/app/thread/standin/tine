@@ -1,0 +1,27 @@
+#!/usr/bin/env python3
+"""A careless `tine` command line, to see that the tests of test_commands.py can fail: no lock, no log, reads and writes
+the file as it pleases. TINE_BIN=tests/app/thread/standin/tine python3 -m pytest tests/app/thread/test_commands.py"""
+import datetime, pathlib, sys, time
+
+a = sys.argv[1:]
+graph = None
+if a[:1] == ["-g"]:
+    graph, a = pathlib.Path(a[1]), a[2:]
+a = [x for x in a if x != "--json"]
+journal = f"journals/{datetime.date.today():%Y_%m_%d}.md"
+if a[0] == "serve":
+    time.sleep(600)
+elif a[0] == "status":
+    print("serve")
+elif a[0] == "add":
+    path = graph / (f"pages/{a[a.index('--page') + 1]}.md" if "--page" in a else journal)
+    path.parent.mkdir(exist_ok=True)
+    old = path.read_text() if path.exists() else ""
+    time.sleep(0.05)
+    path.write_text(old + f"- {a[1]}\n")
+elif a[:2] == ["page", "show"]:
+    for n, line in enumerate((graph / f"pages/{a[2]}.md").read_text().splitlines()):
+        print(f"{n + 1}~xx {line[2:]}")
+elif a[0] == "edit":
+    for path in graph.glob("*/*.md"):
+        path.write_text(f"- {a[2]}\n")

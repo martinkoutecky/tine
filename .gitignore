@@ -1,0 +1,10 @@
+.toolchain
+target/
+node_modules/
+dist/
+scratch/
+# made by bin/make
+ui/src/surface/near/near.js
+ui/src/surface/near/near_bg.wasm
+__pycache__/
+.secrets/

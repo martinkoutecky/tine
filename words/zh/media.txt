@@ -1,0 +1,14 @@
+# en: Open in the system’s player
+media.system = 使用系统播放器打开
+# en: Larger player
+media.large = 放大播放器
+# en: Smaller player
+media.small = 缩小播放器
+# en: Playback speed
+media.speed = 播放速度
+# en: Play a YouTube video first
+media.none = 请先播放 YouTube 视频
+# en: Open in browser
+media.browser = 在浏览器中打开
+# en: Stop and close
+media.stop = 停止并关闭

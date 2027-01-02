@@ -1,0 +1,50 @@
+# en: Print or save as PDF
+print.title = 打印或另存为 PDF
+# en: Text size
+print.size = 文字大小
+# en: Small
+print.size.Small = 小
+# en: Normal
+print.size.Normal = 正常
+# en: Large
+print.size.Large = 大
+# en: Extra large
+print.size.Huge = 特大
+# en: Margins
+print.margins = 页边距
+# en: Narrow
+print.margins.Narrow = 窄
+# en: Normal
+print.margins.Normal = 正常
+# en: Wide
+print.margins.Wide = 宽
+# en: Open collapsed blocks
+print.expandFolded = 展开折叠的块
+# en: Include margin comments
+print.comments = 包含边注
+# en: Save as PDF
+print.savePdf = 另存为 PDF
+# en: Print
+print.print = 打印
+# en: Saved as PDF.
+print.saved = 已保存为 PDF。
+# en: Sent to the printer.
+print.printed = 已发送到打印机。
+# en: Could not save the PDF there. Choose a writable folder outside your graphs.
+print.notThere = 无法将 PDF 保存到该处。请选择图谱之外的可写文件夹。
+# en: Could not print or save as PDF. {why}
+print.failed = 无法打印或另存为 PDF。{why}
+# en: The graph is still loading. Try again in a moment.
+print.refused.StillReading = 图谱仍在加载。请稍后重试。
+# en: This page is no longer in the graph.
+print.refused.Absent = 此页面已不在图谱中。
+# en: This page is empty — nothing to print with these choices.
+print.refused.Empty = 此页面为空——按所选项没有可打印的内容。
+# en: Could not print because {page} could not be read.
+print.refused.Unreadable = 无法打印，因为读不出 {page}。
+# en: Could not print because unsaved changes on {page} could not be saved.
+print.refused.Unsaved = 无法打印，因为 {page} 上未保存的更改无法保存。
+# en: This page expands too far to print completely.
+print.refused.TooLarge = 此页面展开后过大，无法完整打印。
+# en: No results
+print.label.noResults = 无结果

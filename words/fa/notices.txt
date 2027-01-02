@@ -1,0 +1,203 @@
+# پیام‌های پنجره و پرسش‌های هنگام بستن.
+
+# en: it is a folder, and only files can be added.
+adding.isFolder = این یک پوشه است و فقط فایل می‌توان افزود.
+# en: the folder of the attachments lies outside your graph, and you have to allow it first.
+adding.notAllowed = پوشهٔ پیوست‌ها بیرون از گراف شماست و ابتدا باید اجازهٔ آن را بدهید.
+
+# en: empty
+device.empty = خالی است
+# en: a setting without a name
+device.noName = تنظیم بدون نام
+
+# en: Try again
+closing.again = تلاش دوباره
+# en: Close anyway
+closing.anyway = به هر حال بستن
+# en: Go back
+closing.back = بازگشت
+# en: Copied. It can be pasted until something else is copied, also when Tine has ended.
+closing.copied = کپی شد. تا وقتی چیز دیگری کپی نکنید، حتی پس از بسته شدن Tine، می‌توانید آن را بچسبانید.
+# en: Copy
+closing.copy = کپی
+# en: End Tine anyway
+closing.end = خروج از Tine به هر حال
+# en: Files are still on their way into your notes: {names}
+closing.files = فایل‌ها هنوز در حال افزودن به یادداشت‌های شما هستند: {names}
+# en: Wait, and this window closes by itself. If you close it anyway, they are not put beside your notes, and nothing links to them.
+closing.filesLost = صبر کنید تا این پنجره خودش بسته شود. اگر به هر حال ببندید، به یادداشت‌ها افزوده نمی‌شوند و پیوندی به آن‌ها ساخته نمی‌شود.
+# en: What you wrote is kept in Tine's own folder. It is saved when you open Tine again.
+closing.kept = نوشته‌های شما در پوشهٔ خود Tine نگهداری می‌شود و هنگام باز کردن دوباره ذخیره خواهد شد.
+# en: If you end Tine now, what you wrote there last is lost.
+closing.lost = اگر اکنون از Tine خارج شوید، آخرین نوشته‌هایتان از دست می‌رود.
+# en: This window doesn't answer.
+closing.noAnswer = این پنجره پاسخ نمی‌دهد.
+# en: What you typed is saved up to {time}. Wait, or close it anyway?
+closing.saved = نوشته‌های شما تا ساعت {time} ذخیره شده است. صبر کنید یا به هر حال ببندید؟
+# en: Not saved yet:
+closing.unsaved = هنوز ذخیره نشده:
+# en: {name} ({why})
+closing.unsavedPage = {name} ({why})
+# en: “{begins}”, taken off {name} ({why})
+closing.unsavedText = «{begins}»، برداشته‌شده از {name} ({why})
+# en: Wait
+closing.wait = منتظر ماندن
+# en: OK
+notice.close = تأیید
+# en: Tine is still taking in what you typed. Then this window closes by itself.
+notice.closing = Tine هنوز در حال دریافت نوشته‌های شماست. پس از آن این پنجره خودش بسته می‌شود.
+# en: Files are still on their way into your notes: {names}. When they are there, this window closes by itself.
+notice.closingFiles = فایل‌ها هنوز در حال افزودن به یادداشت‌های شما هستند: {names}. پس از پایان، این پنجره خودش بسته می‌شود.
+# en: {name} was on its way to {page} when Tine ended all at once, and it never arrived. If you still want it there, add it again.
+notice.neverCame = هنگام بسته شدن ناگهانی Tine، {name} در حال افزودن به {page} بود و نرسید. اگر هنوز می‌خواهید، دوباره اضافه کنید.
+# en: {name} was on its way into your notes when Tine ended all at once, and it never arrived. If you still want it, add it again.
+notice.neverCameAnywhere = هنگام بسته شدن ناگهانی Tine، {name} در حال افزودن به یادداشت‌های شما بود و نرسید. اگر هنوز می‌خواهید، دوباره اضافه کنید.
+# en: Copy
+notice.copy = کپی
+# en: That changed something out of sight, on: {pages}.
+notice.elsewhere = چیزی خارج از دید تغییر کرد، در: {pages}.
+# en: 1 more page
+notice.morePages.one = ۱ صفحهٔ دیگر
+# en: {n} more pages
+notice.morePages.other = {n} صفحهٔ دیگر
+# en: Tine has broken down and saves nothing any more. Copy what you wrote last, then close Tine and open it again.
+notice.gone = Tine دچار خطا شد و دیگر ذخیره نمی‌کند. آخرین نوشته‌هایتان را کپی کنید، سپس Tine را ببندید و دوباره باز کنید.
+# en: This text found no place on a page:
+notice.homeless = این متن جایی روی صفحه پیدا نکرد:
+# en: This block is not to be found any more, so its page {page} is shown:
+notice.lost = این بلوک دیگر پیدا نشد، بنابراین صفحهٔ {page} نمایش داده شده است:
+# en: No block has this identity any more.
+notice.noBlock = دیگر هیچ بلوکی این شناسه را ندارد.
+# en: This address could not be opened:
+notice.notOpened = این نشانی باز نشد:
+# en: The attachments of this graph lie outside of it, in {folder}. Until you allow it, Tine shows none of them and adds none.
+notice.attachments = پیوست‌های این گراف بیرون از آن در {folder} قرار دارند. تا اجازه ندهید، Tine هیچ پیوستی نمایش نمی‌دهد و نمی‌افزاید.
+# en: Allow this folder
+notice.allow = اجازه به این پوشه
+# en: Not on this device
+notice.notHere = نه در این دستگاه
+# en: {name} could not be put beside your notes, so nothing links to it: {why}
+notice.notAdded = {name} کنار یادداشت‌ها قرار نگرفت و پیوندی ساخته نشد: {why}
+# en: {name} could not be put beside your notes, so nothing links to it.
+notice.notAddedAtAll = {name} کنار یادداشت‌ها قرار نگرفت و پیوندی ساخته نشد.
+# en: The clipboard can't be reached. Nothing was copied, and nothing was cut.
+notice.notCopied = به کلیپ‌بورد دسترسی نیست. چیزی کپی یا برش داده نشد.
+# en: This text has just changed, so it was copied but not cut.
+notice.notCut = این متن همین الان تغییر کرد؛ کپی شد ولی برش داده نشد.
+# en: Tine can't open this yet:
+notice.notYetOpened = Tine هنوز نمی‌تواند این را باز کند:
+# en: A file can only be dropped onto a page.
+notice.notPasted.Elsewhere = فایل را فقط می‌توان روی یک صفحه رها کرد.
+# en: The clipboard is empty.
+notice.notPasted.Empty = کلیپ‌بورد خالی است.
+# en: The clipboard can't be reached, so nothing was pasted.
+notice.notPasted.NoAnswer = کلیپ‌بورد پاسخ نمی‌دهد، پس چیزی چسبانده نشد.
+# en: Click where the paste should go.
+notice.notPasted.NoPlace = جایی که می‌خواهید بچسبانید کلیک کنید.
+# en: The clipboard holds nothing that can be pasted here.
+notice.notPasted.Unusable = در کلیپ‌بورد چیزی که اینجا چسبانده شود نیست.
+# en: The restore of the backup of {from} was interrupted. The looks and the highlights may be those of the backup already; the pages and the settings are not.
+notice.restoreCut = بازیابی پشتیبان {from} ناتمام ماند. ظاهر و برجسته‌سازی‌ها ممکن است از پشتیبان باشد، اما صفحه‌ها و تنظیمات نه.
+# en: Restore again
+notice.restoreAgain = بازیابی دوباره
+# en: Back to what it was
+notice.restoreBack = بازگشت به حالت قبل
+# en: Take them back too
+notice.takeThemBack = آن‌ها را هم برگردان
+# en: Put the old title back
+notice.titleBack = بازگرداندن عنوان قبلی
+# en: Put the page back
+notice.undelete = برگرداندن صفحه
+# en: Not saved yet: {pages}
+notice.unsaved = هنوز ذخیره نشده: {pages}
+# en: {name} is deleted, but its file is still there ({why}). Tine goes on trying.
+notice.stillThere = {name} حذف شده، اما فایلش هنوز هست ({why}). Tine به تلاش ادامه می‌دهد.
+# en: {name} ({why})
+notice.unsavedPage = {name} ({why})
+# en: This setting is not saved, so it stays as it was: {why}
+notice.deviceNotSet = این تنظیم ذخیره نشد و همان‌طور ماند: {why}
+# en: The settings of this device can't be read, so the usual ones hold and nothing is written there: {file}
+notice.deviceUnread = فایل تنظیمات این دستگاه خوانده نشد؛ تنظیمات پیش‌فرض به کار می‌رود و روی فایل نوشته نمی‌شود: {file}
+# en: {page} was opened as its file was before: what you typed last is not in it yet.
+notice.openedAsBefore = {page} همان‌طور که فایلش پیش‌تر بود باز شد: آنچه آخر نوشتید هنوز در آن نیست.
+# en: {page} has no file yet; it gets one with the first word on it.
+notice.noFile = {page} هنوز فایلی ندارد؛ با اولین کلمه ساخته می‌شود.
+# en: The input method of the keyboard does not answer, so what you type and click waits for it.
+notice.silent = روش ورودی صفحه‌کلید پاسخ نمی‌دهد و نوشته‌ها و کلیک‌های شما منتظر آن‌اند.
+# en: Go on without it
+notice.goOn = ادامه بدون آن
+# en: Go there
+notice.goThere = رفتن به آنجا
+# en: Insert it now
+notice.insertNow = اکنون درج شود
+# en: This window could not be shown.
+closing.white = نمایش این پنجره ممکن نشد.
+# en: Your notes are as they were. What went wrong: {why}
+closing.whiteAbout = یادداشت‌هایتان همان‌گونه که بودند مانده‌اند. آنچه خطا داد: {why}
+# en: Close it
+closing.whiteClose = بستن پنجره
+# en: A line of what you pasted ends the code, so what comes after it is no longer code. Undo takes it back.
+notice.codeEnds = سطری از آنچه چسباندید کد را پایان می‌دهد، پس آنچه پس از آن می‌آید دیگر کد نیست. «واگرد» آن را برمی‌گرداند.
+
+# en: This was not written into {field} of "{row}". {why}
+notice.cellNotWritten = در {field} از «{row}» نوشته نشد. {why}
+
+# en: Tine ended the plugin “{name}”, as it took too much memory. It stays off until you switch it on again.
+notice.pluginAte = Tine افزونهٔ «{name}» را بست، چون حافظهٔ زیادی گرفت. تا وقتی دوباره روشنش نکنید خاموش می‌ماند.
+
+# en: The plugin “{name}” did not come to an end, so Tine ended it. What it has changed stays; Undo takes it back.
+notice.pluginSlow = افزونهٔ «{name}» به پایان نمی‌رسید، پس Tine آن را بست. آنچه تغییر داده می‌ماند؛ واگرد آن را برمی‌گرداند.
+
+# en: The plugin “{name}” has ended in the middle. What it has changed stays; Undo takes it back.
+notice.pluginDied = افزونهٔ «{name}» در میانهٔ کار بسته شد. آنچه تغییر داده می‌ماند؛ واگرد آن را برمی‌گرداند.
+
+# en: The plugin “{name}” could not begin: {why}
+notice.pluginNotBegun = افزونهٔ «{name}» نتوانست آغاز شود: {why}
+
+# en: The plugin “{name}” can't run here.
+notice.pluginNotHere = افزونهٔ «{name}» اینجا اجرا نمی‌شود.
+
+# en: The plugin “{name}” had a fault and has changed nothing: {why}
+notice.pluginFault = افزونهٔ «{name}» خطا داشت و چیزی را تغییر نداد: {why}
+
+# en: The plugin “{name}” wanted to change something that you have not allowed it to. It has changed nothing.
+notice.pluginNotAllowed = افزونهٔ «{name}» می‌خواست چیزی را تغییر دهد که اجازه‌اش را نداده‌اید. چیزی را تغییر نداد.
+
+# en: The plugin “{name}” works on one block. Put the cursor in it first.
+notice.pluginNowhere = افزونهٔ «{name}» روی یک بلوک کار می‌کند. نخست مکان‌نما را در آن بگذارید.
+
+# en: What the plugin “{name}” wanted to change could not be changed.
+notice.pluginRefused = تغییری که افزونهٔ «{name}» می‌خواست انجام نشد.
+
+# en: The plugin “{name}” found nothing to change here.
+notice.pluginNothing = افزونهٔ «{name}» اینجا چیزی برای تغییر نیافت.
+
+# en: Not on this device, so another font is used: {fonts}
+notice.fontMissing = این قلم‌ها روی این دستگاه نیستند و قلم دیگری به کار می‌رود: {fonts}
+
+# en: If the window looks wrong or empty, your own styles may be the reason. They stay in their file either way, and hold again at the next start. Shift+F1 switches them off and on at any time.
+plainStart.about = اگر پنجره درست دیده نمی‌شود یا خالی است، شاید از سبک‌های خودتان باشد. در هر حال در فایل می‌مانند و بار بعد دوباره برقرارند. با Shift+F1 هر وقت بخواهید خاموش و روشن می‌شوند.
+# en: Go on without your own styles?
+plainStart.ask = بدون سبک‌های خودتان ادامه می‌دهید؟
+# en: Your styles (logseq/custom.css) end in the middle of a rule: a bracket or a quote is not closed. Until it is complete, what has changed in the file doesn’t apply.
+styles.cutOff = سبک‌های شما (logseq/custom.css) وسط یک قاعده تمام می‌شوند: پرانتز یا نقل‌قولی بسته نشده است. تا کامل نشود، تغییرهای فایل اعمال نمی‌شوند.
+# en: Your styles (logseq/custom.css) end in the middle of a rule: a bracket or a quote is not closed. Until it is complete, none of them apply.
+styles.cutOffAll = سبک‌های شما (logseq/custom.css) وسط یک قاعده تمام می‌شوند: پرانتز یا نقل‌قولی بسته نشده است. تا کامل نشود، هیچ‌یک از آن‌ها اعمال نمی‌شود.
+# en: This graph has styles of your own (logseq/custom.css), and they are in force. If they are ever in the way, Shift+F1 switches them off and on.
+styles.new = این گراف سبک‌های خودتان را دارد (logseq/custom.css) و برقرارند. اگر مزاحم شدند، Shift+F1 آن‌ها را خاموش و روشن می‌کند.
+# en: This graph has no styles of your own (logseq/custom.css).
+styles.none = این گراف سبکی از خودتان ندارد (logseq/custom.css).
+# en: Your own styles are off in all windows until you start Tine again. The same key switches them back on.
+styles.off = سبک‌های خودتان در همهٔ پنجره‌ها تا شروع دوبارهٔ Tine خاموش‌اند. همان کلید دوباره روشنشان می‌کند.
+# en: Your own styles are on again.
+styles.on = سبک‌های خودتان دوباره روشن‌اند.
+# en: Your styles (logseq/custom.css) can’t be read, so what has changed in the file doesn’t apply: {why}
+styles.unread = سبک‌های شما (logseq/custom.css) خوانده نمی‌شوند و تغییرهای فایل اعمال نمی‌شوند: {why}
+# en: Your styles (logseq/custom.css) can’t be read, so none of them apply: {why}
+styles.unreadAll = سبک‌های شما (logseq/custom.css) خوانده نمی‌شوند و هیچ‌یک از آن‌ها اعمال نمی‌شود: {why}
+# en: Your styles (logseq/custom.css) ask for something from the web. Tine doesn’t fetch it, as its address could tell others which pages you look at. The rest of them works.
+styles.web = سبک‌های شما (logseq/custom.css) چیزی از وب می‌خواهند. Tine آن را نمی‌گیرد، چون نشانی‌اش می‌تواند به دیگران بگوید چه صفحه‌هایی را می‌بینید. بقیهٔ آن‌ها کار می‌کند.
+# en: Keep my styles
+plainStart.with = سبک‌های خودم بمانند
+# en: Without my styles
+plainStart.without = بدون سبک‌های خودم

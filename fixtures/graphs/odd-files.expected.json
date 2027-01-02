@@ -1,0 +1,224 @@
+{
+ "pages": [
+  {
+   "file": "pages/no bullets.md",
+   "name": "no bullets",
+   "kind": "page",
+   "format": "md"
+  },
+  {
+   "file": "pages/text before bullets.md",
+   "name": "text before bullets",
+   "kind": "page",
+   "format": "md"
+  },
+  {
+   "file": "pages/crlf.md",
+   "name": "crlf",
+   "kind": "page",
+   "format": "md"
+  },
+  {
+   "file": "pages/bom.md",
+   "name": "Starts with a mark",
+   "kind": "page",
+   "format": "md"
+  },
+  {
+   "file": "pages/spaces.md",
+   "name": "spaces",
+   "kind": "page",
+   "format": "md"
+  },
+  {
+   "file": "pages/tabs inside.md",
+   "name": "tabs inside",
+   "kind": "page",
+   "format": "md"
+  },
+  {
+   "file": "pages/tabs inside.sync-conflict-by-hand.md",
+   "name": "tabs inside.sync-conflict-by-hand",
+   "kind": "page",
+   "format": "md"
+  },
+  {
+   "file": "pages/deep.md",
+   "name": "deep",
+   "kind": "page",
+   "format": "md"
+  },
+  {
+   "file": "pages/Čeština.md",
+   "name": "Čeština",
+   "kind": "page",
+   "format": "md"
+  },
+  {
+   "file": "pages/日本語.md",
+   "name": "日本語",
+   "kind": "page",
+   "format": "md"
+  },
+  {
+   "file": "pages/العربية.md",
+   "name": "العربية",
+   "kind": "page",
+   "format": "md"
+  },
+  {
+   "file": "pages/Ελληνικά.md",
+   "name": "Ελληνικά",
+   "kind": "page",
+   "format": "md"
+  },
+  {
+   "file": "pages/עברית.md",
+   "name": "עברית",
+   "kind": "page",
+   "format": "md"
+  },
+  {
+   "file": "pages/Seedlings 🌱 👩‍🌾.md",
+   "name": "Seedlings 🌱 👩‍🌾",
+   "kind": "page",
+   "format": "md"
+  },
+  {
+   "file": "pages/Café.md",
+   "name": "Café",
+   "kind": "page",
+   "format": "md"
+  },
+  {
+   "file": "pages/Visits.md",
+   "name": "Visits",
+   "kind": "page",
+   "format": "md"
+  },
+  {
+   "file": "pages/Smith, J. (2024) & co.md",
+   "name": "Smith, J. (2024) & co",
+   "kind": "page",
+   "format": "md"
+  },
+  {
+   "file": "pages/Notes on [[Ada]].md",
+   "name": "Notes on [[Ada]]",
+   "kind": "page",
+   "format": "md"
+  },
+  {
+   "file": "pages/header only.md",
+   "name": "header only",
+   "kind": "page",
+   "format": "md"
+  },
+  {
+   "file": "pages/empty.md",
+   "name": "empty",
+   "kind": "page",
+   "format": "md"
+  },
+  {
+   "file": "pages/blank lines.md",
+   "name": "blank lines",
+   "kind": "page",
+   "format": "md"
+  },
+  {
+   "file": "pages/unclosed fence.md",
+   "name": "unclosed fence",
+   "kind": "page",
+   "format": "md"
+  },
+  {
+   "file": "pages/front matter.md",
+   "name": "front matter",
+   "kind": "page",
+   "format": "md"
+  },
+  {
+   "file": "pages/half html.md",
+   "name": "half html",
+   "kind": "page",
+   "format": "md"
+  },
+  {
+   "file": "pages/long line.md",
+   "name": "long line",
+   "kind": "page",
+   "format": "md"
+  },
+  {
+   "file": "pages/twin ids A.md",
+   "name": "twin ids A",
+   "kind": "page",
+   "format": "md"
+  },
+  {
+   "file": "pages/twin ids B.md",
+   "name": "twin ids B",
+   "kind": "page",
+   "format": "md"
+  },
+  {
+   "file": "pages/no final newline.md",
+   "name": "no final newline",
+   "kind": "page",
+   "format": "md"
+  },
+  {
+   "file": "pages/trailing spaces.md",
+   "name": "trailing spaces",
+   "kind": "page",
+   "format": "md"
+  },
+  {
+   "file": "pages/Shout.MD",
+   "name": "Shout",
+   "kind": "page",
+   "format": "md"
+  },
+  {
+   "file": "pages/long ending.markdown",
+   "name": "long ending",
+   "kind": "page",
+   "format": "md"
+  },
+  {
+   "file": "pages/A conflicted copy of history.md",
+   "name": "A conflicted copy of history",
+   "kind": "page",
+   "format": "md"
+  }
+ ],
+ "not_pages": [
+  "pages/crlf.sync-conflict-20261201-101112-ABCDEFG.md",
+  "pages/bom (Tine conflicted copy 2026-12-01 10-11-12).md",
+  "pages/spaces (SFConflict ann@example.org 2026-12-01-10-11-12).md",
+  "pages/deep (Ann's conflicted copy 2026-12-01).md",
+  "logseq/bak/pages/crlf/2026-12-01T10_00_00.000Z.Desktop.md",
+  "logseq/.recycle/1765000000000__pages_gone.md",
+  "logseq/version-files/local/pages/crlf.md",
+  "node_modules/somelib/readme.md",
+  "publish/page.md",
+  "published-queries/q1/result.md",
+  "assets/notes.md",
+  ".obsidian-like/x.md",
+  "pages/.hidden draft.md",
+  "pages/picture.png.txt",
+  "pages/a link to crlf.md"
+ ],
+ "block_ids_held_twice": {
+  "6a3f0c1e-0004-4c2b-9d5a-7e10b2c40004": [
+   "pages/twin ids A.md",
+   "pages/twin ids B.md"
+  ]
+ },
+ "names_reaching_a_page": {
+  "Café": "Café",
+  "café": "Café",
+  "shout": "Shout"
+ }
+}

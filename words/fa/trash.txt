@@ -1,0 +1,24 @@
+# آنچه حذف شده و می‌توان بازگرداند.
+
+# en: Deleted pages and files
+trash.title = صفحه‌ها و فایل‌های حذف‌شده
+# en: They lie in the folder logseq/.recycle of the graph.
+trash.text = این موارد در پوشهٔ logseq/.recycle گراف قرار دارند.
+# en: There is nothing.
+trash.empty = چیزی اینجا نیست.
+# en: last changed {age}
+trash.changed = آخرین تغییر {age}
+# en: Put back
+trash.putBack = بازگردانی
+# en: Its old folder is not known; move it by hand.
+trash.byHand = پوشهٔ قبلی آن مشخص نیست؛ دستی جابه‌جا کنید.
+# en: Close
+trash.close = بستن
+# en: {name} is back.
+trash.back = {name} بازگردانده شد.
+# en: {name} is back as {path}: there is another one by now.
+trash.backAs = {name} با نام {path} بازگردانده شد، چون مورد دیگری با نام قبلی وجود دارد.
+# en: The trash cannot be read: {why}
+trash.notRead = سطل بازیافت خوانده نمی‌شود: {why}
+# en: {name} was not put back: {why}
+trash.notBack = {name} بازگردانده نشد: {why}

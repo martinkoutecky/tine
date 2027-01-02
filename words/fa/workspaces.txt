@@ -1,0 +1,56 @@
+# en: Default
+workspaces.first = پیش‌فرض
+# en: Workspace: {name}
+workspaces.here = فضای کار: {name}
+# en: Open here
+workspaces.current = اینجا باز است
+# en: Open in another window
+workspaces.elsewhere = در پنجرهٔ دیگری باز است
+# en: No workspace has this name.
+workspaces.none = هیچ فضای کاری این نام را ندارد.
+# en: Actions for {name}
+workspaces.rowMenu = کارهای {name}
+# en: Name
+workspaces.name = نام
+# en: There is already a workspace with this name.
+workspaces.taken = فضای کاری با این نام هست.
+# en: Name this workspace
+workspaces.nameTitle = نام‌گذاری این فضای کار
+# en: Its tabs, splits, sidebars and recent pages are kept under this name, on this computer. Your notes do not change.
+workspaces.nameAbout = زبانه‌ها، بخش‌ها، نوارهای کناری و صفحه‌های اخیر آن با این نام روی این رایانه نگه داشته می‌شوند. یادداشت‌هایتان تغییری نمی‌کنند.
+# en: Name it
+workspaces.nameYes = نام‌گذاری
+# en: New workspace
+workspaces.newTitle = فضای کار تازه
+# en: It begins empty, in this window. “{name}” stays as it is now and waits until you come back.
+workspaces.newAbout = در همین پنجره خالی آغاز می‌شود. «{name}» همین‌طور که هست می‌ماند تا برگردید.
+# en: Create
+workspaces.newYes = ساختن
+# en: Rename this workspace…
+workspaces.renameHere = تغییر نام این فضای کار…
+# en: Rename {name}
+workspaces.renameTitle = تغییر نام {name}
+# en: Rename
+workspaces.renameYes = تغییر نام
+# en: Delete the workspace {name}?
+workspaces.deleteTitle = فضای کار {name} حذف شود؟
+# en: Its tabs and the way back in each of them are forgotten. Your pages stay as they are.
+workspaces.deleteText = زبانه‌های آن و راه بازگشت در هر کدام فراموش می‌شوند. صفحه‌هایتان همان‌طور که هستند می‌مانند.
+# en: What is open there stays open, only without this name. Your pages stay as they are.
+workspaces.deleteOpen = آنچه در آن باز است باز می‌ماند، فقط بدون این نام. صفحه‌هایتان همان‌طور که هستند می‌مانند.
+# en: Delete
+workspaces.deleteYes = حذف
+# en: This workspace cannot be opened. It may have been deleted, or a newer version of Tine has changed it. Nothing was lost.
+workspaces.notWoken = این فضای کار باز نمی‌شود. شاید حذف شده باشد یا نسخهٔ تازه‌تری از Tine آن را تغییر داده باشد. چیزی از دست نرفته است.
+# en: Switch workspace…
+command.workspaces/choose = رفتن به فضای کار دیگر…
+# en: Name what is open here…
+command.workspaces/name = نام‌گذاری آنچه اینجا باز است…
+# en: New workspace…
+command.workspaces/new = فضای کار تازه…
+# en: Rename…
+command.workspace/rename = تغییر نام…
+# en: Delete…
+command.workspace/delete = حذف…
+# en: Your workspaces can't be read. Their file is kept aside as it is, and your notes are untouched.
+workspaces.unread = فضاهای کار نام‌دار خوانده نمی‌شوند. پروندهٔ آن‌ها همان‌طور که هست کنار گذاشته شده و یادداشت‌هایتان آسیبی ندیده‌اند.

@@ -1,0 +1,203 @@
+# 窗口主动显示的提示和关闭确认。
+
+# en: it is a folder, and only files can be added.
+adding.isFolder = 这是一个文件夹，只能添加文件。
+# en: the folder of the attachments lies outside your graph, and you have to allow it first.
+adding.notAllowed = 附件文件夹位于图谱之外，需要先允许访问。
+
+# en: empty
+device.empty = 文件为空
+# en: a setting without a name
+device.noName = 设置项缺少名称
+
+# en: Try again
+closing.again = 重试
+# en: Close anyway
+closing.anyway = 仍然关闭
+# en: Go back
+closing.back = 返回
+# en: Copied. It can be pasted until something else is copied, also when Tine has ended.
+closing.copied = 已复制。在复制其他内容之前都可粘贴，即使 Tine 已退出。
+# en: Copy
+closing.copy = 复制
+# en: End Tine anyway
+closing.end = 仍然退出 Tine
+# en: Files are still on their way into your notes: {names}
+closing.files = 文件仍在加入笔记中：{names}
+# en: Wait, and this window closes by itself. If you close it anyway, they are not put beside your notes, and nothing links to them.
+closing.filesLost = 请稍候，完成后窗口会自动关闭。若现在强行关闭，这些文件不会加入笔记，也不会生成链接。
+# en: What you wrote is kept in Tine's own folder. It is saved when you open Tine again.
+closing.kept = 你写的内容已保存在 Tine 自己的文件夹中，下次打开 Tine 时会自动保存。
+# en: If you end Tine now, what you wrote there last is lost.
+closing.lost = 若现在退出 Tine，你最后输入的内容将会丢失。
+# en: This window doesn't answer.
+closing.noAnswer = 此窗口无响应。
+# en: What you typed is saved up to {time}. Wait, or close it anyway?
+closing.saved = 你输入的内容已保存到 {time}。要等待还是仍然关闭？
+# en: Not saved yet:
+closing.unsaved = 尚未保存：
+# en: {name} ({why})
+closing.unsavedPage = {name}（{why}）
+# en: “{begins}”, taken off {name} ({why})
+closing.unsavedText = “{begins}”，来自 {name}（{why}）
+# en: Wait
+closing.wait = 等待
+# en: OK
+notice.close = 确定
+# en: Tine is still taking in what you typed. Then this window closes by itself.
+notice.closing = Tine 正在接收你最后输入的内容，完成后窗口会自动关闭。
+# en: Files are still on their way into your notes: {names}. When they are there, this window closes by itself.
+notice.closingFiles = 文件仍在加入笔记中：{names}。完成后窗口会自动关闭。
+# en: {name} was on its way to {page} when Tine ended all at once, and it never arrived. If you still want it there, add it again.
+notice.neverCame = Tine 上次意外退出时，{name} 正在加入 {page}，未能完成。如仍需要，请重新添加。
+# en: {name} was on its way into your notes when Tine ended all at once, and it never arrived. If you still want it, add it again.
+notice.neverCameAnywhere = Tine 上次意外退出时，{name} 正在加入你的笔记，未能完成。如仍需要，请重新添加。
+# en: Copy
+notice.copy = 复制
+# en: That changed something out of sight, on: {pages}.
+notice.elsewhere = 更改了当前视野之外的页面：{pages}。
+# en: 1 more page
+notice.morePages.one = 另有 1 个页面
+# en: {n} more pages
+notice.morePages.other = 另有 {n} 个页面
+# en: Tine has broken down and saves nothing any more. Copy what you wrote last, then close Tine and open it again.
+notice.gone = Tine 发生故障，已停止保存。请复制最后输入的内容，然后关闭并重新打开 Tine。
+# en: This text found no place on a page:
+notice.homeless = 这段文字在页面上找不到位置：
+# en: This block is not to be found any more, so its page {page} is shown:
+notice.lost = 已找不到该块，因此显示它所在的页面 {page}：
+# en: No block has this identity any more.
+notice.noBlock = 已没有块使用此编号。
+# en: This address could not be opened:
+notice.notOpened = 无法打开此地址：
+# en: The attachments of this graph lie outside of it, in {folder}. Until you allow it, Tine shows none of them and adds none.
+notice.attachments = 此图谱的附件位于图谱之外的 {folder}。在你允许之前，Tine 不会显示也不会添加附件。
+# en: Allow this folder
+notice.allow = 允许此文件夹
+# en: Not on this device
+notice.notHere = 不在此设备上使用
+# en: {name} could not be put beside your notes, so nothing links to it: {why}
+notice.notAdded = 无法将 {name} 加入笔记，因此未生成链接：{why}
+# en: {name} could not be put beside your notes, so nothing links to it.
+notice.notAddedAtAll = 无法将 {name} 加入笔记，因此未生成链接。
+# en: The clipboard can't be reached. Nothing was copied, and nothing was cut.
+notice.notCopied = 无法访问剪贴板，未复制也未剪切任何内容。
+# en: This text has just changed, so it was copied but not cut.
+notice.notCut = 这段文字刚刚发生变化，已复制但未剪切。
+# en: Tine can't open this yet:
+notice.notYetOpened = Tine 暂不支持打开：
+# en: A file can only be dropped onto a page.
+notice.notPasted.Elsewhere = 只能将文件拖放到页面上。
+# en: The clipboard is empty.
+notice.notPasted.Empty = 剪贴板为空。
+# en: The clipboard can't be reached, so nothing was pasted.
+notice.notPasted.NoAnswer = 无法访问剪贴板，未粘贴任何内容。
+# en: Click where the paste should go.
+notice.notPasted.NoPlace = 请先点击要粘贴的位置。
+# en: The clipboard holds nothing that can be pasted here.
+notice.notPasted.Unusable = 剪贴板中没有可粘贴到此处的合适内容。
+# en: The restore of the backup of {from} was interrupted. The looks and the highlights may be those of the backup already; the pages and the settings are not.
+notice.restoreCut = 恢复 {from} 的备份时被中断。外观和高亮可能已是备份的状态，但页面和设置尚未恢复。
+# en: Restore again
+notice.restoreAgain = 重新恢复
+# en: Back to what it was
+notice.restoreBack = 恢复原状
+# en: Take them back too
+notice.takeThemBack = 一并恢复
+# en: Put the old title back
+notice.titleBack = 恢复原标题
+# en: Put the page back
+notice.undelete = 放回页面
+# en: Not saved yet: {pages}
+notice.unsaved = 尚未保存：{pages}
+# en: {name} is deleted, but its file is still there ({why}). Tine goes on trying.
+notice.stillThere = {name} 已删除，但文件仍在（{why}）。Tine 会继续尝试。
+# en: {name} ({why})
+notice.unsavedPage = {name}（{why}）
+# en: This setting is not saved, so it stays as it was: {why}
+notice.deviceNotSet = 此设置未能保存，仍保持原状：{why}
+# en: The settings of this device can't be read, so the usual ones hold and nothing is written there: {file}
+notice.deviceUnread = 无法读取本设备的设置文件，将使用默认设置且不会覆盖原文件：{file}
+# en: {page} was opened as its file was before: what you typed last is not in it yet.
+notice.openedAsBefore = {page} 按文件此前的内容打开：你最后输入的内容尚未写入文件。
+# en: {page} has no file yet; it gets one with the first word on it.
+notice.noFile = {page} 尚无文件，输入第一个字后才会创建。
+# en: The input method of the keyboard does not answer, so what you type and click waits for it.
+notice.silent = 键盘输入法无响应，你的输入和点击正在等待它。
+# en: Go on without it
+notice.goOn = 不等它直接继续
+# en: Go there
+notice.goThere = 前往
+# en: Insert it now
+notice.insertNow = 立即插入
+# en: This window could not be shown.
+closing.white = 无法显示此窗口。
+# en: Your notes are as they were. What went wrong: {why}
+closing.whiteAbout = 你的笔记保持原样。出错原因：{why}
+# en: Close it
+closing.whiteClose = 关闭窗口
+# en: A line of what you pasted ends the code, so what comes after it is no longer code. Undo takes it back.
+notice.codeEnds = 你粘贴的内容中有一行结束了代码块，因此其后的部分不再是代码。“撤销”可还原。
+
+# en: This was not written into {field} of "{row}". {why}
+notice.cellNotWritten = 未能写入“{row}”的 {field}。{why}
+
+# en: Tine ended the plugin “{name}”, as it took too much memory. It stays off until you switch it on again.
+notice.pluginAte = Tine 已结束插件“{name}”，因为它占用内存过多。在你重新开启之前，它会保持关闭。
+
+# en: The plugin “{name}” did not come to an end, so Tine ended it. What it has changed stays; Undo takes it back.
+notice.pluginSlow = 插件“{name}”一直没有结束，因此 Tine 将其停止。它已作的更改会保留；“撤销”可还原。
+
+# en: The plugin “{name}” has ended in the middle. What it has changed stays; Undo takes it back.
+notice.pluginDied = 插件“{name}”中途意外结束。它已作的更改会保留；“撤销”可还原。
+
+# en: The plugin “{name}” could not begin: {why}
+notice.pluginNotBegun = 插件“{name}”无法启动：{why}
+
+# en: The plugin “{name}” can't run here.
+notice.pluginNotHere = 插件“{name}”无法在此运行。
+
+# en: The plugin “{name}” had a fault and has changed nothing: {why}
+notice.pluginFault = 插件“{name}”出现错误，未作任何更改：{why}
+
+# en: The plugin “{name}” wanted to change something that you have not allowed it to. It has changed nothing.
+notice.pluginNotAllowed = 插件“{name}”想更改你未允许它更改的内容。它未作任何更改。
+
+# en: The plugin “{name}” works on one block. Put the cursor in it first.
+notice.pluginNowhere = 插件“{name}”针对单个块工作。请先把光标放入该块。
+
+# en: What the plugin “{name}” wanted to change could not be changed.
+notice.pluginRefused = 插件“{name}”想作的更改未能完成。
+
+# en: The plugin “{name}” found nothing to change here.
+notice.pluginNothing = 插件“{name}”在此处没有可更改的内容。
+
+# en: Not on this device, so another font is used: {fonts}
+notice.fontMissing = 此设备上没有以下字体，已改用其他字体：{fonts}
+
+# en: If the window looks wrong or empty, your own styles may be the reason. They stay in their file either way, and hold again at the next start. Shift+F1 switches them off and on at any time.
+plainStart.about = 如果窗口显示异常或一片空白，可能是你自己的样式造成的。无论如何选择，样式都保留在文件中，下次启动时会重新生效。随时可按 Shift+F1 关闭或启用。
+# en: Go on without your own styles?
+plainStart.ask = 不使用你自己的样式继续吗？
+# en: Your styles (logseq/custom.css) end in the middle of a rule: a bracket or a quote is not closed. Until it is complete, what has changed in the file doesn’t apply.
+styles.cutOff = 你的样式文件（logseq/custom.css）在规则中间中断：有括号或引号未闭合。补全之前，文件中的改动不会生效。
+# en: Your styles (logseq/custom.css) end in the middle of a rule: a bracket or a quote is not closed. Until it is complete, none of them apply.
+styles.cutOffAll = 你的样式文件（logseq/custom.css）在规则中间中断：有括号或引号未闭合。补全之前，其中的样式均不生效。
+# en: This graph has styles of your own (logseq/custom.css), and they are in force. If they are ever in the way, Shift+F1 switches them off and on.
+styles.new = 此图谱带有你自己的样式（logseq/custom.css），现已生效。如果它们妨碍使用，按 Shift+F1 可关闭或重新启用。
+# en: This graph has no styles of your own (logseq/custom.css).
+styles.none = 此图谱没有你自己的样式（logseq/custom.css）。
+# en: Your own styles are off in all windows until you start Tine again. The same key switches them back on.
+styles.off = 你自己的样式已在所有窗口中关闭，直到重新启动 Tine。再按同一快捷键可重新启用。
+# en: Your own styles are on again.
+styles.on = 你自己的样式已重新启用。
+# en: Your styles (logseq/custom.css) can’t be read, so what has changed in the file doesn’t apply: {why}
+styles.unread = 无法读取你的样式文件（logseq/custom.css），文件中的改动不会生效：{why}
+# en: Your styles (logseq/custom.css) can’t be read, so none of them apply: {why}
+styles.unreadAll = 无法读取你的样式文件（logseq/custom.css），其中的样式均不生效：{why}
+# en: Your styles (logseq/custom.css) ask for something from the web. Tine doesn’t fetch it, as its address could tell others which pages you look at. The rest of them works.
+styles.web = 你的样式（logseq/custom.css）请求网络上的内容。Tine 不会获取，因为其地址可能让他人得知你在看哪些页面。其余样式照常生效。
+# en: Keep my styles
+plainStart.with = 保留我的样式
+# en: Without my styles
+plainStart.without = 不使用我的样式

@@ -1,0 +1,26 @@
+# مدت‌زمان انجام وظیفه و پنجرهٔ بازه‌های زمانی آن.
+
+# en: Time spent
+worked.title = زمان صرف‌شده
+# en: Time spent; click to see when
+worked.spans = زمان صرف‌شده؛ برای دیدن بازه‌ها کلیک کنید
+# en: Time spent, still running; click to see when
+worked.runs = زمان صرف‌شده (در حال اجرا)؛ برای دیدن بازه‌ها کلیک کنید
+# en: {n} h
+worked.hours = {n} ساعت
+# en: {n} min
+worked.minutes = {n} دقیقه
+# en: From
+worked.from = از
+# en: To
+worked.to = تا
+# en: still running
+worked.still = در حال اجرا
+# en: Write a time like 2026-07-07 14:30; the end can't be before the start.
+worked.noTime = زمانی مانند 2026-07-07 14:30 بنویسید؛ پایان نمی‌تواند پیش از آغاز باشد.
+# en: Mark done
+task.finish = علامت زدن به‌عنوان انجام‌شده
+# en: Mark undone
+task.open = برداشتن علامت انجام‌شده
+# en: It has no end, so it doesn't count. Write one like 2026-07-07 14:30.
+worked.noEnd = پایانی ندارد، پس به حساب نمی‌آید. پایانی مانند 2026-07-07 14:30 بنویسید.

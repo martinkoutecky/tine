@@ -1,0 +1,2 @@
+.completing { position: fixed; box-sizing: border-box; display: flex; flex-direction: column; width: min(24em, calc(100vw - 16px)); max-height: 18em; overflow: hidden; background: var(--over); border: 1px solid var(--line); border-radius: var(--round-box); box-shadow: 0 8px 28px var(--shadow); }
+.completing > .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

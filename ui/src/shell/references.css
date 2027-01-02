@@ -1,0 +1,20 @@
+/* what stands between the rows of a list of references */
+.references, .list-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; margin-top: 76px; padding: 0 0 6px; line-height: 26px; } /* a margin: a click there is under the page's last block */
+.list-head { margin-top: 40px; }
+/* number and signs beside the head of a list, as today's Tine has them */
+.references .chip { margin-inline-start: -2px; padding: 0 7px; border-radius: var(--round-box); background: var(--raised); color: var(--count); font-size: var(--tiny); line-height: 18px; }
+.references > .quiet { color: var(--faint); font-size: var(--tiny); font-weight: 600; }
+.references > .quiet:hover { color: var(--accent); }
+.references > .open-all { margin-inline-start: auto; }
+.references > .take { order: 1; }
+.references > .narrow { order: 2; }
+.references > .drawn { position: relative; width: 26px; height: 26px; border-radius: var(--round-line); }
+.references > .drawn > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.references > .drawn::before { content: ""; position: absolute; inset: 5px; background: currentColor; -webkit-mask: var(--drawing) center / contain no-repeat; mask: var(--drawing) center / contain no-repeat; }
+.references > .take { --drawing: var(--sheets); }
+.references > .narrow { --drawing: var(--funnel); }
+.references > .drawn:hover { background: var(--raised); color: var(--text); }
+.list-name { gap: 10px; padding: 0; font-size: var(--small); font-weight: 600; }
+.references > .none { padding: 0; }
+.references.unlinked { margin-top: 40px; }
+.references .chip.old { background: none; padding-inline: 0; font-weight: 400; }

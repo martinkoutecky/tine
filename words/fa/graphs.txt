@@ -1,0 +1,126 @@
+# en: Switch or open a graph
+graphs.menu = باز کردن یا رفتن به گراف دیگر
+# en: Filter remembered graphs…
+graphs.search = فیلتر گراف‌های به‌یادمانده…
+# en: Open folder…
+graphs.openExisting = باز کردن پوشه…
+# en: Create new graph…
+graphs.createNew = ساختن گراف تازه…
+# en: Actions for {name}
+graphs.rowMenu = کارهای {name}
+# en: Open here
+graphs.current = اینجا باز است
+# en: Open in another window
+graphs.openElsewhere = در پنجرهٔ دیگری باز است
+# en: Switch to this graph
+command.listed/switch = رفتن به این گراف
+# en: Bring its window to front
+command.listed/focus = آوردن پنجرهٔ آن به جلو
+# en: Open in a new window
+command.listed/new-window = باز کردن در پنجرهٔ تازه
+# en: Locate folder…
+command.listed/locate = یافتن پوشه…
+# en: Try again
+command.listed/try-again = تلاش دوباره
+# en: Show folder
+command.listed/show-folder = نمایش پوشه
+# en: Copy path
+command.listed/copy-path = کپی مسیر
+# en: Remove from list
+command.listed/remove = برداشتن از فهرست
+# en: Copied path: {path}
+graphs.copied = مسیر کپی شد: {path}
+# en: Removed {name} from the list. Its files stay where they are.
+graphs.removed = {name} از فهرست برداشته شد. فایل‌هایش سر جای خود می‌مانند.
+# en: Could not open the folder: {path}
+graphs.showFailed = پوشه باز نشد: {path}
+# en: Could not remove {name} from the list: {why}
+graphs.removeFailed = {name} از فهرست برداشته نشد: {why}
+# en: Open a graph folder
+graphs.openTitle = باز کردن پوشهٔ گراف
+# en: Locate {name}
+graphs.locateTitle = یافتن {name}
+# en: Choose a folder with Markdown or Org notes, one of Logseq, or an empty one. Looking at a folder changes nothing in it.
+graphs.openHint = پوشه‌ای با یادداشت‌های Markdown یا Org، پوشه‌ای از Logseq یا پوشه‌ای خالی برگزینید. نگاه کردن به پوشه چیزی را در آن تغییر نمی‌دهد.
+# en: Folder path
+graphs.folderLabel = مسیر پوشه
+# en: Choose folder…
+graphs.browse = انتخاب پوشه…
+# en: Choose a graph folder
+graphs.browseTitle = انتخاب پوشهٔ گراف
+# en: Choose
+graphs.browseChoose = انتخاب
+# en: Open in a new window
+graphs.newWindowOption = باز کردن در پنجرهٔ تازه
+# en: Open graph
+graphs.openYes = باز کردن گراف
+# en: Create a new graph
+graphs.newTitle = ساختن گراف تازه
+# en: Creates a new folder with logseq/config.edn, pages/, journals/, and assets/.
+graphs.newHint = پوشهٔ تازه‌ای با ⁦logseq/config.edn⁩، ⁦pages/⁩، ⁦journals/⁩ و ⁦assets/⁩ ساخته می‌شود.
+# en: Graph name
+graphs.nameLabel = نام گراف
+# en: My Notes
+graphs.namePlaceholder = یادداشت‌های من
+# en: Location
+graphs.parentLabel = مکان
+# en: Choose where to create the graph
+graphs.parentBrowseTitle = انتخاب جای ساختن گراف
+# en: Will create {path}
+graphs.preview = ساخته خواهد شد: {path}
+# en: Create graph
+graphs.newYes = ساختن گراف
+# en: Welcome to Tine Next
+graphs.start.title = به Tine Next خوش آمدید
+# en: Your notes stay in plain Markdown and Org folders on your computer. Choose a graph to begin, or try the built-in Guide without touching your files.
+graphs.start.lead = یادداشت‌های شما در پوشه‌های سادهٔ Markdown و Org روی رایانهٔ خودتان می‌مانند. برای آغاز گرافی برگزینید، یا راهنمای درونی را بدون دست زدن به فایل‌هایتان بیازمایید.
+# en: Could not open your last graph
+graphs.start.failedTitle = آخرین گراف شما باز نشد
+# en: Try again
+graphs.start.tryAgain = تلاش دوباره
+# en: Copy details
+graphs.start.copyDetails = کپی جزئیات
+# en: Copied details
+graphs.start.detailsCopied = جزئیات کپی شد
+# en: Remembered graphs
+graphs.start.remembered = گراف‌های به‌یادمانده
+# en: Open an existing graph…
+graphs.start.open = باز کردن گراف موجود…
+# en: Create a new graph…
+graphs.start.create = ساختن گراف تازه…
+# en: Try the Guide
+graphs.start.guide = آزمودن راهنما
+# en: The Guide is an example graph that you can change as you like. It lies in Tine's own folder.
+graphs.start.guideNote = راهنما گرافی نمونه است که می‌توانید هرگونه بخواهید تغییرش دهید. در پوشهٔ خود Tine قرار دارد.
+# en: Not saved yet in {graph}: {pages}. Tine keeps trying while it is open.
+graphs.stillUnsaved = در {graph} هنوز ذخیره نشده: {pages}. تا وقتی باز است، Tine همچنان تلاش می‌کند.
+# en: Name a folder.
+graph.which = نام پوشه‌ای را بدهید.
+# en: There is no folder {folder}
+graph.noFolder = پوشه‌ای به نام {folder} نیست
+# en: {folder} can't be read: {why}
+graph.unread = {folder} خوانده نمی‌شود: {why}
+# en: {folder} is a database graph of Logseq. Tine works with graphs of Markdown and Org files.
+graph.database = {folder} گراف پایگاه‌داده‌ای Logseq است. Tine با گراف‌هایی از فایل‌های Markdown و Org کار می‌کند.
+# en: There are no notes in {folder}, that is, no Markdown or Org files. To begin anew, create a graph or choose an empty folder.
+graph.noNotes = در {folder} یادداشتی نیست، یعنی هیچ فایل Markdown یا Org. برای آغازی تازه، گرافی بسازید یا پوشه‌ای خالی برگزینید.
+# en: {folder} lies inside {graph}, which is open. Close that first.
+graph.within = {folder} درون {graph} است که باز است. نخست آن را ببندید.
+# en: {graph}, which is open, lies inside {folder}. Close that first.
+graph.around = {graph} که باز است درون {folder} قرار دارد. نخست آن را ببندید.
+# en: A folder can't have this name on every system. It must not be empty or longer than 255 letters, begin with a dot, end with a dot or a blank, or contain / \ < > : " | ? *; and Windows keeps a few names for itself, such as CON.
+graph.badName = پوشه نمی‌تواند در همهٔ سیستم‌ها چنین نامی داشته باشد. نام نباید خالی یا درازتر از ۲۵۵ نویسه باشد، با نقطه آغاز شود، با نقطه یا فاصله پایان یابد، یا ⁦/ \ < > : " | ? *⁩ در آن باشد؛ و Windows چند نام مانند CON را برای خود نگه می‌دارد.
+# en: There is something at {folder} already. Choose another name, or open that folder.
+graph.nameTaken = در {folder} از پیش چیزی هست. نام دیگری برگزینید یا همان پوشه را باز کنید.
+# en: {folder} can't be made: {why}
+graph.notMade = {folder} ساخته نشد: {why}
+# en: {folder} is not that graph, or Tine has opened it there already. The old entry stays, as text that is not saved yet may wait for it. To open this folder by itself, choose “Open folder…”.
+graph.notThatOne = {folder} آن گراف نیست، یا Tine پیش‌تر آن را آنجا باز کرده است. مدخل قدیمی می‌ماند، چون شاید متنی ذخیره‌نشده در انتظارش باشد. برای باز کردن خود این پوشه، «باز کردن پوشه…» را برگزینید.
+# en: The folder is gone or has another name
+graph.gone = پوشه دیگر نیست یا نامش عوض شده است
+# en: Its drive is not connected, or the folders above it are gone
+graph.noDrive = دیسک آن وصل نیست، یا پوشه‌های بالاتر از آن از میان رفته‌اند
+# en: You may not read this folder
+graph.notAllowed = اجازهٔ خواندن این پوشه را ندارید
+# en: Another graph stands here now
+graph.another = اکنون گراف دیگری اینجاست

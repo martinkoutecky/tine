@@ -1,0 +1,134 @@
+{
+ "rows": [
+  {
+   "name": "Plain page",
+   "triple_lowbar": "Plain page",
+   "legacy": "Plain page"
+  },
+  {
+   "name": "Čeština",
+   "triple_lowbar": "Čeština",
+   "legacy": "Čeština"
+  },
+  {
+   "name": "日本語のページ",
+   "triple_lowbar": "日本語のページ",
+   "legacy": "日本語のページ"
+  },
+  {
+   "name": "Ada's notes (2026) & more, +1 = 2; [draft] {x} ~ ! @ $ ^ '",
+   "triple_lowbar": "Ada's notes (2026) & more, +1 = 2; [draft] {x} ~ ! @ $ ^ '",
+   "legacy": "Ada's notes (2026) & more, +1 = 2; [draft] {x} ~ ! @ $ ^ '"
+  },
+  {
+   "name": "Project/Plan",
+   "triple_lowbar": "Project___Plan",
+   "legacy": "Project%2FPlan"
+  },
+  {
+   "name": "a/b/c",
+   "triple_lowbar": "a___b___c",
+   "legacy": "a%2Fb%2Fc"
+  },
+  {
+   "name": "What?",
+   "triple_lowbar": "What%3F",
+   "legacy": "What%3F"
+  },
+  {
+   "name": "C# notes",
+   "triple_lowbar": "C%23 notes",
+   "legacy": "C%23 notes"
+  },
+  {
+   "name": "Note: a*b",
+   "triple_lowbar": "Note%3A a%2Ab",
+   "legacy": "Note%3A a%2Ab"
+  },
+  {
+   "name": "say \"hi\"",
+   "triple_lowbar": "say %22hi%22",
+   "legacy": "say %22hi%22"
+  },
+  {
+   "name": "<tag>|back\\slash",
+   "triple_lowbar": "%3Ctag%3E%7Cback%5Cslash",
+   "legacy": "%3Ctag%3E%7Cback%5Cslash"
+  },
+  {
+   "name": "50% done",
+   "triple_lowbar": "50%25 done",
+   "legacy": "50%25 done"
+  },
+  {
+   "name": "%41 is not A",
+   "triple_lowbar": "%2541 is not A",
+   "legacy": "%2541 is not A"
+  },
+  {
+   "name": "Etc.",
+   "triple_lowbar": "Etc%2E",
+   "legacy": "Etc%2E"
+  },
+  {
+   "name": "a.b",
+   "triple_lowbar": "a.b",
+   "legacy": "a%2Eb"
+  },
+  {
+   "name": ".env notes",
+   "triple_lowbar": "%2Eenv notes",
+   "legacy": "%2Eenv notes"
+  },
+  {
+   "name": "snake_case",
+   "triple_lowbar": "snake_case",
+   "legacy": "snake_case"
+  },
+  {
+   "name": "under___score",
+   "triple_lowbar": "under%5F%5F%5Fscore",
+   "legacy": "under___score"
+  },
+  {
+   "name": "tab\there",
+   "triple_lowbar": "tab%09here",
+   "legacy": "tab%09here"
+  }
+ ],
+ "reserved_on_windows": {
+  "rows": [
+   {
+    "name": "CON",
+    "triple_lowbar": "%43ON",
+    "legacy": "%43ON"
+   },
+   {
+    "name": "nul",
+    "triple_lowbar": "%6Eul",
+    "legacy": "%6Eul"
+   },
+   {
+    "name": "Com1",
+    "triple_lowbar": "%43om1",
+    "legacy": "%43om1"
+   },
+   {
+    "name": "LPT9",
+    "triple_lowbar": "%4CPT9",
+    "legacy": "%4CPT9"
+   },
+   {
+    "name": "AUX",
+    "triple_lowbar": "%41UX",
+    "legacy": "%41UX"
+   },
+   {
+    "name": "PRN",
+    "triple_lowbar": "%50RN",
+    "legacy": "%50RN"
+   }
+  ],
+  "rule": "a name Windows reserves is written with its first letter as %XX, in both formats; the file reads back as the same page name"
+ }
+}

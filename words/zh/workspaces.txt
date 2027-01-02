@@ -1,0 +1,56 @@
+# en: Default
+workspaces.first = 默认
+# en: Workspace: {name}
+workspaces.here = 工作区：{name}
+# en: Open here
+workspaces.current = 已在此打开
+# en: Open in another window
+workspaces.elsewhere = 已在另一个窗口打开
+# en: No workspace has this name.
+workspaces.none = 没有叫这个名称的工作区。
+# en: Actions for {name}
+workspaces.rowMenu = {name} 的操作
+# en: Name
+workspaces.name = 名称
+# en: There is already a workspace with this name.
+workspaces.taken = 已有同名的工作区。
+# en: Name this workspace
+workspaces.nameTitle = 为此工作区命名
+# en: Its tabs, splits, sidebars and recent pages are kept under this name, on this computer. Your notes do not change.
+workspaces.nameAbout = 它的标签页、分栏、侧边栏和最近页面会以此名称保存在这台电脑上。您的笔记不会改变。
+# en: Name it
+workspaces.nameYes = 命名
+# en: New workspace
+workspaces.newTitle = 新建工作区
+# en: It begins empty, in this window. “{name}” stays as it is now and waits until you come back.
+workspaces.newAbout = 它在此窗口中以空白开始。“{name}”保持现状，等您回来。
+# en: Create
+workspaces.newYes = 新建
+# en: Rename this workspace…
+workspaces.renameHere = 重命名此工作区…
+# en: Rename {name}
+workspaces.renameTitle = 重命名 {name}
+# en: Rename
+workspaces.renameYes = 重命名
+# en: Delete the workspace {name}?
+workspaces.deleteTitle = 删除工作区 {name}？
+# en: Its tabs and the way back in each of them are forgotten. Your pages stay as they are.
+workspaces.deleteText = 它的标签页及其后退记录将被忘记。您的页面保持不变。
+# en: What is open there stays open, only without this name. Your pages stay as they are.
+workspaces.deleteOpen = 其中打开的内容保持打开，只是不再有此名称。您的页面保持不变。
+# en: Delete
+workspaces.deleteYes = 删除
+# en: This workspace cannot be opened. It may have been deleted, or a newer version of Tine has changed it. Nothing was lost.
+workspaces.notWoken = 无法打开此工作区。它可能已被删除，或被较新版本的 Tine 更改过。没有任何内容丢失。
+# en: Switch workspace…
+command.workspaces/choose = 切换工作区…
+# en: Name what is open here…
+command.workspaces/name = 为此处打开的内容命名…
+# en: New workspace…
+command.workspaces/new = 新建工作区…
+# en: Rename…
+command.workspace/rename = 重命名…
+# en: Delete…
+command.workspace/delete = 删除…
+# en: Your workspaces can't be read. Their file is kept aside as it is, and your notes are untouched.
+workspaces.unread = 已命名的工作区无法读取。文件已原样保留在一旁，您的笔记不受影响。

@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# tests/app/thread/run [1|2|3|4|5|6|7|8] [pytest arguments]: builds the app and runs the thread's tests in it, the compositions under
+# real input methods, through the build service. In seven parts of at most three minutes, which may run side by side, and 8: every command in every place (half an hour). By file (tests/app/thread/test_crash.py) or by situation (-k s001) for less. FULL=1: every variant and seed.
+# TINE_BIN=/path/to/a/built/tine-next runs that program instead of building one.
+set -eu
+here="$(dirname "$(readlink -f "$0")")"
+cd "$here/../../.."
+source "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/env.sh"
+t=tests/app/thread
+# what stands in none of the first five parts, so that a new file can't fall out: every other one of them
+rest() { ls $t/test_*.py | grep -vE '/test_(offers|judges|composition|commands|windows|outside|crash|random|apart|late|moving|frame|everywhere)[.]py$' | sed -n "$1~2p"; }
+case "${1:-}" in
+  1) shift; set -- $t/test_offers.py $t/test_judges.py $t/test_composition.py $t/test_commands.py "$@" ;;
+  2) shift; set -- $t/test_windows.py $t/test_outside.py "$@" ;;
+  3) shift; set -- $t/test_crash.py $t/test_random.py $t/test_apart.py "$@" ;;
+  4) shift; set -- $t/test_late.py $t/test_moving.py "$@" ;;
+  5) shift; set -- $t/test_frame.py "$@" ;;
+  6) shift; set -- $(rest 1) "$@" ;;
+  7) shift; set -- $(rest 2) "$@" ;;
+  8) shift; set -- $t/test_everywhere.py -s "$@"; LIMIT="${LIMIT:-2400}" ;;
+  *) [[ " $* " == *" tests/"* ]] || set -- $t --ignore=$t/test_everywhere.py "$@" ;;
+esac
+before=(--before 'bin/make app' --out debug/tine-next)
+[ -z "${TINE_BIN:-}" ] || before=()
+pass=""
+for v in ROUNDS GAPS SEED TINE_BIN TINE_RELEASE PICTURES FULL COMPOSED TEST_LIMIT SEEDS STEPS KILL_SEEDS STRESS_SECONDS ONLY SHORTEN TIMES APP_WEBKIT APP_SCREEN HAND; do [ -z "${!v:-}" ] || pass="$pass $v=$(printf %q "${!v}")"; done
+exec bin/build --limit "${LIMIT:-600}" --wait-limit 7200 "${before[@]}" test -- bash -c "$pass"'
+    export PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 LANG=C.UTF-8 LC_ALL=C.UTF-8
+    export TINE_BIN="${TINE_BIN:-$CARGO_TARGET_DIR/debug/tine-next}"
+    [ -x "$TINE_BIN" ] || { echo "no program at $TINE_BIN"; exit 1; }
+    py="$(command -v python3)"
+    perf/composition/input-methods.sh "$py" -m pytest -p no:cacheprovider -rfs --durations=10 "$@"' run "$@"

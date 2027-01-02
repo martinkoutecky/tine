@@ -1,0 +1,24 @@
+# 收藏以及管理收藏的页面（第 07 章）。
+
+# en: Arrange them on a page
+command.favourites/arrange = 用页面管理收藏
+# en: The page "{page}" arranges your favorites now. Logseq's own list of favorites no longer follows.
+favourites.arranged = 现在由“{page}”页面管理你的收藏。Logseq 原有的收藏列表将不再同步。
+# en: Give Logseq the list…
+command.favourites/hand-over = 同步列表给 Logseq…
+# en: Give Logseq these favorites?
+favourites.handOverAsk = 将当前收藏同步给 Logseq？
+# en: Logseq's own list is replaced by your favorite pages in this order, without the groups. The page here stays as it is.
+favourites.handOverText = Logseq 原有的收藏列表将按当前顺序替换为这些收藏页面（不含分组标题）。这里的页面保持不变。
+# en: Replace its list
+favourites.handOverYes = 替换列表
+# en: Name of the group
+favourites.heading = 分组名称
+# en: New group
+command.favourites/new-heading = 新建分组
+# en: Open their page
+command.favourites/open-page = 打开收藏页面
+# en: Favorites
+favourites.pageName = 收藏
+# en: Remove the group, keep what is in it
+favourites.removeHeading = 移除分组，保留其中的内容

@@ -1,0 +1,1 @@
+{"cmd": ["{target}/release/tine-next", "{graph}"], "env": {}}

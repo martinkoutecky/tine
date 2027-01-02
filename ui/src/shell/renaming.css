@@ -1,0 +1,2 @@
+.written-title { padding: 18px 0 4px; }
+.written-title > input { width: 100%; box-sizing: border-box; margin: 0 -5px; padding: 0 4px; border: 1px solid var(--line); border-radius: var(--round-chip); background: var(--back); color: var(--text); font: inherit; font-size: var(--title-size); line-height: var(--title-line); font-weight: var(--title-weight); }

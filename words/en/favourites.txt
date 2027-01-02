@@ -1,0 +1,13 @@
+# The favorites and the page that arranges them (chapter 07).
+
+command.favourites/arrange = Arrange them on a page
+favourites.arranged = The page "{page}" arranges your favorites now. Logseq's own list of favorites no longer follows.
+command.favourites/hand-over = Give Logseq the list…
+favourites.handOverAsk = Give Logseq these favorites?
+favourites.handOverText = Logseq's own list is replaced by your favorite pages in this order, without the groups. The page here stays as it is.
+favourites.handOverYes = Replace its list
+favourites.heading = Name of the group
+command.favourites/new-heading = New group
+command.favourites/open-page = Open their page
+favourites.pageName = Favorites
+favourites.removeHeading = Remove the group, keep what is in it

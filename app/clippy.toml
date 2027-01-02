@@ -1,0 +1,4 @@
+disallowed-methods = [
+  { path = "tauri::Manager::webview_windows", reason = "leaves out a window with a reader over its page: windows()" },
+  { path = "tauri::Manager::get_webview_window", reason = "does not find a window with a reader over its page: get_window, get_webview" },
+]

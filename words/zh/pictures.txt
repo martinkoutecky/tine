@@ -1,0 +1,40 @@
+# 笔记中的图片：菜单、查看大图、移除（第 03 章）。
+
+# en: Picture
+picture.menu = 图片
+# en: Picture
+picture.large = 图片
+# en: {n} of {of}
+picture.nth = 第 {n} / {of} 张
+# en: The picture before (Left)
+picture.before = 上一张（左箭头）
+# en: The next picture (Right)
+picture.next = 下一张（右箭头）
+# en: Larger (+)
+picture.larger = 放大（+）
+# en: Smaller (−)
+picture.smaller = 缩小（−）
+# en: Copy
+picture.copy = 复制
+# en: Close
+picture.close = 关闭
+# en: Pull to make it larger or smaller
+picture.pull = 拖动调整大小
+# en: Remove {name}?
+picture.removeAsk = 移除 {name}？
+# en: It goes out of the text here, and its file goes to the trash unless another note uses it.
+picture.removeText = 图片将从此处移出；若没有其他笔记使用，其文件会移入回收站。
+# en: Remove the picture and its file
+picture.removeYes = 移除图片并删除文件
+
+# 移除后文件未进入回收站，或撤销后未能恢复原名。
+# en: {file} stays, as {by} uses it.
+picture.isUsed = {file} 保留未删，因为 {by} 仍在使用它。
+# en: {file} stays: it lies in a folder outside these notes, which others may use too.
+picture.outside = {file} 保留未删：它位于笔记之外的文件夹中，可能还有其他程序使用。
+# en: {file} could not be moved to the trash and stays: {why}
+picture.stays = 无法将 {file} 移入回收站，已保留：{why}
+# en: {file} is back as {as}: there is another one by now.
+picture.backAs = {file} 已恢复为 {as}：原文件名已被占用。
+# en: {file} is still in the trash: {why}
+picture.notBack = {file} 仍在回收站中：{why}

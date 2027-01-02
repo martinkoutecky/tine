@@ -1,0 +1,23 @@
+# What stands in a row and is no text (W9).
+
+slot.notAllowed = not allowed here…
+slot.whyNotAllowed = The attachments lie outside your graph, in {folder}, and you have not allowed that on this device.
+slot.missing = {file} isn't there or can't be shown.
+slot.formula = This formula can't be typeset: {why}
+
+code.copied = Copied
+code.copy = Copy the code
+code.copyShort = Copy
+code.language = The language of the code
+code.languageShort = Language
+
+calculated.copy = Click to copy
+calculated.copied = Copied
+calculated.notRead = This line is no sum
+calculated.comma = A comma only parts thousands
+calculated.commaFor = {number}; a comma only parts thousands
+calculated.noName = A name here has no value from a line above
+calculated.inVain = {name} has no value, see line {line}
+calculated.fixed = PI and E can't be given another value
+calculated.noNumber = No number comes out of this
+calculated.tooLarge = Too large to work out

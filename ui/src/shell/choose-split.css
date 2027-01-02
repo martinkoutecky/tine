@@ -1,0 +1,5 @@
+.shade { position: absolute; z-index: 3; box-sizing: border-box; pointer-events: none; border: 2px solid var(--accent); }
+.shade.new { background: color-mix(in srgb, var(--accent) 18%, transparent); }
+.which-split { padding: 10px 14px; outline: none; font-size: var(--small); }
+.which-split p { margin: 0; }
+.which-split .hint { color: var(--quiet); }

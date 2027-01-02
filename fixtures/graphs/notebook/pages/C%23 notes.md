@@ -1,0 +1,1 @@
+- Notes about [[C# notes]] itself

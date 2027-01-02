@@ -1,0 +1,38 @@
+/* A published website (chapter 15), behind the styles of the window and of paper. Its colours are those of look.css. */
+html:has(body.site), html:has(body.site) body { color-scheme: light dark; }
+body.site { font-size: 16px; display: grid; grid-template-columns: minmax(10rem, 15rem) minmax(0, 46rem); justify-content: center; gap: 2.5rem; padding: 1.5rem; user-select: text; }
+.site nav { font-size: 0.92em; overflow-wrap: anywhere; }
+.site nav .name { font-weight: 700; font-size: 1.15em; margin-bottom: 0.6em; }
+.site nav > a { display: block; padding: 0.15em 0; }
+.site nav h2 { font-size: 1em; color: var(--quiet); margin: 1em 0 0.2em; }
+.site nav ul, .site ul.pages { list-style: none; margin: 0; padding: 0; }
+.site ul.pages li { padding: 0.15em 0; }
+.site a { color: var(--link); text-decoration: none; }
+.site a:is(:hover, :focus-visible) { text-decoration: underline; }
+.site a.slot.reference { color: inherit; }
+.site a.Tag { color: var(--tag); }
+.site :is(img, video) { max-width: 100%; height: auto; }
+.site .mark.Cloze:is(:hover, :focus), .site .mark.Cloze:is(:hover, :focus) * { color: inherit; }
+/* A name that leads nowhere in the site. */
+.site span.mark:is(.PageLink, .Tag, .Address) { color: inherit; cursor: inherit; }
+.site .date-chip { cursor: inherit; }
+/* What is folded: its line is there to be pressed, with the signs of the window. */
+.site .fold > summary { list-style: none; cursor: pointer; }
+.site .fold > summary::-webkit-details-marker { display: none; }
+.site .fold > summary:empty { min-height: 1.4em; background: var(--raised); }
+.site .fold > summary .row::before { --arrow-ink: var(--faint); }
+.site .fold:not([open]) > summary .row::before { --arrow: conic-gradient(from var(--folded-from) at var(--folded-at) 50%, var(--arrow-ink) 0 90deg, transparent 0); --arrow-size: 4px 8px; --ring: radial-gradient(circle at var(--at), var(--ring-ink) 7.7px, transparent 8.3px); }
+/* A wide table moves in its own place, and the page stays. */
+.site :is(.text-table, .answer-table) { overflow-x: auto; }
+.site :is(.text-table, .answer-table) :is(td, th) { overflow-wrap: normal; }
+.site .asked { margin-bottom: 1.5em; }
+.site .asked h2 { font-size: 1em; color: var(--quiet); }
+.site .missing { color: var(--quiet); font-style: italic; }
+.site .row:target { background: var(--chosen); }
+.site .row > a.at { position: absolute; inset-inline-start: -1.2em; width: 1.1em; height: 1.4em; }
+.site .row > a.at:is(:hover, :focus-visible)::before { content: "#"; }
+.site .row { position: relative; }
+.site .links-back { margin-top: 2.5em; border-top: 1px solid var(--line); padding-top: 0.5em; }
+.site .links-back > h2 { font-size: 1em; color: var(--quiet); }
+@media (max-width: 50rem) { body.site { grid-template-columns: minmax(0, 1fr); gap: 1rem; padding: 1rem; } }
+@media print { .site nav { display: none; } body.site { display: block; } }

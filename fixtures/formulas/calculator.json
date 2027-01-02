@@ -1,0 +1,168 @@
+[
+ {
+  "lines": [
+   "0.1 + 0.2"
+  ],
+  "results": [
+   "0.3"
+  ]
+ },
+ {
+  "lines": [
+   "price = 120",
+   "price * 1.21"
+  ],
+  "results": [
+   "120",
+   "145.2"
+  ]
+ },
+ {
+  "lines": [
+   "rent = 9,500",
+   "rent * 12"
+  ],
+  "results": [
+   "9500",
+   "114000"
+  ]
+ },
+ {
+  "lines": [
+   "6 * 7",
+   "last * 3"
+  ],
+  "results": [
+   "42",
+   "126"
+  ]
+ },
+ {
+  "lines": [
+   "2 ^ 10",
+   "sqrt(last)"
+  ],
+  "results": [
+   "1024",
+   "32"
+  ]
+ },
+ {
+  "lines": [
+   "# a comment",
+   "",
+   "5 mod 3",
+   "4!"
+  ],
+  "results": [
+   null,
+   null,
+   "2",
+   "24"
+  ]
+ },
+ {
+  "lines": [
+   "2 * 4 # with a comment"
+  ],
+  "results": [
+   "8"
+  ]
+ },
+ {
+  "lines": [
+   "50% * 1e6"
+  ],
+  "results": [
+   "500000"
+  ]
+ },
+ {
+  "lines": [
+   "abs(-3) + ln(exp(2))"
+  ],
+  "results": [
+   "5"
+  ]
+ },
+ {
+  "lines": [
+   "0xff + 0b100 + 0o10"
+  ],
+  "results": [
+   "267"
+  ]
+ },
+ {
+  "lines": [
+   ":hex",
+   "255"
+  ],
+  "results": [
+   null,
+   "0xff"
+  ]
+ },
+ {
+  "lines": [
+   ":bin",
+   "5"
+  ],
+  "results": [
+   null,
+   "0b101"
+  ]
+ },
+ {
+  "lines": [
+   ":format fix 2",
+   "10 / 3"
+  ],
+  "results": [
+   null,
+   "3.33"
+  ]
+ },
+ {
+  "lines": [
+   ":format sci",
+   "1000000"
+  ],
+  "results": [
+   null,
+   "1e+6"
+  ]
+ },
+ {
+  "lines": [
+   ":format frac",
+   "4.375"
+  ],
+  "results": [
+   null,
+   "4 3/8"
+  ]
+ },
+ {
+  "lines": [
+   ":format improper",
+   "4.375"
+  ],
+  "results": [
+   null,
+   "35/8"
+  ]
+ },
+ {
+  "lines": [
+   "this is nonsense",
+   "1 + 1"
+  ],
+  "results": [
+   {
+    "error": true
+   },
+   "2"
+  ]
+ }
+]

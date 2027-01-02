@@ -1,0 +1,28 @@
+.side { flex: none; min-width: 0; background: var(--side); font-size: var(--small); line-height: 1.5; display: flex; flex-direction: column; }
+.side.left { width: var(--left); }
+.side.right { width: var(--right); overflow-y: auto; }
+.side.shut { display: none; }
+.side.left { color: var(--quiet); }
+.side.left > header { flex: none; padding-block: 14px 6px; padding-inline: 16px 14px; }
+.side.left > header > strong { color: var(--text); font-size: var(--head-size); font-weight: 600; }
+.side.left > header > div { display: flex; align-items: center; gap: 4px; margin-top: 2px; }
+.side > footer { flex: none; padding: 10px 14px 16px; }
+.side > footer > button { display: flex; align-items: center; justify-content: center; gap: 4px; box-sizing: border-box; width: 100%; height: 32px; border: 1px solid var(--line); border-radius: var(--round); background: var(--back); font-size: var(--less); }
+.side > footer > button:hover { background: var(--raised); }
+.side > footer .icon:of(parts/icon) { --icon: var(--icon-tiny); }
+/* a part of the left side: its triangle before its name, how many there are at the end, its rows a step in */
+.side.left section, .side.left section + .place:of(place) { margin-top: 16px; }
+.side.left .number { margin-inline-start: auto; opacity: var(--less-seen); }
+.side.left section > :not(.over-part) { box-sizing: border-box; width: calc(100% - 16px); margin-inline-start: 16px; }
+.side.left section > .place:of(place) > .icon:of(parts/icon) { --icon: var(--icon-small); }
+.side.left section > .place:of(place) { gap: 4px; }
+
+/* the right side: a head, and each page in a frame of its own */
+.side.right > header { display: flex; align-items: center; gap: 4px; flex: none; height: var(--head); box-sizing: border-box; padding-block: 0; padding-inline: 14px 12px; border-bottom: 1px solid var(--line); }
+.side.right > header > strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--faint); font-size: var(--fine); letter-spacing: 0.05em; }
+.side.right > header .icon:of(parts/icon) { --icon: var(--icon-small); }
+.side.right > .none { margin: 24px 14px; font-size: var(--fine); text-align: center; color: var(--quiet); }
+
+.narrow:of(shell) .side { position: fixed; top: 0; bottom: 0; width: min(20em, 85vw); box-shadow: 0 0 24px var(--shadow); }
+.narrow:of(shell) .side.left { inset-inline-start: 0; }
+.narrow:of(shell) .side.right { inset-inline-end: 0; }

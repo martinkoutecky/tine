@@ -1,0 +1,188 @@
+/* Print and PDF (chapter 15, row 88): always white paper in light colours, sensible page breaks, clean tables & calc. */
+html:has(body.print-sheet),
+html:has(body.print-sheet) body,
+html:has(body.print-sheet) #window {
+  height: auto;
+  overflow: visible;
+  background: var(--back);
+  color: var(--text);
+  color-scheme: light;
+}
+body.print-sheet {
+  margin: 0;
+  padding: 0;
+  font-family: system-ui, "Noto Sans", "DejaVu Sans", "Noto Sans CJK JP", "Hiragino Sans", "Yu Gothic", sans-serif;
+  line-height: 1.55;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+body.print-sheet.size-Small { font-size: 9.5pt; --text-size: 9.5pt; }
+body.print-sheet.size-Normal { font-size: 11pt; --text-size: 11pt; }
+body.print-sheet.size-Large { font-size: 13pt; --text-size: 13pt; }
+body.print-sheet.size-Huge { font-size: 15.5pt; --text-size: 15.5pt; }
+
+.print-sheet .print-page { max-width: 100%; }
+.print-sheet .print-head { break-after: avoid; page-break-after: avoid; margin-bottom: 0.5em; }
+.print-sheet h1.title {
+  margin: 0 0 0.35em;
+  padding: 0;
+  min-height: 0;
+  display: block;
+  text-align: left;
+  font-size: 1.75em;
+  font-weight: 700;
+  line-height: 1.25;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 0.25em;
+}
+.print-sheet .page-icon { display: inline-block; max-height: 1.15em; width: auto; vertical-align: -0.14em; }
+
+.print-sheet .cm-editor { height: auto; padding-inline-start: 0.6em; }
+.print-sheet .cm-editor .cm-content { min-height: 0; padding: 0; direction: var(--outline); }
+.print-sheet .cm-content .row {
+  min-height: 1.55em;
+  --far: 0px;
+  overflow-wrap: break-word;
+  word-wrap: break-word;
+}
+.print-sheet .cm-content .row.signed { --far: min(8em, 25%); }
+.print-sheet .cm-content .row.print-heading,
+.print-sheet .cm-content .row.print-query-head,
+.print-sheet h1, .print-sheet h2, .print-sheet h3, .print-sheet h4, .print-sheet h5, .print-sheet h6 {
+  break-after: avoid;
+  page-break-after: avoid;
+}
+.print-sheet .cm-content .row h1,
+.print-sheet .cm-content .row h2,
+.print-sheet .cm-content .row h3,
+.print-sheet .cm-content .row h4,
+.print-sheet .cm-content .row h5,
+.print-sheet .cm-content .row h6 {
+  margin: 0 0 0.1em;
+  display: inline-block;
+  width: 100%;
+}
+
+.print-sheet .print-props {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2em 1.2em;
+  margin: 0 0 0.65em;
+  padding: 0.35em 0.7em;
+  background: var(--raised);
+  border-radius: var(--round-chip);
+  font-size: 0.88em;
+}
+.print-sheet .print-prop { display: inline-flex; gap: 0.35em; }
+.print-sheet .print-prop dt { color: var(--quiet); font-weight: 600; }
+.print-sheet .print-prop dt::after { content: ":"; }
+.print-sheet .print-prop dd { margin: 0; }
+
+.print-sheet pre.code-block {
+  direction: ltr;
+  text-align: left;
+  background: var(--under);
+  border: 1px solid var(--line);
+  border-radius: var(--round-chip);
+  padding: 0.45em 0.7em;
+  margin: 0.3em 0;
+  font-family: ui-monospace, monospace;
+  font-size: 0.88em;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.print-sheet .calc-line { display: flex; justify-content: space-between; align-items: baseline; gap: 1.5em; }
+.print-sheet .calc-line .slot.calculated { float: none; margin: 0; flex: none; }
+
+.print-sheet blockquote {
+  margin: 0.3em 0;
+  padding-block: 0.15em; padding-inline: 0.85em 0;
+  border-inline-start: 3px solid var(--faint);
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+.print-sheet aside.box {
+  margin: 0.3em 0;
+  padding: 0.4em 0.8em;
+  background: var(--under);
+  border-inline-start: 3px solid var(--kind, var(--link));
+  border-radius: 0 var(--round-chip) var(--round-chip) 0;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+.print-sheet aside.box[data-box="tip"] { --kind: var(--tip); }
+.print-sheet aside.box[data-box="important"] { --kind: var(--important); }
+.print-sheet aside.box[data-box="warning"] { --kind: var(--warning); }
+.print-sheet aside.box[data-box="caution"] { --kind: var(--harm); }
+.print-sheet aside.box[data-box="example"], .print-sheet aside.box[data-box="pinned"] { --kind: var(--faint); }
+.print-sheet aside.box[data-box="center"] { text-align: center; --kind: transparent; background: none; }
+.print-sheet aside.box[data-box="verse"] { --kind: transparent; background: none; }
+
+.print-sheet .text-table, .print-sheet .answer-table { margin: 0.35em 0; overflow: visible; }
+.print-sheet .answer-table { font-size: inherit; line-height: inherit; }
+.print-sheet .text-table table, .print-sheet .answer-table table { border-collapse: collapse; width: auto; max-width: 100%; }
+.print-sheet .answer-table tr[data-row] { height: auto; background: none; }
+.print-sheet .text-table :is(td, th), .print-sheet .answer-table :is(td, th) {
+  border: 1px solid var(--line);
+  padding: 0.2em 0.55em;
+  text-align: start;
+  vertical-align: top;
+  overflow-wrap: break-word;
+}
+.print-sheet .text-table th, .print-sheet .answer-table th { background: var(--raised); font-weight: 600; }
+.print-sheet .text-table .Center { text-align: center; }
+.print-sheet .text-table .Right { text-align: right; }
+.print-sheet table.narrowed :is(td, th) { min-width: 2.5em; padding: 0.15em 0.3em; }
+.print-sheet table.broken :is(td, th) { overflow-wrap: anywhere; }
+.print-sheet .cm-content .row { --step: min(calc(1.75 * var(--letter)), calc(87mm / (var(--deepest, 0) + 1))); }
+.print-sheet thead { display: table-header-group; }
+.outline-right:of(text) .print-sheet h1.title { text-align: right; }
+.print-sheet tfoot { display: table-footer-group; }
+.print-sheet .answer-table { direction: ltr; }
+html[dir=rtl] .print-sheet .answer-table { direction: rtl; }
+.print-sheet tr { break-inside: avoid; page-break-inside: avoid; }
+
+.print-sheet .slot.picture {
+  display: inline-block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  border-radius: 0;
+  color: inherit;
+  vertical-align: middle;
+  break-inside: avoid;
+  page-break-inside: avoid;
+  margin: 0.2em 0;
+}
+.print-sheet .slot.picture img {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 220mm;
+  border-radius: var(--round-least);
+}
+.print-sheet .slot.math.display { break-inside: avoid; page-break-inside: avoid; }
+.print-sheet .formula.wide { overflow: visible; padding: 0; }
+
+.print-sheet .cm-content .row.print-comment {
+  margin-inline-start: calc(var(--left) - 0.5em);
+  padding: 0.25em 0.65em;
+  background: var(--raised);
+  border-inline-start: 3px solid var(--link);
+  margin-top: 0.2em;
+  margin-bottom: 0.2em;
+  border-radius: 0 var(--round-chip) var(--round-chip) 0;
+  break-inside: avoid;
+  page-break-inside: avoid;
+  --guides: none;
+}
+.print-sheet .cm-content .row.print-comment::before { content: none; }
+.print-sheet .comment-head { font-size: 0.85em; font-weight: 600; color: var(--quiet); margin-bottom: 0.1em; }
+.print-sheet .query { line-height: 1.45; }
+.print-sheet .query > .problem { color: var(--harm); margin: 0.15em 0; }
+.print-sheet .query > .none { padding: 0; }
+.print-sheet hr { border: 0; border-top: 1px solid var(--line); margin: 0.5em 0; }
+.print-sheet a { color: var(--link); text-decoration: underline; }
+.print-sheet .plain-block { white-space: pre-wrap; overflow-wrap: anywhere; }

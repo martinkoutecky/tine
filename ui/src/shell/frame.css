@@ -1,0 +1,3 @@
+.column { flex: 1; min-height: 0; width: 100%; }
+/* the journal's word, as that a day has begun, over the days: it moves nothing */
+.column { position: relative; }

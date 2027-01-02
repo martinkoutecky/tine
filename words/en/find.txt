@@ -1,0 +1,31 @@
+# Find on the page, and replace.
+
+find.name = Find on the page
+find.words = Find in what is open
+find.with = Replace with
+find.count = {at} of {n}
+find.none = Not found
+find.next = Next match
+find.previous = Previous match
+find.close = Close
+find.replace = Replace
+find.all = Replace all {n} on this page
+find.removeAll = Remove all {n} on this page
+find.exactly = Case and accents count
+find.showReplace = Replace…
+find.cannot = Signs of the text that are not shown stand in this match. Tine leaves it as it is.
+find.elsewhere = This match stands in the text of another page. Tine changes only the page on which you began.
+
+find.leftOut.one = 1 match was left as it is: signs that are not shown stand in it.
+find.leftOut.other = {n} matches were left as they are: signs that are not shown stand in them.
+
+# What was not looked at.
+find.left = Not searched: {parts}.
+find.left.embeds.one = 1 embed that is not shown
+find.left.embeds.other = {n} embeds that are not shown
+find.left.answers.one = the answer of 1 query
+find.left.answers.other = the answers of {n} queries
+find.left.lists = the lists of links under the page
+find.left.days = older days of the journal
+find.open = Show and search them
+find.everywhere = Search all pages

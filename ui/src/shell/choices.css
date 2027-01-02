@@ -1,0 +1,5 @@
+.choices { flex: none; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 2px; max-width: 60%; font-size: var(--small); }
+.choices > button:not(.picture:of(parts/icon)) { min-height: 30px; padding: 0 12px; border-radius: var(--round); background: var(--raised); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.choices > button[aria-checked="true"]:not(.picture:of(parts/icon)) { background: var(--chosen); }
+.narrow:of(shell) .choices { max-width: 100%; }
+.dialog .choices { max-width: none; justify-content: flex-start; margin: 0 0 1em; }

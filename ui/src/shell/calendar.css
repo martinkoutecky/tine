@@ -1,0 +1,21 @@
+.calendar { display: flex; flex-direction: column; gap: 6px; padding: 10px; font-size: var(--small); }
+.calendar > header { display: flex; align-items: center; }
+.calendar > header > h2 { flex: 1; margin: 0; padding-inline-start: 6px; font-size: inherit; font-weight: 600; }
+.calendar table { border-spacing: 0; }
+.calendar th { width: 34px; padding: 0; font-weight: 400; color: var(--quiet); }
+.calendar td { padding: 0; text-align: center; }
+.calendar td > button { width: 34px; height: 32px; border-radius: var(--round); }
+.calendar td > button:hover { background: var(--under); }
+.calendar td > .other { color: var(--faint); }
+.calendar td > .today { font-weight: 700; color: var(--accent); }
+/* each on its own: WebKit drops a text-decoration that says more than the line */
+.calendar td > .noted { text-decoration-line: underline; text-decoration-color: var(--weak-link); text-decoration-thickness: 2px; text-underline-offset: 4px; }
+.calendar td > .mentioned { text-decoration-line: underline; text-decoration-style: dotted; text-decoration-color: var(--weak-link); text-decoration-thickness: 2px; text-underline-offset: 4px; }
+.calendar td > [aria-pressed="true"] { background: var(--chosen); }
+.calendar > .below { display: flex; align-items: center; gap: 8px; padding: 0 6px; }
+.calendar input { width: 4.5em; padding: 4px 6px; border: 1px solid var(--line); border-radius: var(--round); background: none; }
+.calendar input.every { width: 2.2em; }
+.calendar .chosen { padding: 4px 8px; border-radius: var(--round); background: var(--raised); }
+.calendar > .ways { display: flex; justify-content: space-between; gap: 8px; }
+.calendar > .ways > button { padding: 4px 8px; border-radius: var(--round); color: var(--accent); }
+.calendar .buttons { margin-top: 0; }

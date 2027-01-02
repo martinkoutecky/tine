@@ -1,0 +1,94 @@
+# تاریخچهٔ یادداشت‌ها با Git (فصل ۱۴).
+
+# en: Tine makes a commit of your notes by itself: a while after you stop writing, when you close it, and before and after you rename, merge or delete a page or restore a backup. Nothing is sent anywhere.
+git.about = ‏Tine خودش از یادداشت‌هایتان کامیت می‌سازد: کمی پس از آنکه دست از نوشتن بکشید، هنگام بستن آن، و پیش و پس از تغییر نام، ادغام یا حذف صفحه یا بازیابی پشتیبان. چیزی به جایی فرستاده نمی‌شود.
+# en: These notes are in no Git repository yet.
+git.none = این یادداشت‌ها هنوز در هیچ مخزن Git نیستند.
+# en: Repository {top}, branch {branch}.
+git.own = مخزن {top}، شاخهٔ {branch}.
+# en: These notes lie inside another repository, {top}, and the commits will go there, into its branch {branch}. Only what is in the folder of your notes is committed; what you have prepared elsewhere in it stays prepared.
+git.part = این یادداشت‌ها درون مخزن دیگری هستند، {top}، و کامیت‌ها به شاخهٔ {branch} آن می‌روند. فقط آنچه در پوشهٔ یادداشت‌هاست کامیت می‌شود؛ آنچه در جای دیگری از آن آماده کرده‌اید آماده می‌ماند.
+# en: From one commit to the next at least
+git.every = فاصلهٔ هر کامیت تا بعدی دست‌کم
+# en: 10 seconds
+git.every.10 = ۱۰ ثانیه
+# en: 1 minute
+git.every.60 = ۱ دقیقه
+# en: 5 minutes
+git.every.300 = ۵ دقیقه
+# en: 30 minutes
+git.every.1800 = ۳۰ دقیقه
+# en: 1 hour
+git.every.3600 = ۱ ساعت
+# en: 1 day
+git.every.86400 = ۱ روز
+# en: This makes very many commits.
+git.many = این کار کامیت‌های بسیار زیادی می‌سازد.
+# en: Turn on
+git.on = روشن کردن
+# en: Make a repository here and turn on
+git.create = ساختن مخزن در اینجا و روشن کردن
+# en: Turn off
+git.off = خاموش کردن
+# en: Close
+git.close = بستن
+# en: Last commit: {subject}, {when}
+git.last = آخرین کامیت: {subject}، {when}
+# en: There is no commit yet.
+git.noCommit = هنوز کامیتی نیست.
+# en: The history takes {size} MB.
+git.size = تاریخچه {size} مگابایت جا می‌گیرد.
+# en: Tine has added to .gitignore: {rules}
+git.added = Tine این‌ها را به ⁨.gitignore⁩ افزود: {rules}
+# en: Has no commit of its own, as none could be made just then: {act}
+git.missing = کامیت جداگانه‌ای ندارد، چون در آن لحظه ممکن نبود: {act}
+# en: Git has been working in this repository since {when}, or has ended without clearing up.
+git.lock = Git از {when} در این مخزن مشغول کار است، یا بدون پاک‌سازی پایان یافته است.
+# en: Git has ended …
+git.unlock = Git پایان یافته است …
+# en: Is no Git working there any more?
+git.unlockAsk = آیا دیگر هیچ Git‌ای آنجا کار نمی‌کند؟
+# en: Another program, or another window, may still be at a commit, a merge or the like. If you clear this away while it works, its work can be lost.
+git.unlockText = شاید برنامه یا پنجرهٔ دیگری هنوز مشغول کامیت، ادغام یا کاری مانند آن باشد. اگر هنگام کارش این را پاک کنید، ممکن است کارش از دست برود.
+# en: Clear it away
+git.unlockYes = پاک کن
+# en: These notes are in no Git repository.
+git.stop.NoRepository = این یادداشت‌ها در هیچ مخزن Git نیستند.
+# en: The repository belongs to another user of this computer, so Git does not open it.
+git.stop.Untrusted = مخزن به کاربر دیگری از این رایانه تعلق دارد، پس Git آن را باز نمی‌کند.
+# en: These notes are in another repository than when you turned the history on: {it}. Tine commits nothing there; to keep it there, turn the history off and on again.
+git.stop.Other = این یادداشت‌ها در مخزنی جز آن هستند که هنگام روشن کردن تاریخچه بود: {it}. Tine آنجا کامیت نمی‌کند؛ برای نگه داشتن تاریخچه در آنجا، آن را خاموش و دوباره روشن کنید.
+# en: No branch is checked out, so Tine commits nothing. Check one out in Git.
+git.stop.NoBranch = هیچ شاخه‌ای انتخاب نشده، پس Tine کامیت نمی‌کند. در Git شاخه‌ای را انتخاب کنید.
+# en: A merge, a rebase or the like is not finished. Finish it in Git; until then Tine commits nothing.
+git.stop.Unfinished = یک ادغام، rebase یا کاری مانند آن ناتمام است. آن را در Git تمام کنید؛ تا آن زمان Tine کامیت نمی‌کند.
+# en: Commits here are to be signed, which Tine can't do. Commit in Git, or turn commit.gpgsign off for this repository.
+git.stop.Signed = کامیت‌های اینجا باید امضا شوند و Tine نمی‌تواند امضا کند. در Git کامیت کنید، یا commit.gpgsign را برای این مخزن خاموش کنید.
+# en: At each commit Git would run {it}. Tine runs no such programs, so it makes no commits here. If Tine is to keep the history, take that file away; what it did is then no longer done.
+git.stop.Hook = Git در هر کامیت {it} را اجرا می‌کند. Tine چنین برنامه‌هایی را اجرا نمی‌کند، پس اینجا کامیت نمی‌سازد. اگر می‌خواهید Tine تاریخچه را نگه دارد، آن فایل را بردارید؛ آنچه انجام می‌داد دیگر انجام نخواهد شد.
+# en: Git's own list of files is missing or can't be read, so Tine commits nothing. “git status” says more.
+git.stop.NoList = فهرست فایل‌های خود Git نیست یا خوانده نمی‌شود، پس Tine کامیت نمی‌کند. «⁨git status⁩» بیشتر می‌گوید.
+# en: {it} is not checked out here, or Git was told not to look at it. Tine commits nothing, as the history would not hold your notes as they are.
+git.stop.NotLaidOut = {it} اینجا بیرون آورده نشده، یا به Git گفته شده به آن نگاه نکند. Tine کامیت نمی‌کند، چون تاریخچه یادداشت‌هایتان را آن‌گونه که هستند نگه نمی‌داشت.
+# en: You have prepared {it} for a commit, and the file has changed since. Commit it, or take it back with “git restore --staged”; until then Tine commits nothing.
+git.stop.Prepared = شما {it} را برای کامیت آماده کرده‌اید و فایل از آن پس تغییر کرده است. آن را کامیت کنید یا با «⁨git restore --staged⁩» پس بگیرید؛ تا آن زمان Tine کامیت نمی‌کند.
+# en: {it} falls under rules for encrypted or large files. Tine can't follow them and commits nothing. Commit it in Git.
+git.stop.Filter = {it} زیر قاعده‌های فایل‌های رمزشده یا بزرگ است. Tine نمی‌تواند از آن‌ها پیروی کند و کامیت نمی‌کند. آن را در Git کامیت کنید.
+# en: Git would change the line ends of {it}, so Tine commits nothing. “git config core.autocrlf false” turns that off, unless .gitattributes asks for it.
+git.stop.LineEnds = Git پایان سطرهای {it} را تغییر می‌داد، پس Tine کامیت نمی‌کند. «⁨git config core.autocrlf false⁩» آن را خاموش می‌کند، مگر آنکه ⁨.gitattributes⁩ آن را خواسته باشد.
+# en: Another Git is at work in this repository. Tine tries again.
+git.stop.Busy = Git دیگری در این مخزن مشغول کار است. Tine دوباره تلاش می‌کند.
+# en: Something changed while Tine made the commit. It tries again.
+git.stop.Changed = هنگام ساختن کامیت چیزی تغییر کرد. Tine دوباره تلاش می‌کند.
+# en: Waiting until all notes are in their files.
+git.stop.Unsaved = در انتظار ذخیره شدن همهٔ یادداشت‌ها در فایل‌هایشان.
+# en: The commit has failed: {it}
+git.stop.Failed = کامیت انجام نشد: {it}
+# en: A commit is a state of all your notes to which you can go back later, with Git or any program that knows it. It is kept in a folder “.git”, here on this device. Left out are files that Git is told to ignore, temporary files, Tine's own and those of sync programs, and folders that are Git repositories themselves.
+git.what = هر کامیت وضعیتی از همهٔ یادداشت‌های شماست که بعداً می‌توانید با Git یا هر برنامه‌ای که آن را می‌شناسد به آن برگردید. در پوشهٔ «⁨.git⁩» روی همین دستگاه نگه داشته می‌شود. این‌ها کنار گذاشته می‌شوند: فایل‌هایی که به Git گفته شده نادیده بگیرد، فایل‌های موقت، فایل‌های خود Tine و برنامه‌های همگام‌سازی، و پوشه‌هایی که خودشان مخزن Git هستند.
+# en: Repository {top}.
+git.at = مخزن {top}.
+# en: The first commit is being made. With many notes this takes a while; you can go on writing, and close this.
+git.first = نخستین کامیت در حال ساخته شدن است. با یادداشت‌های زیاد کمی طول می‌کشد؛ می‌توانید به نوشتن ادامه دهید و این را ببندید.
+# en: The drive is full, so no commit could be made. Your notes are not touched by this. Make some room; Tine tries again.
+git.stop.Full = دیسک پر است، پس کامیت ممکن نشد. به یادداشت‌هایتان آسیبی نرسیده است. کمی جا باز کنید؛ Tine دوباره تلاش می‌کند.

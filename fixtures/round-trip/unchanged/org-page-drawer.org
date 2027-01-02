@@ -1,0 +1,7 @@
+:PROPERTIES:
+:alias: Work
+:status:   open
+:END:
+#+title: Page drawer
+
+* one

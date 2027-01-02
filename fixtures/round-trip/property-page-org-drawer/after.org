@@ -1,0 +1,6 @@
+:PROPERTIES:
+:alias: Work
+:status: open
+:END:
+
+* one

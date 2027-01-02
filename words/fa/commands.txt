@@ -1,0 +1,661 @@
+# نام دستورها: در منوها، فهرست دستورها و دکمه‌ها.
+
+# en: Insert block above
+command.editor/add-block-above = بلوک جدید در بالا
+# en: New block below, after everything in this one
+command.editor/add-block-behind = بلوک جدید پس از این بلوک و زیرمجموعه‌اش
+# en: New child block
+command.editor/add-child = زیربلوک جدید
+# en: Erase backwards
+command.editor/backspace = پاک کردن به عقب
+# en: Bold
+command.editor/bold = درشت
+# en: Inline code
+command.editor/code = کد درون‌سطری
+# en: Collapse
+command.editor/collapse-block-children = جمع کردن
+# en: Copy
+command.editor/copy = کپی
+# en: Copy
+command.selected/copy = کپی
+# en: Copy calculator result
+command.editor/copy-calculator-result = کپی نتیجهٔ ماشین‌حساب
+# en: Copy block embed
+command.editor/copy-embed = کپی به‌صورت جاسازی
+# en: Copy block ref
+command.editor/copy-reference = کپی ارجاع بلوک
+# en: Cut
+command.editor/cut = برش
+# en: Cut
+command.selected/cut = برش
+# en: Change the task's state
+command.editor/cycle-todo = تغییر وضعیت وظیفه
+# en: Set a deadline
+command.editor/deadline = تعیین مهلت
+# en: Erase forwards
+command.editor/delete = پاک کردن به جلو
+# en: Delete block
+command.editor/delete-selection = حذف بلوک
+# en: Duplicate
+command.editor/duplicate = تکثیر
+# en: Duplicate above
+command.editor/duplicate-above = تکثیر در بالا
+# en: Expand
+command.editor/expand-block-children = گستردن
+# en: Heading 1
+command.editor/heading-1 = سرتیتر ۱
+# en: Heading 2
+command.editor/heading-2 = سرتیتر ۲
+# en: Heading 3
+command.editor/heading-3 = سرتیتر ۳
+# en: Heading 4
+command.editor/heading-4 = سرتیتر ۴
+# en: Heading 5
+command.editor/heading-5 = سرتیتر ۵
+# en: Heading 6
+command.editor/heading-6 = سرتیتر ۶
+# en: Heading, sized by depth
+command.editor/heading-auto = سرتیتر خودکار بر پایهٔ عمق
+# en: No heading
+command.editor/heading-none = بدون سرتیتر
+# en: Colour the block yellow
+command.editor/colour-yellow = رنگ زرد برای بلوک
+# en: Colour the block red
+command.editor/colour-red = رنگ قرمز برای بلوک
+# en: Colour the block pink
+command.editor/colour-pink = رنگ صورتی برای بلوک
+# en: Colour the block green
+command.editor/colour-green = رنگ سبز برای بلوک
+# en: Colour the block blue
+command.editor/colour-blue = رنگ آبی برای بلوک
+# en: Colour the block purple
+command.editor/colour-purple = رنگ بنفش برای بلوک
+# en: Colour the block gray
+command.editor/colour-gray = رنگ خاکستری برای بلوک
+# en: Take the colour off the block
+command.editor/colour-none = حذف رنگ بلوک
+# en: Read the block the way its first word is read
+command.editor/direction-by-words = خواندن بلوک در جهت نخستین واژه‌اش
+# en: Read the block from left to right
+command.editor/direction-from-left = خواندن بلوک از چپ به راست
+# en: Read the block from right to left
+command.editor/direction-from-right = خواندن بلوک از راست به چپ
+# en: Collapse all under block
+command.editor/fold-all-under = جمع کردن این بلوک و همهٔ زیرمجموعه‌اش
+# en: Expand all under block
+command.editor/unfold-all-under = گستردن همهٔ زیرمجموعهٔ این بلوک
+# en: Collapse one level
+command.editor/fold-level = جمع کردن یک سطح
+# en: Expand one level
+command.editor/unfold-level = گستردن یک سطح
+# en: Show children only
+command.editor/show-children = نمایش فقط زیربلوک‌ها
+# en: Open or close everything on the page
+command.editor/toggle-open-blocks = گستردن یا جمع کردن همهٔ بلوک‌های صفحه
+# en: Collapse everything on the page
+command.page/fold-all = جمع کردن همهٔ بلوک‌های صفحه
+# en: Expand everything on the page
+command.page/unfold-all = گستردن همهٔ بلوک‌های صفحه
+# en: Collapse one level of the page
+command.page/fold-level = جمع کردن یک سطح از صفحه
+# en: Expand one level of the page
+command.page/unfold-level = گستردن یک سطح از صفحه
+# en: Show one level of the page
+command.page/show-one-level = نمایش یک سطح از صفحه
+# en: Show two levels of the page
+command.page/show-two-levels = نمایش دو سطح از صفحه
+# en: Show three levels of the page
+command.page/show-three-levels = نمایش سه سطح از صفحه
+# en: Go to the next block on the same level
+command.editor/go-to-next-sibling = رفتن به بلوک هم‌سطح بعدی
+# en: Go to the parent block
+command.editor/go-to-parent-block = رفتن به بلوک والد
+# en: Go to the previous block on the same level
+command.editor/go-to-previous-sibling = رفتن به بلوک هم‌سطح قبلی
+# en: Write the words in yellow
+command.editor/text-colour-yellow = رنگ متن زرد
+# en: Write the words in red
+command.editor/text-colour-red = رنگ متن قرمز
+# en: Write the words in pink
+command.editor/text-colour-pink = رنگ متن صورتی
+# en: Write the words in green
+command.editor/text-colour-green = رنگ متن سبز
+# en: Write the words in blue
+command.editor/text-colour-blue = رنگ متن آبی
+# en: Write the words in purple
+command.editor/text-colour-purple = رنگ متن بنفش
+# en: Write the words in gray
+command.editor/text-colour-gray = رنگ متن خاکستری
+# en: Take the colour off the words
+command.editor/text-colour-none = حذف رنگ متن
+# en: Highlight
+command.editor/highlight = برجسته
+# en: Indent
+command.editor/indent = تورفتگی
+# en: Link to a block
+command.editor/insert-block-link = پیوند به بلوک
+# en: Calculation
+command.editor/insert-calculation = محاسبه
+# en: Caution box
+command.editor/insert-caution = کادر احتیاط
+# en: Centered text
+command.editor/insert-centered = متن وسط‌چین
+# en: Code block
+command.editor/insert-code = بلوک کد
+# en: Embed a block
+command.editor/insert-embed-of-block = جاسازی بلوک
+# en: Embed a page
+command.editor/insert-embed-of-page = جاسازی صفحه
+# en: Example box
+command.editor/insert-example = کادر مثال
+# en: Insert a picture or file…
+command.editor/insert-file = درج تصویر یا فایل…
+# en: Formula in the sentence
+command.editor/insert-formula = فرمول در متن
+# en: Formula on lines of its own
+command.editor/insert-formula-block = فرمول در خط جداگانه
+# en: Important box
+command.editor/insert-important = کادر مهم
+# en: Link
+command.editor/insert-link = پیوند
+# en: Note box
+command.editor/insert-note = کادر یادداشت
+# en: Link to a page
+command.editor/insert-page-link = پیوند به صفحه
+# en: Pinned box
+command.editor/insert-pinned = کادر سنجاق‌شده
+# en: Property
+command.editor/insert-property = ویژگی
+# en: Query
+command.editor/insert-query = پرس‌وجو
+# en: Quote
+command.editor/insert-quote = نقل‌قول
+# en: Table
+command.editor/insert-table = جدول
+# en: Template
+command.editor/insert-template = الگو
+# en: Make a template…
+command.editor/make-template = تبدیل به الگو…
+# en: Insert the time
+command.editor/insert-time = درج ساعت فعلی
+# en: Tip box
+command.editor/insert-tip = کادر نکته
+# en: Verse
+command.editor/insert-verse = شعر
+# en: Warning box
+command.editor/insert-warning = کادر هشدار
+# en: Italic
+command.editor/italics = کج
+# en: Join selected blocks
+command.editor/join-lines = پیوستن بلوک‌های انتخاب‌شده (هر بلوک یک خط)
+# en: Insert a link to a day
+command.editor/link-day = درج پیوند به یک روز
+# en: Insert a link to the day you are in
+command.editor/link-this-day = درج پیوند به روز همین صفحه
+# en: Insert a link to today
+command.editor/link-today = درج پیوند به امروز
+# en: Insert a link to tomorrow
+command.editor/link-tomorrow = درج پیوند به فردا
+# en: Insert a link to yesterday
+command.editor/link-yesterday = درج پیوند به دیروز
+# en: Move block down
+command.editor/move-block-down = جابه‌جایی بلوک به پایین
+# en: Move block up
+command.editor/move-block-up = جابه‌جایی بلوک به بالا
+# en: Move from the linked references onto the page
+command.editor/move-to-page = انتقال از ارجاع‌های پیوندشده به صفحه
+# en: New block
+command.editor/new-block = بلوک جدید
+# en: New line in the block
+command.editor/new-line = خط جدید در همین بلوک
+# en: Numbered list
+command.editor/number = فهرست شماره‌دار: شروع یا پایان
+# en: Outdent
+command.editor/outdent = برون‌رفتگی
+# en: Paste
+command.editor/paste = چسباندن
+# en: Paste
+command.selected/paste = چسباندن
+# en: Paste as a link
+command.editor/paste-as-link = چسباندن به‌صورت پیوند
+# en: Paste as plain text
+command.editor/paste-text-in-one-block-at-point = چسباندن به‌صورت متن ساده
+# en: Choose a priority
+command.editor/priority = انتخاب اولویت
+# en: Give priority A
+command.editor/priority-a = اولویت A
+# en: Give priority B
+command.editor/priority-b = اولویت B
+# en: Give priority C
+command.editor/priority-c = اولویت C
+# en: Take the priority off
+command.editor/priority-none = حذف اولویت
+# en: Redo
+command.editor/redo = بازانجام
+# en: Schedule
+command.editor/schedule = تعیین زمان‌بندی
+# en: Select all, step by step
+command.editor/select-all-blocks = انتخاب همه، گام‌به‌گام
+# en: Sort children by name
+command.editor/sort-children = مرتب‌سازی زیربلوک‌ها بر اساس نام
+# en: Make each line a block
+command.editor/split-lines = تبدیل هر خط به یک بلوک
+# en: Task: CANCELED
+command.editor/state-canceled = وظیفه: CANCELED
+# en: Task: DOING
+command.editor/state-doing = وظیفه: DOING
+# en: Task: DONE
+command.editor/state-done = وظیفه: DONE
+# en: Task: LATER
+command.editor/state-later = وظیفه: LATER
+# en: No task any more
+command.editor/state-none = حذف وضعیت وظیفه
+# en: Task: NOW
+command.editor/state-now = وظیفه: NOW
+# en: Task: TODO
+command.editor/state-todo = وظیفه: TODO
+# en: Task: WAITING
+command.editor/state-waiting = وظیفه: WAITING
+# en: Strike through
+command.editor/strike-through = خط‌خورده
+# en: Remove author's name
+command.editor/take-author-off = حذف نام نویسنده
+# en: Undo
+command.editor/undo = واگرد
+# en: Undo only on the page I am on: turn on or off
+command.editor/toggle-undo-redo-mode = واگرد فقط در صفحه‌ای که در آن هستم: روشن یا خاموش
+# en: All commands
+command.command-palette/toggle = همهٔ دستورها
+# en: Favourite block
+command.editor/toggle-favorite-block = افزودن یا حذف این بلوک در علاقه‌مندی‌ها
+# en: Add this page to favorites, or remove it
+command.command/toggle-favorite = افزودن یا حذف این صفحه در علاقه‌مندی‌ها
+# en: Back
+command.go/backward = عقب
+# en: Find on the page
+command.go/electron-find-in-page = جستجو در صفحه
+# en: Go to the next match
+command.go/electron-jump-to-the-next = رفتن به مورد بعدی
+# en: Go to the previous match
+command.go/electron-jump-to-the-previous = رفتن به مورد قبلی
+# en: Forward
+command.go/forward = جلو
+# en: Go to the home page
+command.go/home = رفتن به صفحهٔ خانه
+# en: Go to the list of all pages
+command.go/all-pages = رفتن به همهٔ صفحه‌ها
+# en: New search tab
+command.go/kept-search = زبانهٔ جستجوی جدید
+# en: Go to a day…
+command.go/day = رفتن به یک روز…
+# en: Go to today, in the journals
+command.go/journals = رفتن به امروز در روزنگار
+# en: Go to the next day
+command.go/next-journal = رفتن به روز بعدی
+# en: Go to the previous day
+command.go/prev-journal = رفتن به روز قبلی
+# en: Go to tomorrow
+command.go/tomorrow = رفتن به فردا
+# en: Find on the page and replace
+command.go/replace-in-page = جستجو و جایگزینی در صفحه
+# en: A new page…
+command.go/new-page = صفحهٔ جدید…
+# en: Search or go to a page
+command.go/search = جستجو یا رفتن به صفحه
+# en: Search this page
+command.go/search-in-page = جستجو در این صفحه
+# en: Fetch unfinished tasks to today
+command.journal/carry = آوردن وظیفه‌های ناتمام به امروز
+# en: Fetch unfinished tasks of the last day with notes
+command.journal/carry-last-day = آوردن وظیفه‌های ناتمام آخرین روز دارای یادداشت
+# en: Fetch unfinished tasks of the last month
+command.journal/carry-month = آوردن وظیفه‌های ناتمام ماه گذشته
+# en: Fetch unfinished tasks of the last week
+command.journal/carry-week = آوردن وظیفه‌های ناتمام هفتهٔ گذشته
+# en: Fetch unfinished tasks of the last year
+command.journal/carry-year = آوردن وظیفه‌های ناتمام سال گذشته
+# en: Carry unfinished tasks to today
+command.page/carry-tasks = انتقال وظیفه‌های ناتمام این روز به امروز
+# en: Copy page embed
+command.page/copy-embed = کپی جاسازی این صفحه
+# en: Copy page link
+command.page/copy-link = کپی پیوند این صفحه
+# en: Delete page…
+command.page/delete = حذف این صفحه…
+# en: Fetch unfinished tasks to today
+command.page/fetch-tasks = آوردن وظیفه‌های ناتمام به امروز
+# en: Use as home page
+command.page/home = انتخاب به‌عنوان صفحهٔ خانه
+# en: Set page icon…
+command.page/icon = تعیین آیکون برای این صفحه…
+# en: Older versions…
+command.page/older = نسخه‌های قبلی این صفحه…
+# en: Open
+command.page/open = باز کردن
+# en: Open
+command.favourite/open = باز کردن
+# en: Open in new tab
+command.page/open-behind = باز کردن در زبانهٔ پس‌زمینه
+# en: Open in new tab
+command.favourite/open-behind = باز کردن در زبانهٔ پس‌زمینه
+# en: Open in other split
+command.page/open-beside = باز کردن در بخش دیگر
+# en: Open in other split
+command.favourite/open-beside = باز کردن در بخش دیگر
+# en: Open with default app
+command.page/outside = باز کردن فایل این صفحه در برنامهٔ دیگر
+# en: Rename page…
+command.page/rename = تغییر نام این صفحه…
+# en: Show in folder
+command.page/show-file = نمایش فایل این صفحه در پوشه
+# en: Rename what the link here leads to…
+command.page/rename-linked = تغییر نام مقصد این پیوند…
+# en: Deleted pages and files…
+command.page/trash = صفحه‌ها و فایل‌های حذف‌شده…
+# en: Copy reference
+command.reference/copy = کپی ارجاع
+# en: Show whole block (embed)
+command.reference/embed = نمایش کامل بلوک همین‌جا (جاسازی)
+# en: Set its words…
+command.reference/label = تعیین متن دلخواه برای ارجاع
+# en: Go to block
+command.reference/open = رفتن به بلوک
+# en: Open block in sidebar
+command.reference/open-aside = باز کردن بلوک در نوار کناری چپ
+# en: Open block in new tab
+command.reference/open-behind = باز کردن بلوک در زبانهٔ پس‌زمینه
+# en: Open block in other split
+command.reference/open-beside = باز کردن بلوک در بخش دیگر
+# en: Remove reference
+command.reference/remove = حذف ارجاع
+# en: Open in sidebar
+command.sidebar/park-page = باز کردن در نوار کناری چپ
+# en: Open in sidebar
+command.favourite/open-aside = باز کردن در نوار کناری چپ
+# en: Close split
+command.split/close = بستن بخش
+# en: Go to next split, or make one
+command.split/other = رفتن به بخش بعدی یا ساخت آن
+# en: Another handful
+command.query/another-sample = نمونهٔ تصادفی دیگر
+# en: As excerpts
+command.query/as-excerpts = به‌صورت گزیده
+# en: As a list
+command.query/as-list = به‌صورت فهرست
+# en: As a table
+command.query/as-table = به‌صورت جدول
+# en: Build query
+command.query/build = ساختن پرس‌وجو
+# en: Columns…
+command.query/columns = ستون‌ها…
+# en: Formulas and filter…
+command.query/computed = فرمول‌ها و پالایه…
+# en: Open as a search tab
+command.query/as-search = باز کردن در زبانهٔ جستجو
+# en: Copy the results
+command.query/copy = کپی نتایج
+# en: Collapse all results
+command.query/fold-all = جمع کردن همهٔ نتایج
+# en: Group…
+command.query/group = گروه‌بندی…
+# en: Only a handful by chance…
+command.query/sample = نمونهٔ تصادفی…
+# en: Sort…
+command.query/sort = مرتب‌سازی…
+# en: Totals…
+command.query/totals = جمع‌بندی‌ها…
+# en: Expand all results
+command.query/unfold-all = گستردن همهٔ نتایج
+# en: Find pages too…
+command.query/pages = جستجوی صفحه‌ها نیز…
+# en: Show where each result stands
+command.query/ways = نمایش مسیر هر نتیجه
+# en: Close tab
+command.tab/close = بستن زبانه
+# en: Close other tabs
+command.tab/close-others = بستن زبانه‌های دیگر
+# en: Go to a tab
+command.tab/list = رفتن به زبانه
+# en: Compare two devices
+command.graph/compare = مقایسهٔ دو دستگاه
+# en: Read all files again
+command.graph/reread = خواندن دوبارهٔ همهٔ فایل‌ها
+# en: Show the backups of this graph
+command.graph/backups = نمایش پشتیبان‌های این گراف
+# en: Git history
+command.git/history = تاریخچهٔ Git
+# en: Commit the notes now
+command.git/commit = اکنون یادداشت‌ها را کامیت کن
+# en: Move the tab to the left
+command.tab/move-left = جابه‌جایی زبانه به راست
+# en: Move the tab to the right
+command.tab/move-right = جابه‌جایی زبانه به چپ
+# en: New tab
+command.tab/new = زبانهٔ جدید
+# en: Next tab
+command.tab/next = زبانهٔ بعدی
+# en: Take out of group
+command.tab/out = خروج از گروه زبانه‌ها
+# en: Pin tab
+command.tab/pin = سنجاق کردن زبانه
+# en: Previous tab
+command.tab/previous = زبانهٔ قبلی
+# en: Reopen closed tab
+command.tab/reopen = باز کردن دوبارهٔ زبانهٔ بسته‌شده
+# en: Go to tab 1
+command.tab/to-1 = رفتن به زبانهٔ ۱
+# en: Go to tab 2
+command.tab/to-2 = رفتن به زبانهٔ ۲
+# en: Go to tab 3
+command.tab/to-3 = رفتن به زبانهٔ ۳
+# en: Go to tab 4
+command.tab/to-4 = رفتن به زبانهٔ ۴
+# en: Go to tab 5
+command.tab/to-5 = رفتن به زبانهٔ ۵
+# en: Go to tab 6
+command.tab/to-6 = رفتن به زبانهٔ ۶
+# en: Go to tab 7
+command.tab/to-7 = رفتن به زبانهٔ ۷
+# en: Go to tab 8
+command.tab/to-8 = رفتن به زبانهٔ ۸
+# en: Go to the last tab
+command.tab/to-last = رفتن به آخرین زبانه
+# en: Put under tab above
+command.tab/under = قرار دادن زیر زبانهٔ بالایی
+# en: Quick capture
+command.ui/quick-capture = یادداشت سریع
+# en: Document mode: on or off
+command.ui/toggle-document-mode = حالت سند: روشن یا خاموش
+# en: Show or hide the left sidebar
+command.ui/toggle-left-sidebar = نمایش یا پنهان کردن نوار کناری راست
+# en: Show or hide the right sidebar
+command.ui/toggle-right-sidebar = نمایش یا پنهان کردن نوار کناری چپ
+# en: Language
+command.ui/language = زبان
+# en: Light or dark
+command.ui/toggle-theme = روشن یا تیره
+# en: Switch my own styles off or on
+command.ui/toggle-own-styles = خاموش یا روشن کردن سبک‌های خودم
+# en: Settings
+command.ui/toggle-settings = تنظیمات
+# en: Make everything larger
+command.ui/zoom-in = بزرگ‌تر کردن همهٔ رابط
+# en: Make everything smaller
+command.ui/zoom-out = کوچک‌تر کردن همهٔ رابط
+# en: Normal size (100%)
+command.ui/zoom-reset = اندازهٔ عادی (۱۰۰٪)
+# en: New window
+command.window/new = پنجرهٔ جدید
+# en: Quit Tine
+command.window/quit = خروج از Tine
+
+# en: This needs the cursor in a block or on a link.
+command.nothingHere = مکان‌نما باید در یک بلوک یا روی یک پیوند باشد.
+# en: There is nothing here to do that with.
+command.notHere = اینجا چیزی برای انجام این کار وجود ندارد.
+# en: {key} waits for a second key.
+command.secondKey = {key} منتظر کلید دوم است.
+# en: This needs the cursor at a reference to a block.
+command.noReference = مکان‌نما باید روی یک ارجاع بلوک باشد.
+# en: This needs a page. Go to one first.
+command.noPage = این کار به یک صفحه نیاز دارد. ابتدا صفحه‌ای باز کنید.
+# en: No page is open here, and Undo is set to this page only.
+command.noPageToUndo = اینجا صفحه‌ای باز نیست و واگرد فقط برای همین صفحه تنظیم شده است.
+# en: No page is open here, and Redo is set to this page only.
+command.noPageToRedo = اینجا صفحه‌ای باز نیست و بازانجام فقط برای همین صفحه تنظیم شده است.
+# en: No block has the cursor, so nothing was written. Click where you want to write.
+command.noCursor = مکان‌نما در هیچ بلوکی نیست، پس چیزی نوشته نشد. جایی که می‌خواهید بنویسید کلیک کنید.
+
+# en: Show what refers to this block
+command.editor/references-of-block = نمایش ارجاع‌های این بلوک
+# en: Show unlinked references
+command.go/unlinked-references = نمایش ارجاع‌های بدون پیوند
+# en: Replace with block's text
+command.editor/replace-block-reference-at-point = جایگزینی ارجاع با متن بلوک
+# en: Open the link at the cursor or in the selected block
+command.editor/follow-link = باز کردن پیوند زیر مکان‌نما یا در بلوک انتخاب‌شده
+# en: Open the link at the cursor or in the selected block, in the other split
+command.editor/open-link-in-other-split = باز کردن پیوند زیر مکان‌نما یا در بلوک انتخاب‌شده، در بخش دیگر
+# en: Open the link at the cursor or in the selected block, in the right sidebar
+command.editor/open-link-in-sidebar = باز کردن پیوند زیر مکان‌نما یا در بلوک انتخاب‌شده، در نوار کناری چپ
+# en: Open the link at the cursor or in the selected block, in a background tab
+command.editor/open-link-in-tab = باز کردن پیوند زیر مکان‌نما یا در بلوک انتخاب‌شده، در زبانهٔ پس‌زمینه
+# en: Show the time spent on the task
+command.editor/time-spent = نمایش زمان صرف‌شده روی وظیفه
+# en: Show only this block and what is under it
+command.editor/zoom-in = تمرکز روی این بلوک و زیرمجموعه‌اش
+# en: Zoom out: to the block above, or the page
+command.editor/zoom-out = خروج از تمرکز: به بلوک والد یا صفحه
+
+# en: Links in what is selected
+links.menu = پیوندها در بخش انتخاب‌شده
+# en: There is no link in what is selected.
+links.none = در بخش انتخاب‌شده پیوندی وجود ندارد.
+# en: Copy the picture
+command.picture/copy = کپی تصویر
+# en: See the picture large
+command.picture/large = نمایش بزرگ تصویر
+# en: Remove the picture and its file
+command.picture/remove = حذف تصویر و فایل آن
+# en: Picture as wide as the text
+command.picture/width-100 = عرض تصویر هم‌اندازهٔ متن
+# en: Picture a quarter as wide as the text
+command.picture/width-25 = عرض تصویر یک‌چهارم متن
+# en: Picture half as wide as the text
+command.picture/width-50 = عرض تصویر نصف متن
+# en: Picture three quarters as wide as the text
+command.picture/width-75 = عرض تصویر سه‌چهارم متن
+# en: Picture in its own size
+command.picture/width-own = اندازهٔ اصلی تصویر
+
+# en: Diagnostic report
+command.ui/diagnostics = گزارش عیب‌یابی
+# en: Recent errors
+command.ui/recent-errors = خطاهای اخیر
+
+# en: Keyboard shortcuts
+command.go/keyboard-shortcuts = میانبرهای صفحه‌کلید
+# en: Go to the start of the block
+command.editor/beginning-of-block = رفتن به آغاز بلوک
+# en: Go to the end of the block
+command.editor/end-of-block = رفتن به پایان بلوک
+# en: Go one word back
+command.editor/backward-word = یک واژه به عقب
+# en: Go one word on
+command.editor/forward-word = یک واژه به جلو
+# en: Delete the word before the cursor
+command.editor/backward-kill-word = حذف واژهٔ پیش از مکان‌نما
+# en: Delete the word behind the cursor
+command.editor/forward-kill-word = حذف واژهٔ پس از مکان‌نما
+# en: Delete to the start of the line
+command.editor/kill-line-before = حذف تا آغاز سطر
+# en: Delete to the end of the line
+command.editor/kill-line-after = حذف تا پایان سطر
+# en: Delete all words of the block
+command.editor/clear-block = حذف همهٔ نوشتهٔ بلوک
+# en: Copy the code
+command.code/copy = کپی کد
+# en: Set the language of the code
+command.code/language = تعیین زبان کد
+# en: About Tine and version
+command.help/about = دربارهٔ Tine و نسخه
+# en: What Tine can do (feature list)
+command.help/features = Tine چه می‌کند (فهرست قابلیت‌ها)
+# en: First-run screen
+command.help/first-run = صفحهٔ نخستین اجرا
+# en: Open the Guide
+command.help/guide = باز کردن کتابچهٔ راهنما
+# en: List of keys and commands
+command.help/keys = فهرست میانبرها و فرمان‌ها
+# en: Help
+command.help/open = راهنما
+# en: Release notes
+command.help/release-notes = یادداشت‌های انتشار
+# en: Start the Guide afresh…
+command.help/reset-guide = شروع دوبارهٔ کتابچهٔ راهنما…
+# en: Insert Upcoming, the days to come
+command.editor/insert-upcoming = درج «پیش رو»، روزهای آینده
+# en: Arrange what shows with today, on a page
+command.go/arrange-today = چیدمان آنچه همراه امروز می‌آید، روی یک صفحه
+# en: Choose a split or a border with the arrows
+command.split/choose = انتخاب بخش یا مرز با کلیدهای جهت
+# en: Split down
+command.split/down = بخش جدید در پایین
+# en: Let split fill the window
+command.split/fill = بخش همهٔ پنجره را بگیرد
+# en: Go to the split before
+command.split/previous = رفتن به بخش پیشین
+# en: Split right
+command.split/right = بخش جدید در راست
+# en: Move tab to next split
+command.tab/to-next-split = بردن زبانه به بخش بعدی
+
+# en: Insert YouTube timestamp
+command.editor/insert-youtube-timestamp = درج زمان ویدیوی یوتیوب
+
+# en: Export selection…
+command.editor/export = برون‌بری گزیده…
+# en: Show children as outline
+command.editor/show-as-outline = نمایش زیربلوک‌ها به‌صورت ساختار
+# en: Show children as table
+command.editor/show-as-table = نمایش زیربلوک‌ها به‌صورت جدول
+# en: Export page…
+command.page/export = برون‌بری این صفحه…
+# en: Print / export to PDF…
+command.page/print = چاپ یا ذخیره به‌صورت PDF…
+# en: Export the results…
+command.query/export = برون‌بری نتیجه‌ها…
+# en: Largest groups first
+command.query/largest-first = بزرگ‌ترین گروه‌ها اول
+# en: Copy this graph's path
+command.graph/copy-path = کپی مسیر این گراف
+# en: Create a new graph…
+command.graph/new = ساختن گراف تازه…
+# en: Open a graph folder…
+command.graph/open = باز کردن پوشهٔ گراف…
+# en: Show this graph's folder
+command.graph/show-folder = نمایش پوشهٔ این گراف
+# en: Switch graph…
+command.graph/switch = رفتن به گراف دیگر…
+# en: PDF: fit whole page
+command.pdf/fit-page = PDF: هم‌اندازهٔ صفحه
+# en: PDF: fit width
+command.pdf/fit-width = PDF: هم‌اندازهٔ پهنا
+# en: PDF: show or hide outline
+command.pdf/outline = PDF: نمایش یا پنهان کردن ساختار
+# en: PDF: rotate clockwise
+command.pdf/rotate = PDF: چرخاندن ساعت‌گرد
+# en: PDF: open a second view
+command.pdf/second-view = PDF: باز کردن نمای دوم
+# en: PDF: zoom in
+command.pdf/zoom-in = PDF: بزرگ‌نمایی
+# en: PDF: zoom out
+command.pdf/zoom-out = PDF: کوچک‌نمایی
+# en: PDF: reset zoom
+command.pdf/zoom-reset = PDF: بازنشانی بزرگ‌نمایی
+# en: Choose a theme
+command.ui/select-theme-color = انتخاب پوسته
+# en: Choose an accent colour
+command.ui/accent-colors-picker = انتخاب رنگ تأکید
+# en: Wide mode
+command.ui/toggle-wide-mode = حالت پهن

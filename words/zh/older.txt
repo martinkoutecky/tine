@@ -1,0 +1,92 @@
+# 页面的历史版本（来自历史记录和备份，第 12 章）。
+
+# en: Older versions of {page}
+older.name = {page} 的历史版本
+# en: Restoring one replaces the whole page; Undo takes it back. For a part of it, copy that.
+older.about = 恢复某个版本会替换整个页面，也可随时撤销。如只需其中一部分，可直接复制。
+# en: Everything that Tine saved here since {day} is in this list.
+older.since = 自 {day} 起 Tine 在此保存过的所有版本都在此列表中。
+# en: Only backups have older versions of this page.
+older.onlyBackups = 只有备份中保存了此页面的历史版本。
+# en: 1 save shortly before
+older.saves.one = 此前片刻有 1 次保存
+# en: {n} saves shortly before
+older.saves.other = 此前片刻有 {n} 次保存
+# en: from a backup
+older.inBackup = 来自备份
+# en: +{came} −{went} lines
+older.changed = +{came} −{went} 行
+# en: written elsewhere
+older.theirs = 由其他程序写入
+# en: the oldest
+older.first = 最早版本
+# en: Show more
+older.more = 显示更多
+# en: Looking for them…
+older.looking = 正在查找…
+# en: There is no older version of this page.
+older.none = 此页面没有历史版本。
+# en: Some can't be seen: {why}
+older.notAll = 部分版本无法查看：{why}
+# en: It can't be read: {why}
+older.failed = 无法读取：{why}
+# en: This is what stands on the page now.
+older.isNow = 这与当前页面内容相同。
+# en: The older version beside the page as it is now
+older.beside = 历史版本与当前页面对比
+# en: Then
+older.then = 当时
+# en: Now
+older.now = 现在
+# en: Show 1 line that is the same
+older.same.one = 显示 1 行相同内容
+# en: Show {n} lines that are the same
+older.same.other = 显示 {n} 行相同内容
+# en: Copy
+older.copy = 复制
+# en: Copy what stood here then
+older.copyText = 复制当时的这段内容
+# en: Copied
+older.copied = 已复制
+# en: Restore this version
+older.restore = 恢复此版本
+# en: Close
+older.close = 关闭
+# en: Empty…
+older.empty = 清空…
+# en: Empty the older versions?
+older.emptyAsk = 清空历史版本？
+# en: Of the page {page}
+older.ofThis = 仅页面 {page}
+# en: Of all pages of this graph
+older.ofAll = 此图谱的全部页面
+# en: They go for good, and with them the kept texts. This can't be undone. What stands on the pages stays.
+older.emptyText = 这些历史版本及暂存文本将被永久清除，无法撤销。页面当前内容不受影响。
+# en: Backups, deleted pages and files in the trash, and Undo still hold what they held; so does a kept text that is listed under another name or without a page.
+older.stays = 备份、回收站中的页面和文件以及撤销记录不受影响；列在其他名称下或无归属页面的暂存文本也会保留。
+# en: Backups, deleted pages and files in the trash, and Undo still hold what they held.
+older.staysAll = 备份、回收站中的页面和文件以及撤销记录不受影响。
+# en: Empty them
+older.emptyYes = 清空
+# en: They are being emptied…
+older.emptying = 正在清空…
+# en: The older versions and their kept texts are gone. Backups, the trash and Undo still hold what they held.
+older.emptied = 历史版本和暂存文本已清空。备份、回收站和撤销记录不受影响。
+# en: Not all older versions could be emptied: {why}
+older.notEmptied = 未能清空全部历史版本：{why}
+# en: Words of yours are gone: see them
+older.went = 你写过的文字不见了：查看
+# en: See them
+older.see = 查看
+# en: It's all right
+older.allRight = 没关系
+# en: It's all right for all of them
+older.allRightAll = 全部忽略
+# en: Nothing is missing, or you know it: the sign goes. The words stay in the older versions.
+older.allRightText = 没有遗漏或你已知晓：隐藏此提示，文字仍保留在历史版本中。
+# en: Words of yours are gone from 1 page
+older.wentFrom.one = 1 个页面中有你写过的文字不见了
+# en: Words of yours are gone from {n} pages
+older.wentFrom.other = {n} 个页面中有你写过的文字不见了
+# en: It looks as if another program wrote an older copy of this page back: words you had typed since are gone from it. They are in its older versions. Click to see them.
+older.wentText = 似乎有其他程序写回了此页面的旧副本，导致你后来输入的文字不见了。它们保存在历史版本中，点击即可查看。

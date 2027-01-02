@@ -1,0 +1,97 @@
+[
+ {
+  "title_format": "MMM do, yyyy",
+  "link": "Dec 10th, 2026",
+  "day": "2026-12-10"
+ },
+ {
+  "title_format": "MMM do, yyyy",
+  "link": "dec 10th, 2026",
+  "day": "2026-12-10"
+ },
+ {
+  "title_format": "MMM do, yyyy",
+  "link": "2026-12-10",
+  "day": "2026-12-10"
+ },
+ {
+  "title_format": "MMM do, yyyy",
+  "link": "2026_12_10",
+  "day": "2026-12-10"
+ },
+ {
+  "title_format": "dd.MM.yyyy",
+  "link": "22.10.2026",
+  "day": "2026-10-22"
+ },
+ {
+  "title_format": "dd.MM.yyyy",
+  "link": "2026-10-22",
+  "day": "2026-10-22"
+ },
+ {
+  "title_format": "dd.MM.yyyy",
+  "link": "2026_10_22",
+  "day": "2026-10-22"
+ },
+ {
+  "title_format": "dd.MM.yyyy",
+  "link": "Oct 22nd, 2026",
+  "day": "2026-10-22"
+ },
+ {
+  "title_format": "MM-dd-yyyy",
+  "link": "05-01-2026",
+  "day": "2026-05-01"
+ },
+ {
+  "title_format": "dd-MM-yyyy",
+  "link": "05-01-2026",
+  "day": "2026-01-05"
+ },
+ {
+  "title_format": "MMM do, yyyy",
+  "link": "Feb 29th, 2028",
+  "day": "2028-02-29"
+ },
+ {
+  "title_format": "MMM do, yyyy",
+  "link": "Feb 29th, 2026",
+  "day": null
+ },
+ {
+  "title_format": "MMM do, yyyy",
+  "link": "Apr 31st, 2026",
+  "day": null
+ },
+ {
+  "title_format": "MMM do, yyyy",
+  "link": "2026-13-01",
+  "day": null
+ },
+ {
+  "title_format": "MMM do, yyyy",
+  "link": "2026_02_30",
+  "day": null
+ },
+ {
+  "title_format": "MMM do, yyyy",
+  "link": "Dec 2026",
+  "day": null
+ },
+ {
+  "title_format": "MMM do, yyyy",
+  "link": "Dec 10th",
+  "day": null
+ },
+ {
+  "title_format": "MMM do, yyyy",
+  "link": "10/12",
+  "day": null
+ },
+ {
+  "title_format": "MMM do, yyyy",
+  "link": "2026",
+  "day": null
+ }
+]

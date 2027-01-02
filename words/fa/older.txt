@@ -1,0 +1,92 @@
+# نسخه‌های قبلی صفحه، از تاریخچه و پشتیبان‌ها (فصل ۱۲).
+
+# en: Older versions of {page}
+older.name = نسخه‌های قبلی {page}
+# en: Restoring one replaces the whole page; Undo takes it back. For a part of it, copy that.
+older.about = بازیابی هر نسخه کل صفحه را جایگزین می‌کند و با واگرد برمی‌گردد. برای بخشی از آن، همان بخش را کپی کنید.
+# en: Everything that Tine saved here since {day} is in this list.
+older.since = هر چه Tine از {day} اینجا ذخیره کرده در این فهرست است.
+# en: Only backups have older versions of this page.
+older.onlyBackups = فقط پشتیبان‌ها نسخه‌های قبلی این صفحه را دارند.
+# en: 1 save shortly before
+older.saves.one = ۱ ذخیرهٔ کمی پیش‌تر
+# en: {n} saves shortly before
+older.saves.other = {n} ذخیرهٔ کمی پیش‌تر
+# en: from a backup
+older.inBackup = از پشتیبان
+# en: +{came} −{went} lines
+older.changed = +{came} −{went} خط
+# en: written elsewhere
+older.theirs = نوشته‌شده در برنامهٔ دیگر
+# en: the oldest
+older.first = قدیمی‌ترین
+# en: Show more
+older.more = نمایش بیشتر
+# en: Looking for them…
+older.looking = در حال جستجو…
+# en: There is no older version of this page.
+older.none = نسخهٔ قبلی برای این صفحه وجود ندارد.
+# en: Some can't be seen: {why}
+older.notAll = برخی قابل مشاهده نیستند: {why}
+# en: It can't be read: {why}
+older.failed = خوانده نشد: {why}
+# en: This is what stands on the page now.
+older.isNow = این همان چیزی است که اکنون در صفحه هست.
+# en: The older version beside the page as it is now
+older.beside = نسخهٔ قبلی در کنار صفحهٔ فعلی
+# en: Then
+older.then = آن زمان
+# en: Now
+older.now = اکنون
+# en: Show 1 line that is the same
+older.same.one = نمایش ۱ خط یکسان
+# en: Show {n} lines that are the same
+older.same.other = نمایش {n} خط یکسان
+# en: Copy
+older.copy = کپی
+# en: Copy what stood here then
+older.copyText = کپی متن آن زمان
+# en: Copied
+older.copied = کپی شد
+# en: Restore this version
+older.restore = بازیابی این نسخه
+# en: Close
+older.close = بستن
+# en: Empty…
+older.empty = خالی کردن…
+# en: Empty the older versions?
+older.emptyAsk = نسخه‌های قبلی خالی شوند؟
+# en: Of the page {page}
+older.ofThis = فقط صفحهٔ {page}
+# en: Of all pages of this graph
+older.ofAll = همهٔ صفحه‌های این گراف
+# en: They go for good, and with them the kept texts. This can't be undone. What stands on the pages stays.
+older.emptyText = این نسخه‌ها و متن‌های نگهداری‌شده برای همیشه پاک می‌شوند و واگرد ندارند. متن فعلی صفحه‌ها دست‌نخورده می‌ماند.
+# en: Backups, deleted pages and files in the trash, and Undo still hold what they held; so does a kept text that is listed under another name or without a page.
+older.stays = پشتیبان‌ها، صفحه‌ها و فایل‌های سطل بازیافت و واگرد دست‌نخورده می‌مانند؛ متن‌های نگهداری‌شده زیر نام دیگر یا بدون صفحه نیز می‌مانند.
+# en: Backups, deleted pages and files in the trash, and Undo still hold what they held.
+older.staysAll = پشتیبان‌ها، صفحه‌ها و فایل‌های سطل بازیافت و واگرد دست‌نخورده می‌مانند.
+# en: Empty them
+older.emptyYes = خالی کردن
+# en: They are being emptied…
+older.emptying = در حال خالی کردن…
+# en: The older versions and their kept texts are gone. Backups, the trash and Undo still hold what they held.
+older.emptied = نسخه‌های قبلی و متن‌های نگهداری‌شده پاک شدند. پشتیبان‌ها، سطل بازیافت و واگرد دست‌نخورده‌اند.
+# en: Not all older versions could be emptied: {why}
+older.notEmptied = همهٔ نسخه‌های قبلی پاک نشدند: {why}
+# en: Words of yours are gone: see them
+older.went = نوشته‌هایی از شما حذف شده: مشاهده
+# en: See them
+older.see = مشاهده
+# en: It's all right
+older.allRight = اشکالی ندارد
+# en: It's all right for all of them
+older.allRightAll = برای همه اشکالی ندارد
+# en: Nothing is missing, or you know it: the sign goes. The words stay in the older versions.
+older.allRightText = چیزی کم نیست یا از آن آگاهید: این نشانه پنهان می‌شود و متن‌ها در نسخه‌های قبلی می‌مانند.
+# en: Words of yours are gone from 1 page
+older.wentFrom.one = نوشته‌های شما از ۱ صفحه حذف شده است
+# en: Words of yours are gone from {n} pages
+older.wentFrom.other = نوشته‌های شما از {n} صفحه حذف شده است
+# en: It looks as if another program wrote an older copy of this page back: words you had typed since are gone from it. They are in its older versions. Click to see them.
+older.wentText = به نظر می‌رسد برنامهٔ دیگری نسخهٔ قدیمی‌تری از این صفحه را بازنویسی کرده و نوشته‌های بعدی شما حذف شده‌اند. آن‌ها در نسخه‌های قبلی هستند؛ برای مشاهده کلیک کنید.

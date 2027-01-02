@@ -1,0 +1,94 @@
+# 用 Git 保存的笔记历史（第 14 章）。
+
+# en: Tine makes a commit of your notes by itself: a while after you stop writing, when you close it, and before and after you rename, merge or delete a page or restore a backup. Nothing is sent anywhere.
+git.about = 只要你停止书写一会儿、关闭 Tine，或者重命名、合并、删除页面以及恢复备份（之前和之后），Tine 就会自动提交你的笔记。不会向任何地方发送内容。
+# en: These notes are in no Git repository yet.
+git.none = 这些笔记还不在任何 Git 仓库中。
+# en: Repository {top}, branch {branch}.
+git.own = 仓库 {top}，分支 {branch}。
+# en: These notes lie inside another repository, {top}, and the commits will go there, into its branch {branch}. Only what is in the folder of your notes is committed; what you have prepared elsewhere in it stays prepared.
+git.part = 这些笔记位于另一个仓库 {top} 之内，提交会进入该仓库的分支 {branch}。只提交笔记文件夹中的内容；你在仓库其他位置暂存的内容保持暂存。
+# en: From one commit to the next at least
+git.every = 两次提交之间至少间隔
+# en: 10 seconds
+git.every.10 = 10 秒
+# en: 1 minute
+git.every.60 = 1 分钟
+# en: 5 minutes
+git.every.300 = 5 分钟
+# en: 30 minutes
+git.every.1800 = 30 分钟
+# en: 1 hour
+git.every.3600 = 1 小时
+# en: 1 day
+git.every.86400 = 1 天
+# en: This makes very many commits.
+git.many = 这会产生非常多的提交。
+# en: Turn on
+git.on = 开启
+# en: Make a repository here and turn on
+git.create = 在此创建仓库并开启
+# en: Turn off
+git.off = 关闭历史
+# en: Close
+git.close = 关闭窗口
+# en: Last commit: {subject}, {when}
+git.last = 最近一次提交：{subject}，{when}
+# en: There is no commit yet.
+git.noCommit = 还没有提交。
+# en: The history takes {size} MB.
+git.size = 历史占用 {size} MB。
+# en: Tine has added to .gitignore: {rules}
+git.added = Tine 已添加到 .gitignore：{rules}
+# en: Has no commit of its own, as none could be made just then: {act}
+git.missing = 当时无法提交，因此没有单独的提交：{act}
+# en: Git has been working in this repository since {when}, or has ended without clearing up.
+git.lock = 自 {when} 起，Git 一直在此仓库中工作，或者已结束但没有清理。
+# en: Git has ended …
+git.unlock = Git 已结束…
+# en: Is no Git working there any more?
+git.unlockAsk = 那里确实没有 Git 在工作了吗？
+# en: Another program, or another window, may still be at a commit, a merge or the like. If you clear this away while it works, its work can be lost.
+git.unlockText = 其他程序或其他窗口可能仍在进行提交、合并等操作。如果在它工作时清除，它的工作可能会丢失。
+# en: Clear it away
+git.unlockYes = 清除
+# en: These notes are in no Git repository.
+git.stop.NoRepository = 这些笔记不在任何 Git 仓库中。
+# en: The repository belongs to another user of this computer, so Git does not open it.
+git.stop.Untrusted = 该仓库属于此计算机的另一个用户，因此 Git 不会打开它。
+# en: These notes are in another repository than when you turned the history on: {it}. Tine commits nothing there; to keep it there, turn the history off and on again.
+git.stop.Other = 这些笔记所在的仓库与你开启历史时的不同：{it}。Tine 不会在那里提交；若要在那里保存历史，请先关闭再重新开启。
+# en: No branch is checked out, so Tine commits nothing. Check one out in Git.
+git.stop.NoBranch = 没有检出任何分支，因此 Tine 不会提交。请在 Git 中检出一个分支。
+# en: A merge, a rebase or the like is not finished. Finish it in Git; until then Tine commits nothing.
+git.stop.Unfinished = 合并、变基等操作尚未完成。请在 Git 中完成；在此之前 Tine 不会提交。
+# en: Commits here are to be signed, which Tine can't do. Commit in Git, or turn commit.gpgsign off for this repository.
+git.stop.Signed = 此处的提交需要签名，而 Tine 无法签名。请在 Git 中提交，或为此仓库关闭 commit.gpgsign。
+# en: At each commit Git would run {it}. Tine runs no such programs, so it makes no commits here. If Tine is to keep the history, take that file away; what it did is then no longer done.
+git.stop.Hook = 每次提交时 Git 都会运行 {it}。Tine 不运行这类程序，因此不在此提交。如果要由 Tine 保存历史，请移走该文件；它原先所做的事也就不再进行。
+# en: Git's own list of files is missing or can't be read, so Tine commits nothing. “git status” says more.
+git.stop.NoList = Git 自己的文件列表缺失或无法读取，因此 Tine 不会提交。“git status” 会给出更多信息。
+# en: {it} is not checked out here, or Git was told not to look at it. Tine commits nothing, as the history would not hold your notes as they are.
+git.stop.NotLaidOut = {it} 没有在此检出，或者 Git 被要求不查看它。历史将无法如实保存你的笔记，因此 Tine 不会提交。
+# en: You have prepared {it} for a commit, and the file has changed since. Commit it, or take it back with “git restore --staged”; until then Tine commits nothing.
+git.stop.Prepared = 你已暂存 {it} 准备提交，但此后文件又有更改。请提交它，或用 “git restore --staged” 取消暂存；在此之前 Tine 不会提交。
+# en: {it} falls under rules for encrypted or large files. Tine can't follow them and commits nothing. Commit it in Git.
+git.stop.Filter = {it} 受加密文件或大文件规则约束。Tine 无法遵循这些规则，因此不会提交。请在 Git 中提交它。
+# en: Git would change the line ends of {it}, so Tine commits nothing. “git config core.autocrlf false” turns that off, unless .gitattributes asks for it.
+git.stop.LineEnds = Git 会更改 {it} 的行尾，因此 Tine 不会提交。除非 .gitattributes 有此要求，否则可用 “git config core.autocrlf false” 关闭。
+# en: Another Git is at work in this repository. Tine tries again.
+git.stop.Busy = 另一个 Git 正在此仓库中工作。Tine 会重试。
+# en: Something changed while Tine made the commit. It tries again.
+git.stop.Changed = Tine 提交时有内容发生了变化。它会重试。
+# en: Waiting until all notes are in their files.
+git.stop.Unsaved = 正在等待所有笔记写入文件。
+# en: The commit has failed: {it}
+git.stop.Failed = 提交失败：{it}
+# en: A commit is a state of all your notes to which you can go back later, with Git or any program that knows it. It is kept in a folder “.git”, here on this device. Left out are files that Git is told to ignore, temporary files, Tine's own and those of sync programs, and folders that are Git repositories themselves.
+git.what = 一次提交就是你全部笔记的一个状态，以后可以用 Git 或任何支持它的程序回到那里。它保存在本设备的“.git”文件夹中。不包括：Git 被要求忽略的文件、临时文件、Tine 和同步程序自己的文件，以及本身就是 Git 仓库的文件夹。
+# en: Repository {top}.
+git.at = 仓库 {top}。
+# en: The first commit is being made. With many notes this takes a while; you can go on writing, and close this.
+git.first = 正在进行第一次提交。笔记很多时需要一些时间；你可以继续书写，也可以关闭此窗口。
+# en: The drive is full, so no commit could be made. Your notes are not touched by this. Make some room; Tine tries again.
+git.stop.Full = 磁盘已满，因此无法提交。你的笔记不受影响。请腾出一些空间；Tine 会重试。

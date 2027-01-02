@@ -1,0 +1,32 @@
+/* Code in a block (code.ts): the numbers of its lines, its colours, and the box in which it scrolls sideways. It is read from the left, whatever its words are. */
+.cm-content .row.coded { --numbers: calc(max(48px, 24px + var(--digits) * 1ch) + 1px); padding-left: calc(var(--start) + var(--in, 0em) + var(--numbers)); padding-right: calc(var(--end) + 13px); }
+.cm-content .row.coded::before { content: attr(data-line) / ""; top: auto; direction: ltr; left: calc(var(--start) + var(--in, 0em)); width: calc(var(--numbers) - 14px); text-align: right; text-align-last: right; height: auto; font: inherit; color: var(--faint); user-select: none; -webkit-user-select: none; pointer-events: none; }
+/* its first line holds the language and the buttons, at the right */
+.cm-content .row.code.starts { --in-over: 10px; }
+.cm-content .row.code.starts:not(.coded) { --in-under: 5px; font-size: 0.6875em; line-height: calc(16em / 11); padding-right: calc(var(--end) + 48px); text-align: right; }
+.cm-content .row.code.starts:not(.coded):has(.mark.written) { padding-left: calc(var(--start) + var(--in, 0em) + 12px); text-align: left; }
+/* the last one is as high without its signs as with them */
+.cm-content .row.code.fence:not(.starts) { --in-over: 0px; --in-under: 0px; box-sizing: content-box; height: 11px; padding-left: calc(var(--start) + var(--in, 0em) + 12px); font-size: 0.6875em; line-height: 1; }
+.cm-content .code-box + .row.code.fence:not(.starts) { height: 1px; line-height: 1px; }
+.cm-content .row.code.ends:not(.fence) { --in-under: 10px; }
+.mark.Language:not(.written) { cursor: pointer; color: var(--faint); }
+.mark.Language:not(.written):hover { color: var(--text); }
+
+/* the box holds what is painted for the row, and stands still; the lines in it move, over nothing of it but its ground */
+.code-box { box-sizing: border-box; display: grid; grid-template-columns: minmax(100%, max-content); overflow: auto hidden; overscroll-behavior-x: contain; }
+/* below the last line there is room for the bar */
+.cm-content .code-box.row { padding: 0 0 11px; border: solid transparent; border-width: 0 var(--end) 0 calc(var(--start) + var(--in, 0em)); background-origin: border-box; }
+.cm-content .code-box.row::before { content: none; }
+.cm-content .code-box > .row.coded { min-width: calc(var(--longest) * 1ch + var(--numbers)); padding: 0 13px 0 var(--numbers); font-size: 1em; background: none; white-space: pre; overflow-wrap: normal; word-break: normal; }
+.cm-content .code-box > .row.coded::before { position: sticky; left: 0; display: inline-block; box-sizing: border-box; width: var(--numbers); margin-left: calc(-1 * var(--numbers)); padding-right: 14px; background: linear-gradient(to right, var(--line) 1px, var(--code-ground) 1px); }
+
+.tok-keyword, .tok-atom, .tok-bool, .tok-meta { color: var(--code-word); }
+.tok-string, .tok-string2, .tok-inserted { color: var(--code-text); }
+.tok-number, .tok-literal { color: var(--code-number); }
+.tok-variableName.tok-definition, .tok-propertyName, .tok-labelName, .tok-macroName, .tok-link, .tok-url { color: var(--code-name); }
+.tok-typeName, .tok-className, .tok-namespace { color: var(--code-type); }
+.tok-comment { color: var(--code-note); font-style: italic; }
+.tok-invalid, .tok-deleted { color: var(--harm); }
+.tok-heading, .tok-strong { font-weight: 700; }
+.tok-emphasis { font-style: italic; }
+.tok-strikethrough { text-decoration: line-through; }

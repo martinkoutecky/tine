@@ -1,0 +1,88 @@
+# تقویم کوچک برای تعیین تاریخ بلوک.
+
+# en: Scheduled
+date.Scheduled = زمان‌بندی
+# en: Deadline
+date.Deadline = مهلت
+# en: Scheduled instead
+date.turnTo.Scheduled = تغییر به زمان‌بندی
+# en: Deadline instead
+date.turnTo.Deadline = تغییر به مهلت
+# en: Choose a day
+date.calendar = انتخاب روز
+# en: Previous month
+date.previous = ماه قبل
+# en: Next month
+date.next = ماه بعد
+# en: Time
+date.time = ساعت
+# en: none
+date.timeHint = ندارد
+# en: That is no time of day.
+date.noTime = ساعت معتبر نیست.
+# en: No date
+date.none = بدون تاریخ
+# en: Set
+date.set = اعمال
+# en: Today
+date.today = امروز
+# en: Link to a day
+date.link = پیوند به یک روز
+# en: Go to a day
+date.goTo = رفتن به یک روز
+# en: has notes
+date.hasNotes = دارای یادداشت
+# en: no notes, but mentioned
+date.mentioned = بدون یادداشت، ولی یادشده
+# en: Repeating by the hour needs a time of day.
+date.hoursNeedTime = تکرار ساعتی به تعیین ساعت نیاز دارد.
+# en: Repeat
+date.repeat = تکرار
+# en: How many
+date.every = فاصله
+# en: Never
+date.never = هرگز
+# en: hours
+date.unit.Hour = ساعت
+# en: days
+date.unit.Day = روز
+# en: weeks
+date.unit.Week = هفته
+# en: months
+date.unit.Month = ماه
+# en: years
+date.unit.Year = سال
+# en: Counted from
+date.countedFrom = مبنای شمارش
+# en: from the planned date
+date.from.Planned = از تاریخ برنامه‌ریزی‌شده
+# en: past the missed times
+date.from.NextToCome = پس از نوبت‌های گذشته
+# en: from the day it is done
+date.from.Finished = از روز انجام‌شدن
+
+# en: Priority
+priority.menu = اولویت
+# en: No priority
+priority.none = بدون اولویت
+
+# en: It is {day}. Go to today
+journal.newDay = امروز {day} است. رفتن به امروز
+# en: Your notes are still being read. The template of the day may still come, below what you write.
+journal.templateMayCome = یادداشت‌های شما هنوز در حال خواندن است. الگوی روز ممکن است پایین نوشته‌های شما افزوده شود.
+# en: With today
+today.title = همراه امروز
+# en: Customize today's sections…
+today.arrange = سفارشی‌کردن بخش‌های امروز…
+# en: Scheduled & Deadline
+today.due = برنامه‌ریزی‌شده و سررسید
+# en: Long overdue
+today.overdue = خیلی عقب‌افتاده
+# en: Upcoming
+today.upcoming = پیش رو
+# en: Show the days to come
+today.foldUpcoming = نمایش روزهای آینده
+# en: 1 day
+today.days.one = ۱ روز
+# en: {n} days
+today.days.other = {n} روز

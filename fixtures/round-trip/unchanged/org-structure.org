@@ -1,0 +1,16 @@
+#+TITLE: Kept as written
+#+FILETAGS: :a:b:
+
+Text before the first headline.
+
+* one      :tag1:tag2:
+*** three levels down at once
+** two
+- a list item
+  - nested item
+| a | b |
+|---+---|
+| 1 | 2 |
+#+BEGIN_SRC sh
+* not a headline
+#+END_SRC

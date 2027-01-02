@@ -1,0 +1,38 @@
+# Writing in the cells of a table (chapter 09)
+cell.field = Cell of the table
+cell.onlyShown = This is only shown here and can't be written.
+cell.tooMany = What you copied has more rows or columns than there are here. Nothing was written.
+cell.noState = No task
+cell.before = Tine ended before it was sure that it is saved. Look whether it stands there; if not, copy it.
+
+# A whole column
+command.field/new = New column
+column.isFixed = Tine gives this column; only a property's is renamed or deleted.
+command.field/formula = Change the formula…
+column.menu = Column “{field}”
+command.field/rename = Rename the column
+column.renameAsk = Rename the column “{field}”
+column.newName = New name of the column
+column.renameYes = Rename
+command.field/delete = Delete the column
+column.deleteAsk = Delete the column “{field}”?
+column.deleteText = All rows lose this value, also those that are not shown now.
+column.deleteYes = Delete
+column.where = {blocks} on {pages} have it.
+column.wherePages = {pages} have it.
+column.inside.one = 1 block inside another result keeps it.
+column.inside.other = {n} blocks inside other results keep it.
+column.nowhere = No row has it.
+column.counting = Counting the rows…
+column.notRead = These can't be read and stay as they are: {pages}
+column.isUsed.one = 1 row has “{name}” already. Nothing was renamed.
+column.isUsed.other = {n} rows have “{name}” already. Nothing was renamed.
+column.failed = The rows can't be counted now. Nothing was changed.
+
+# Rows
+row.menu = Row
+command.row/new = New row
+command.row/delete = Delete the row
+row.isPage = This row is a page.
+row.noPlace = A query's table has no place for a new row. Write it where it belongs, and it is found.
+row.gone = This row is gone, or its page can't be read.

@@ -1,0 +1,157 @@
+{
+ "hidden_setting": [
+  "/pages/private",
+  "drafts"
+ ],
+ "files": [
+  {
+   "path": "pages/a.md",
+   "page": true
+  },
+  {
+   "path": "pages/a.markdown",
+   "page": true
+  },
+  {
+   "path": "pages/a.MD",
+   "page": true
+  },
+  {
+   "path": "pages/a.Org",
+   "page": true
+  },
+  {
+   "path": "a.md",
+   "page": true
+  },
+  {
+   "path": "deep/er/and/deeper/a.md",
+   "page": true
+  },
+  {
+   "path": "pages/a.txt",
+   "page": false
+  },
+  {
+   "path": "pages/a.md.bak",
+   "page": false
+  },
+  {
+   "path": "pages/.a.md",
+   "page": false
+  },
+  {
+   "path": ".git/a.md",
+   "page": false
+  },
+  {
+   "path": "pages/.trash/a.md",
+   "page": false
+  },
+  {
+   "path": "node_modules/x/a.md",
+   "page": false
+  },
+  {
+   "path": "assets/a.md",
+   "page": false
+  },
+  {
+   "path": "pages/assets/a.md",
+   "page": true
+  },
+  {
+   "path": "publish/a.md",
+   "page": false
+  },
+  {
+   "path": "published-queries/q/a.md",
+   "page": false
+  },
+  {
+   "path": "logseq/bak/pages/a/2026-12-01T10_00_00.000Z.Desktop.md",
+   "page": false
+  },
+  {
+   "path": "logseq/version-files/local/pages/a.md",
+   "page": false
+  },
+  {
+   "path": "logseq/.recycle/1765000000000__pages_a.md",
+   "page": false
+  },
+  {
+   "path": "logseq/.tine-trash/pages/a.md",
+   "page": false
+  },
+  {
+   "path": "pages/private/a.md",
+   "page": false
+  },
+  {
+   "path": "pages/private-too.md",
+   "page": false
+  },
+  {
+   "path": "drafts/a.md",
+   "page": false
+  },
+  {
+   "path": "drafts-2.md",
+   "page": false
+  },
+  {
+   "path": "pages/drafts/a.md",
+   "page": true
+  },
+  {
+   "path": "pages/a.sync-conflict-20261201-101112-ABCDEFG.md",
+   "page": false
+  },
+  {
+   "path": "pages/a.sync-conflict-20261201-101112.md",
+   "page": false
+  },
+  {
+   "path": "journals/2026_12_01.sync-conflict-20261201-101112-ABCDEFG.org",
+   "page": false
+  },
+  {
+   "path": "pages/a (SFConflict ann@example.org 2026-12-01-10-11-12).md",
+   "page": false
+  },
+  {
+   "path": "pages/a (SFConflict 2026-12-01-10-11-12).md",
+   "page": false
+  },
+  {
+   "path": "pages/a (Ann's conflicted copy 2026-12-01).md",
+   "page": false
+  },
+  {
+   "path": "pages/a (conflicted copy).md",
+   "page": true
+  },
+  {
+   "path": "pages/a.sync-conflict-notes.md",
+   "page": true
+  },
+  {
+   "path": "pages/a (Tine conflicted copy 2026-12-01 10-11-12).md",
+   "page": false
+  },
+  {
+   "path": "pages/A conflicted copy of history.md",
+   "page": true
+  },
+  {
+   "path": "pages/Report (1).md",
+   "page": true
+  },
+  {
+   "path": "pages/link.md",
+   "symbolic_link_to": "a.md",
+   "page": false
+  }
+ ]
+}

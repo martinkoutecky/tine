@@ -1,0 +1,683 @@
+{
+ "today": "2026-12-10",
+ "cases": [
+  {
+   "formula": "12",
+   "row": {},
+   "result": {
+    "number": 12
+   }
+  },
+  {
+   "formula": "3.5",
+   "row": {},
+   "result": {
+    "number": 3.5
+   }
+  },
+  {
+   "formula": "'a'",
+   "row": {},
+   "result": {
+    "text": "a"
+   }
+  },
+  {
+   "formula": "\"b\"",
+   "row": {},
+   "result": {
+    "text": "b"
+   }
+  },
+  {
+   "formula": "'it\\'s'",
+   "row": {},
+   "result": {
+    "text": "it's"
+   }
+  },
+  {
+   "formula": "true",
+   "row": {},
+   "result": {
+    "bool": true
+   }
+  },
+  {
+   "formula": "null",
+   "row": {},
+   "result": {
+    "nothing": true
+   }
+  },
+  {
+   "formula": "2 + 3 * 4",
+   "row": {},
+   "result": {
+    "number": 14
+   }
+  },
+  {
+   "formula": "(2 + 3) * 4",
+   "row": {},
+   "result": {
+    "number": 20
+   }
+  },
+  {
+   "formula": "10 - 4 - 3",
+   "row": {},
+   "result": {
+    "number": 3
+   }
+  },
+  {
+   "formula": "7 % 3",
+   "row": {},
+   "result": {
+    "number": 1
+   }
+  },
+  {
+   "formula": "10 / 4",
+   "row": {},
+   "result": {
+    "number": 2.5
+   }
+  },
+  {
+   "formula": "-2 * 3",
+   "row": {},
+   "result": {
+    "number": -6
+   }
+  },
+  {
+   "formula": "!true || true",
+   "row": {},
+   "result": {
+    "bool": true
+   }
+  },
+  {
+   "formula": "1 < 2 == true",
+   "row": {},
+   "result": {
+    "bool": true
+   }
+  },
+  {
+   "formula": "false || true && false",
+   "row": {},
+   "result": {
+    "bool": false
+   }
+  },
+  {
+   "formula": "'ab' + 'cd'",
+   "row": {},
+   "result": {
+    "text": "abcd"
+   }
+  },
+  {
+   "formula": "false < true",
+   "row": {},
+   "result": {
+    "bool": true
+   }
+  },
+  {
+   "formula": "'apple' < 'banana'",
+   "row": {},
+   "result": {
+    "bool": true
+   }
+  },
+  {
+   "formula": "1 == '1'",
+   "row": {},
+   "result": {
+    "bool": false
+   }
+  },
+  {
+   "formula": "1 != '1'",
+   "row": {},
+   "result": {
+    "bool": true
+   }
+  },
+  {
+   "formula": "null == null",
+   "row": {},
+   "result": {
+    "bool": true
+   }
+  },
+  {
+   "formula": "false && 1 / 0 > 0",
+   "row": {},
+   "result": {
+    "bool": false
+   }
+  },
+  {
+   "formula": "true || nothing-here > 0",
+   "row": {},
+   "result": {
+    "bool": true
+   }
+  },
+  {
+   "formula": "if(false, 1 / 0, 2)",
+   "row": {},
+   "result": {
+    "number": 2
+   }
+  },
+  {
+   "formula": "1 / 0",
+   "row": {},
+   "result": {
+    "error": true
+   }
+  },
+  {
+   "formula": "1 + 'a'",
+   "row": {},
+   "result": {
+    "error": true
+   }
+  },
+  {
+   "formula": "!1",
+   "row": {},
+   "result": {
+    "error": true
+   }
+  },
+  {
+   "formula": "'a' * 2",
+   "row": {},
+   "result": {
+    "error": true
+   }
+  },
+  {
+   "formula": "nosuch(1)",
+   "row": {},
+   "result": {
+    "error": true
+   }
+  },
+  {
+   "formula": "1 < 'a'",
+   "row": {},
+   "result": {
+    "error": true
+   }
+  },
+  {
+   "formula": "'Abc'.lower()",
+   "row": {},
+   "result": {
+    "text": "abc"
+   }
+  },
+  {
+   "formula": "'  x  '.trim()",
+   "row": {},
+   "result": {
+    "text": "x"
+   }
+  },
+  {
+   "formula": "'aaa'.replace('a', 'b')",
+   "row": {},
+   "result": {
+    "text": "baa"
+   }
+  },
+  {
+   "formula": "'hello'.length",
+   "row": {},
+   "result": {
+    "number": 5
+   }
+  },
+  {
+   "formula": "'hello'.contains('ell')",
+   "row": {},
+   "result": {
+    "bool": true
+   }
+  },
+  {
+   "formula": "(2.4).round()",
+   "row": {},
+   "result": {
+    "number": 2
+   }
+  },
+  {
+   "formula": "(2.6).round()",
+   "row": {},
+   "result": {
+    "number": 3
+   }
+  },
+  {
+   "formula": "(0 - 1.5).floor()",
+   "row": {},
+   "result": {
+    "number": -2
+   }
+  },
+  {
+   "formula": "(0 - 1.5).ceil()",
+   "row": {},
+   "result": {
+    "number": -1
+   }
+  },
+  {
+   "formula": "(0 - 4).abs()",
+   "row": {},
+   "result": {
+    "number": 4
+   }
+  },
+  {
+   "formula": "(3.14159).toFixed(2)",
+   "row": {},
+   "result": {
+    "text": "3.14"
+   }
+  },
+  {
+   "formula": "(5).toFixed(1)",
+   "row": {},
+   "result": {
+    "text": "5.0"
+   }
+  },
+  {
+   "formula": "isEmpty('')",
+   "row": {},
+   "result": {
+    "bool": true
+   }
+  },
+  {
+   "formula": "isEmpty(0)",
+   "row": {},
+   "result": {
+    "bool": false
+   }
+  },
+  {
+   "formula": "isEmpty(null)",
+   "row": {},
+   "result": {
+    "bool": true
+   }
+  },
+  {
+   "formula": "today()",
+   "row": {},
+   "result": {
+    "date": "2026-12-10"
+   }
+  },
+  {
+   "formula": "cost * count",
+   "row": {
+    "properties": {
+     "cost": "120",
+     "count": "3"
+    }
+   },
+   "result": {
+    "number": 360
+   }
+  },
+  {
+   "formula": "cost - discount",
+   "row": {
+    "properties": {
+     "cost": "120",
+     "discount": "20"
+    }
+   },
+   "result": {
+    "number": 100
+   }
+  },
+  {
+   "formula": "due-date",
+   "row": {
+    "properties": {
+     "due-date": "2027-01-05"
+    }
+   },
+   "result": {
+    "date": "2027-01-05"
+   }
+  },
+  {
+   "formula": "cost + 1",
+   "row": {
+    "properties": {
+     "cost": "120 CZK"
+    }
+   },
+   "result": {
+    "error": true
+   }
+  },
+  {
+   "formula": "due-date",
+   "row": {
+    "properties": {
+     "Due Date": "2027-01-05"
+    }
+   },
+   "result": {
+    "date": "2027-01-05"
+   }
+  },
+  {
+   "formula": "due-date",
+   "row": {
+    "properties": {
+     "due_date": "2027-01-05"
+    }
+   },
+   "result": {
+    "date": "2027-01-05"
+   }
+  },
+  {
+   "formula": "částka * 2",
+   "row": {
+    "properties": {
+     "částka": "7"
+    }
+   },
+   "result": {
+    "number": 14
+   }
+  },
+  {
+   "formula": "note + '!'",
+   "row": {
+    "properties": {
+     "note": "1,5"
+    }
+   },
+   "result": {
+    "text": "1,5!"
+   }
+  },
+  {
+   "formula": "done && true",
+   "row": {
+    "properties": {
+     "done": "TRUE"
+    }
+   },
+   "result": {
+    "bool": true
+   }
+  },
+  {
+   "formula": "isEmpty(owner)",
+   "row": {},
+   "result": {
+    "bool": true
+   }
+  },
+  {
+   "formula": "isEmpty(owner)",
+   "row": {
+    "properties": {
+     "owner": "Ada"
+    }
+   },
+   "result": {
+    "bool": false
+   }
+  },
+  {
+   "formula": "state",
+   "row": {
+    "state": "TODO"
+   },
+   "result": {
+    "text": "TODO"
+   }
+  },
+  {
+   "formula": "state == 'DOING' || priority == 'A'",
+   "row": {
+    "state": "TODO",
+    "priority": "A"
+   },
+   "result": {
+    "bool": true
+   }
+  },
+  {
+   "formula": "tags.length",
+   "row": {
+    "tags": [
+     "garden",
+     "outdoors"
+    ]
+   },
+   "result": {
+    "number": 2
+   }
+  },
+  {
+   "formula": "tags.join(', ')",
+   "row": {
+    "tags": [
+     "garden",
+     "outdoors"
+    ]
+   },
+   "result": {
+    "text": "garden, outdoors"
+   }
+  },
+  {
+   "formula": "tags.contains('garden')",
+   "row": {
+    "tags": [
+     "garden",
+     "outdoors"
+    ]
+   },
+   "result": {
+    "bool": true
+   }
+  },
+  {
+   "formula": "page",
+   "row": {
+    "page": "Garden"
+   },
+   "result": {
+    "text": "Garden"
+   }
+  },
+  {
+   "formula": "deadline + '1d'",
+   "row": {
+    "deadline": "2026-12-19"
+   },
+   "result": {
+    "date": "2026-12-20"
+   }
+  },
+  {
+   "formula": "deadline - '1w'",
+   "row": {
+    "deadline": "2026-12-19"
+   },
+   "result": {
+    "date": "2026-12-12"
+   }
+  },
+  {
+   "formula": "start + '1M'",
+   "row": {
+    "properties": {
+     "start": "2026-01-31"
+    }
+   },
+   "result": {
+    "date": "2026-02-28"
+   }
+  },
+  {
+   "formula": "start + '1M'",
+   "row": {
+    "properties": {
+     "start": "2028-01-31"
+    }
+   },
+   "result": {
+    "date": "2028-02-29"
+   }
+  },
+  {
+   "formula": "start + '1y'",
+   "row": {
+    "properties": {
+     "start": "2028-02-29"
+    }
+   },
+   "result": {
+    "date": "2029-02-28"
+   }
+  },
+  {
+   "formula": "deadline < today()",
+   "row": {
+    "deadline": "2026-12-09"
+   },
+   "result": {
+    "bool": true
+   }
+  },
+  {
+   "formula": "scheduled > deadline",
+   "row": {
+    "scheduled": "2026-12-01",
+    "deadline": "2026-12-19"
+   },
+   "result": {
+    "bool": false
+   }
+  },
+  {
+   "formula": "start.year * 10000 + start.month * 100 + start.day",
+   "row": {
+    "properties": {
+     "start": "2026-12-10"
+    }
+   },
+   "result": {
+    "number": 20261210
+   }
+  },
+  {
+   "formula": "start.format('DD.MM.YYYY')",
+   "row": {
+    "properties": {
+     "start": "2026-12-10"
+    }
+   },
+   "result": {
+    "text": "10.12.2026"
+   }
+  },
+  {
+   "formula": "start.format('YYYY-MM-DD HH:mm')",
+   "row": {
+    "properties": {
+     "start": "2026-12-10 09:05"
+    }
+   },
+   "result": {
+    "text": "2026-12-10 09:05"
+   }
+  },
+  {
+   "formula": "today().relative()",
+   "row": {},
+   "result": {
+    "text": "today"
+   }
+  },
+  {
+   "formula": "start.relative()",
+   "row": {
+    "properties": {
+     "start": "2026-12-13"
+    }
+   },
+   "result": {
+    "text": "in 3d"
+   }
+  },
+  {
+   "formula": "start.relative()",
+   "row": {
+    "properties": {
+     "start": "2026-12-07"
+    }
+   },
+   "result": {
+    "text": "3d ago"
+   }
+  },
+  {
+   "formulas": {
+    "total": "cost * count",
+    "dear": "formula.total > 300"
+   },
+   "formula": "formula.dear",
+   "row": {
+    "properties": {
+     "cost": "120",
+     "count": "3"
+    }
+   },
+   "result": {
+    "bool": true
+   }
+  },
+  {
+   "formulas": {
+    "a": "formula.b + 1",
+    "b": "formula.a + 1"
+   },
+   "formula": "formula.a",
+   "row": {},
+   "result": {
+    "error": true
+   }
+  },
+  {
+   "formula": "((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((1))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))",
+   "row": {},
+   "result": {
+    "number": 1
+   }
+  }
+ ]
+}

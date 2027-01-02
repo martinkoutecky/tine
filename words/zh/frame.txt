@@ -1,0 +1,411 @@
+# 窗口框架：侧边栏、标签页、分栏。
+
+# en: More
+bar.more = 更多
+# en: How the selected words look
+bar.name = 选中文字的格式
+# en: Colour of the words
+bar.colour = 文字颜色
+
+# en: Blocks to link to
+completing.blocks = 可链接的块
+# en: Boxes
+completing.boxes = 提示框
+# en: What to insert or do
+completing.commands = 插入或执行命令
+# en: Languages of code
+completing.languages = 代码语言
+# en: Pages to link to
+completing.pages = 可链接的页面
+# en: Filled in when the template is used
+completing.placeholders = 使用模板时自动填入
+# en: Plain code
+completing.plainCode = 纯文本代码
+# en: Names of properties
+completing.properties = 属性名称
+# en: Tags
+completing.tags = 标签
+# en: What this property has elsewhere
+completing.values = 此属性已用过的值
+
+# en: Caution
+box.caution = 注意
+# en: Centered
+box.center = 居中
+# en: Example
+box.example = 示例
+# en: Important
+box.important = 重要
+# en: Note
+box.note = 备注
+# en: Pinned
+box.pinned = 置顶
+# en: Quote
+box.quote = 引文
+# en: Tip
+box.tip = 提示
+# en: Verse
+box.verse = 诗行
+# en: Warning
+box.warning = 警告
+
+# en: The page it is used on
+placeholder.currentPage = 当前页面
+# en: The time
+placeholder.time = 当前时间
+# en: Today
+placeholder.today = 今天
+# en: Tomorrow
+placeholder.tomorrow = 明天
+# en: Yesterday
+placeholder.yesterday = 昨天
+
+# en: Journals
+place.journals = 日志
+# en: All pages
+view.all-pages = 所有页面
+# en: Search
+view.search = 搜索
+# en: This version of Tine cannot show “{view}”. It is kept as it was, for one that can.
+place.unknown = 当前版本的 Tine 无法显示“{view}”。已保留原状，以便支持它的版本打开。
+# en: Filter page names
+all.filter = 筛选页面名称
+# en: Page
+all.byName = 页面
+# en: Updated
+all.byChange = 更新时间
+# en: Backlinks
+all.byLinks = 反向链接
+# en: Order
+all.order = 排序方式
+# en: Show journals
+all.days = 显示日志
+# en: As a tree
+all.tree = 树形视图
+# en: Collapse all
+all.foldAll = 全部折叠
+# en: Expand all
+all.unfoldAll = 全部展开
+# en: 1 page
+all.number.one = 1 个页面
+# en: {n} pages
+all.number.other = {n} 个页面
+# en: No page has that in its name.
+all.none = 没有名称包含该文字的页面。
+# en: pages under it
+all.under = 下级页面数
+
+# en: (empty)
+block.empty = （空）
+# en: This block is gone.
+block.gone = 此块已不存在。
+# en: Block
+block.menu = 块
+# en: Reference
+block.reference = 引用
+# en: Move to the end of {page}
+block.toPage = 移到 {page} 末尾
+# en: Text
+text.menu = 文本
+# en: Above this block
+block.way = 上级路径
+# en: No block has the id {id} any more.
+reference.gone = 已没有编号为 {id} 的块。
+# en: this block is gone
+reference.isGone = 此块已不存在
+# en: What refers to this block
+reference.list = 指向此块的引用
+# en: Open to write in
+reference.write = 打开以编辑
+# en: Shows the block by itself, with all these places under it to write in
+reference.write.how = 单独显示此块，所有引用处列在下方，可直接编辑
+# en: 1 place refers to this block
+reference.places.one = 有 1 处引用指向此块
+# en: {n} places refer to this block
+reference.places.other = 有 {n} 处引用指向此块
+# en: Done
+reference.tick = 已完成
+# en: Collapse or expand…
+menu.folding = 更多折叠…
+# en: Heading
+menu.heading = 标题
+# en: Colour
+menu.colour = 颜色
+# en: Move or sort…
+menu.moving = 移动或排序…
+# en: Task…
+menu.task = 任务…
+# en: Zoom into block
+menu.zoom = 聚焦到此块
+# en: Copy / export as…
+menu.export = 复制 / 导出为…
+# en: Copy block
+menu.copyBlock = 复制块
+# en: Cut block
+menu.cutBlock = 剪切块
+# en: Copy link
+menu.copyLink = 复制链接
+# en: Copy embed
+menu.copyEmbed = 复制嵌入
+# en: Auto
+menu.auto = 自动
+
+# en: Tine Next
+left.program = Tine Next
+# en: New page
+left.newPage = 新建页面
+# en: The graph {graph}
+left.graph = 图谱 {graph}
+# en: Left sidebar
+left.name = 左侧边栏
+# en: Recent
+left.recent = 最近打开
+# en: Width of the left sidebar
+left.width = 左侧边栏宽度
+# en: More for {part}
+left.menu = {part} 的更多操作
+# en: Favorites
+left.favourites = 收藏
+# en: Pages you add to your favorites from their menu are listed here.
+left.noFavourites = 从页面菜单添加到收藏的页面会列在这里。
+
+# en: Open this outside Tine?
+outside.ask = 在 Tine 之外打开？
+# en: Your computer opens it in the program it has for it: {address}
+outside.text = 系统将用对应程序打开：{address}
+# en: Open
+outside.yes = 打开
+
+# en: Carry unfinished tasks to today
+page.carryTasks = 将未完成任务带到今天
+# en: Delete {page}?
+page.deleteAsk = 删除 {page}？
+# en: Its file goes to the trash folder of the graph. Undo brings the page back. Links to it and the pages under its name stay.
+page.deleteText = 文件将移入图谱的回收站文件夹，可通过撤销恢复。指向它的链接和下级页面会保留。
+# en: What you wrote on it last is not in its file yet; that goes too.
+page.deleteUnsaved = 你最近在该页输入的内容尚未写入文件，也会一并删除。
+# en: Delete the page
+page.deleteYes = 删除页面
+# en: Add to favorites
+page.favourite = 添加到收藏
+# en: Fetch unfinished tasks
+page.fetchTasks = 带入未完成任务
+# en: Icon
+page.icon = 图标
+# en: Icon of {page}
+page.iconAsk = {page} 的图标
+# en: Take the icon away
+page.iconNone = 移除图标
+# en: Some icons
+page.iconSome = 常用图标
+# en: An emoji, up to four letters, or a picture of the graph, written as ../assets/leaf.png.
+page.iconText = 一个表情符号、最多四个字符，或图谱中的图片路径（如 ../assets/leaf.png）。
+# en: Use this icon
+page.iconYes = 使用此图标
+# en: New name
+page.newName = 新名称
+# en: Remove from favorites
+page.notFavourite = 取消收藏
+# en: Remove from favorites
+command.favourite/remove = 取消收藏
+# en: Use the journals as home page
+page.notHome = 将日志设为首页
+# en: {name} is another name of {page}
+page.aliasAsk = {name} 是 {page} 的别名
+# en: Take the name from it
+page.aliasTake = 将此名称改为本页专用
+# en: Merge this page into that one, or take the name for this page? Then the other isn't called so any more.
+page.aliasText = 将此页面合并到该页面，还是将这个名称划归本页？若划归本页，另一页面将不再使用该别名。
+# en: There is a page {pages} already
+page.mergeAsk.one = 已有页面 {pages}
+# en: There are pages of these names already: {pages}
+page.mergeAsk.other = 已有这些页面：{pages}
+# en: Merge the two? The notes of this page will follow those that are there, and links lead to the one page. Undo takes it all back.
+page.mergeText = 合并两个页面？本页笔记会接在已有内容之后，所有链接将指向合并后的页面。撤销可全部恢复。
+# en: Merge
+page.mergeYes = 合并
+# en: Menu of the page
+page.menu = 页面菜单
+# en: A day keeps its date, but its notes can go to another page, there or new, under what stands on it. A link to that page stays here.
+page.moveNotes = 日志日期名称不可更改，但可将其笔记移至另一个已有或新建页面（接在末尾），此处保留指向该页面的链接。
+# en: Move the notes of {page} to
+page.moveNotesAsk = 将 {page} 的笔记移至
+# en: Move
+page.moveNotesYes = 移动
+# en: This is another name of {page}. Links that use it follow; the page and its file keep their name.
+page.renameAlias = 这是 {page} 的别名。使用它的链接会一并更新；原页面和文件保持原名。
+# en: Rename {page}
+page.renameAsk = 重命名 {page}
+# en: {name} is linked to already
+page.renameLinked = 已有链接指向 {name}
+# en: 1 link uses that name, on {pages}. It will lead to this page.
+page.renameLinks.one = 在 {pages} 中有 1 条链接使用此名称，重命名后将指向本页。
+# en: {n} links use that name, on {pages}. They will lead to this page.
+page.renameLinks.other = 在 {pages} 中有 {n} 条链接使用此名称，重命名后将指向本页。
+# en: Links to it, its file and the pages under its name follow. Undo takes it all back.
+page.renameText = 指向它的链接、文件和下级页面都会随之更新。撤销可全部恢复。
+# en: Rename
+page.renameYes = 重命名
+# en: Another file has the name of this page, and links and favorites lead to that one. Rename one of them first.
+page.sharesName = 另一个文件使用了此页面名称，链接和收藏均指向那个文件。请先重命名其中一个。
+
+# en: All that is open here
+right.all = 此处打开的全部内容
+# en: Close all
+command.right/close-all = 全部关闭
+# en: Collapse all
+command.right/fold-all = 全部折叠
+# en: Nothing open. Shift-click a page or block to open it here.
+right.none = 没有打开的内容。按住 Shift 点击页面或块即可在此打开。
+# en: Close the right sidebar
+right.shut = 关闭右侧边栏
+# en: Sidebar
+right.title = 侧边栏
+# en: Expand all
+right.unfoldAll = 全部展开
+# en: Right sidebar
+right.name = 右侧边栏
+# en: What can be done with it
+right.menu = 可对其进行的操作
+# en: Close
+right.close = 关闭
+# en: Width of the right sidebar
+right.width = 右侧边栏宽度
+
+# en: {page}
+split.name = {page}
+# en: Border between the splits
+split.width = 分栏边界
+
+# en: Tabs
+tab.all = 标签页
+# en: Close {page}
+tab.closeNamed = 关闭 {page}
+# en: {page} is pinned.
+tab.closePinned = {page} 已固定。
+# en: Collapse the tabs under {page}
+tab.fold = 折叠 {page} 下的标签页
+# en: Tab
+tab.menu = 标签页
+# en: No open tab has this name.
+tab.none = 没有此名称的已打开标签页。
+# en: Close a pinned tab?
+tab.pinned = 关闭固定的标签页？
+# en: Double-click to pin
+tab.pins = 双击以固定
+# en: Pinned: links open in a new tab. Double-click to unpin
+tab.unpins = 已固定：链接将在新标签页中打开。双击以取消固定
+
+# en: of {page}
+name.alias = {page} 的别名
+# en: no page yet
+name.missing = 尚未创建
+
+# en: Look among
+search.among = 查找范围
+# en: Everything
+search.among.all = 全部
+# en: Words in blocks
+search.among.blocks = 块中文字
+# en: Names of pages
+search.among.names = 页面名称
+# en: On {page}
+search.among.page = 仅在 {page}
+# en: All
+search.short.all = 全部
+# en: Pages
+search.short.names = 页面
+# en: Blocks
+search.short.blocks = 块
+# en: This page
+search.short.page = 此页
+# en: Nothing found.
+search.none = 未找到匹配项。
+# en: There is no such template. A block becomes one by the command "Make it a template".
+search.noTemplate = 没有此模板。可通过“设为模板”命令将任意块设为模板。
+# en: Name of a page
+search.page = 页面名称
+# en: Name of a template
+search.template = 模板名称
+# en: Keep as a search tab: {words}
+search.keep = 保留为搜索标签页：{words}
+# en: Create page: {name}
+search.create = 创建页面：{name}
+# en: move
+search.keys.move = 移动
+# en: open
+search.keys.open = 打开
+# en: commands
+search.keys.commands = 命令
+# en: Pages
+search.part.pages = 页面
+# en: Create
+search.part.new = 新建
+# en: Commands
+search.part.commands = 命令
+# en: Blocks
+search.part.blocks = 块
+# en: page
+search.sign.page = 页面
+# en: new
+search.sign.new = 新
+# en: cmd
+search.sign.command = 命令
+# en: block
+search.sign.block = 块
+# en: All words must be there. "two words" as a phrase, -word without it, this OR that.
+search.forms = 默认匹配所有词。"两个词" 精确匹配短语，-词 排除，词A OR 词B 匹配任一。
+# en: Show 1 more page
+search.morePages.one = 再显示 1 个页面
+# en: Show {n} more pages
+search.morePages.other = 再显示 {n} 个页面
+# en: Show 1 more template
+search.moreTemplates.one = 再显示 1 个模板
+# en: Show {n} more templates
+search.moreTemplates.other = 再显示 {n} 个模板
+# en: Show 1 more block
+search.moreBlocks.one = 再显示 1 个块
+# en: Show {n} more blocks
+search.moreBlocks.other = 再显示 {n} 个块
+
+# en: No command has this name.
+palette.none = 没有此名称的命令。
+
+# en: {label}: {value}
+text.labelled = {label}：{value}
+# en: Merge the two files named {page}
+page.filesAsk = 合并名为 {page} 的两个文件
+# en: The notes of one follow those of the other, and its file goes to the trash. Undo takes it all back.
+page.filesText = 一个文件的笔记会接在另一个之后，其文件移入回收站。撤销可全部恢复。
+# en: Keep {file} and put {other} into it
+page.filesInto = 保留 {file}，并将 {other} 并入其中
+# en: Along the lower edge of the window
+split.along.down = 沿窗口下边缘
+# en: Along the left edge of the window
+split.along.left = 沿窗口左边缘
+# en: Along the right edge of the window
+split.along.right = 沿窗口右边缘
+# en: Along the upper edge of the window
+split.along.up = 沿窗口上边缘
+# en: Splits
+split.choose = 分栏
+# en: Lower edge of {page}
+split.edge.down = {page} 的下边缘
+# en: Left edge of {page}
+split.edge.left = {page} 的左边缘
+# en: Right edge of {page}
+split.edge.right = {page} 的右边缘
+# en: Upper edge of {page}
+split.edge.up = {page} 的上边缘
+# en: Arrows: to a border or another split. Enter: go there. Shift+Enter: take the tab there. Space: fill the window. Delete: close the split.
+split.hint = 方向键：移到边界或另一分栏。Enter：转到那里。Shift+Enter：把标签页带过去。空格：占满窗口。Delete：关闭分栏。
+# en: Arrows: to an edge, where another split can come.
+split.hintAlone = 方向键：移到可以新增分栏的边缘。
+# en: Shift and arrows: move the border. Type a page's name: it opens in a new split here. Enter: the page you are on. Shift+Enter: take the tab there.
+split.hintBorder = Shift 加方向键：移动边界。输入页面名：在此处的新分栏中打开。Enter：当前页面。Shift+Enter：把标签页带过去。
+# en: Type a page's name: it opens in a new split here. Enter: the page you are on. Shift+Enter: take the tab there.
+split.hintEdge = 输入页面名：在此处的新分栏中打开。Enter：当前页面。Shift+Enter：把标签页带过去。
+# en: Border of {page}
+split.isBorder = {page} 的边界
+# en: Split {n} of {all}: {page}
+split.isSplit = 分栏 {n}/{all}：{page}

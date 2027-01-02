@@ -1,0 +1,67 @@
+# en: Cell of the table
+cell.field = خانهٔ جدول
+# en: This is only shown here and can't be written.
+cell.onlyShown = این فقط نمایش داده می‌شود و نمی‌توان در آن نوشت.
+# en: What you copied has more rows or columns than there are here. Nothing was written.
+cell.tooMany = آنچه کپی کرده‌اید سطر یا ستون بیشتری از اینجا دارد. چیزی نوشته نشد.
+# en: No task
+cell.noState = بدون وظیفه
+# en: Tine ended before it was sure that it is saved. Look whether it stands there; if not, copy it.
+cell.before = Tine پیش از اطمینان از ذخیره‌شدن بسته شد. ببینید آیا آنجا هست؛ اگر نیست، آن را کپی کنید.
+
+# en: New column
+command.field/new = ستون تازه
+# en: Tine gives this column; only a property's is renamed or deleted.
+column.isFixed = این ستون را Tine می‌دهد؛ فقط ستون یک ویژگی تغییر نام می‌یابد یا حذف می‌شود.
+# en: Change the formula…
+command.field/formula = تغییر فرمول…
+# en: Column “{field}”
+column.menu = ستون «{field}»
+# en: Rename the column
+command.field/rename = تغییر نام ستون
+# en: Rename the column “{field}”
+column.renameAsk = تغییر نام ستون «{field}»
+# en: New name of the column
+column.newName = نام تازهٔ ستون
+# en: Rename
+column.renameYes = تغییر نام
+# en: Delete the column
+command.field/delete = حذف ستون
+# en: Delete the column “{field}”?
+column.deleteAsk = ستون «{field}» حذف شود؟
+# en: All rows lose this value, also those that are not shown now.
+column.deleteText = همهٔ ردیف‌ها این مقدار را از دست می‌دهند، حتی آن‌هایی که اکنون نشان داده نمی‌شوند.
+# en: Delete
+column.deleteYes = حذف
+# en: {blocks} on {pages} have it.
+column.where = {blocks} در {pages} آن را دارند.
+# en: {pages} have it.
+column.wherePages = {pages} آن را دارند.
+# en: 1 block inside another result keeps it.
+column.inside.one = ۱ بلوک درون نتیجه‌ای دیگر آن را نگه می‌دارد.
+# en: {n} blocks inside other results keep it.
+column.inside.other = {n} بلوک درون نتیجه‌های دیگر آن را نگه می‌دارند.
+# en: No row has it.
+column.nowhere = هیچ ردیفی آن را ندارد.
+# en: Counting the rows…
+column.counting = در حال شمردن ردیف‌ها…
+# en: These can't be read and stay as they are: {pages}
+column.notRead = این‌ها خوانده نمی‌شوند و همان‌طور که هستند می‌مانند: {pages}
+# en: 1 row has “{name}” already. Nothing was renamed.
+column.isUsed.one = ۱ ردیف پیش‌تر «{name}» را دارد. نام چیزی تغییر نکرد.
+# en: {n} rows have “{name}” already. Nothing was renamed.
+column.isUsed.other = {n} ردیف پیش‌تر «{name}» را دارند. نام چیزی تغییر نکرد.
+# en: The rows can't be counted now. Nothing was changed.
+column.failed = اکنون نمی‌توان ردیف‌ها را شمرد. چیزی تغییر نکرد.
+# en: Row
+row.menu = ردیف
+# en: New row
+command.row/new = ردیف تازه
+# en: Delete the row
+command.row/delete = حذف ردیف
+# en: This row is a page.
+row.isPage = این ردیف یک صفحه است.
+# en: A query's table has no place for a new row. Write it where it belongs, and it is found.
+row.noPlace = جدول پرس‌وجو جایی برای ردیف تازه ندارد. آن را همان‌جا که جایش است بنویسید تا پیدا شود.
+# en: This row is gone, or its page can't be read.
+row.gone = این ردیف دیگر نیست، یا صفحه‌اش خوانده نمی‌شود.

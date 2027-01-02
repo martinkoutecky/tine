@@ -1,0 +1,4 @@
+- A note that mentions Garden without a link
+- Links [[Garden]]
+	- child under the link
+	- TODO [#C] task under the link

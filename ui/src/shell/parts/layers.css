@@ -1,0 +1,40 @@
+/* what lies over the window: parts/ */
+.layer { position: fixed; inset: 0; pointer-events: none; }
+.layer > .box { position: fixed; box-sizing: border-box; max-width: calc(100vw - 16px); overflow: auto; pointer-events: auto; background: var(--over); border: 1px solid var(--line); border-radius: var(--round-box); box-shadow: 0 8px 28px var(--shadow); outline: none; }
+.layer.dialog { box-shadow: 0 0 0 100vmax var(--veil); background: var(--veil); pointer-events: auto; }
+/* the box is in the room that there is (H11), the shadow over all */
+.layer.free { inset: auto; box-sizing: border-box; display: flex; justify-content: center; align-items: center; }
+.layer.free > .box { position: static; max-width: 100%; max-height: 100%; }
+.layer.free.small { align-items: flex-start; padding-top: min(12vh, 90px); }
+/* a menu higher than the window scrolls, and an arrow at its edge says that there is more */
+.layer.menu > .box { scroll-padding: 24px 0; }
+.layer.menu > .above::before, .layer.menu > .below::after { content: "⌃"; position: sticky; z-index: 1; display: block; height: 22px; color: var(--quiet); font-size: var(--small); line-height: 26px; text-align: center; pointer-events: none; }
+.layer.menu > .above::before { top: 0; margin-bottom: -22px; background: linear-gradient(var(--over) 60%, transparent); }
+.layer.menu > .below::after { content: "⌄"; bottom: 0; margin-top: -22px; line-height: 14px; background: linear-gradient(transparent, var(--over) 40%); }
+.layer.free.small:has(.picker:of(parts/picker)) { background: var(--shade); box-shadow: 0 0 0 100vmax var(--shade); }
+.layer > .box:has(> .picker:of(parts/picker)) { background: var(--back); border-radius: var(--round-window); box-shadow: 0 16px 48px var(--shadow); }
+/* one that stands at something is as small as a menu */
+.layer:not(.free) > .box:has(> .picker:of(parts/picker)) { border-radius: var(--round-box); box-shadow: 0 8px 28px var(--shadow); }
+.layer:not(.free) .picker:of(parts/picker) { width: 264px; font-size: var(--small); }
+.layer:not(.free) .picker:of(parts/picker) > input { padding: 8px 12px; font-size: var(--small); }
+.layer:not(.free) .picker:of(parts/picker) > .none { padding: 8px 16px; }
+.layer:not(.free) .picker:of(parts/picker) .list:of(parts/list) { padding: 4px; }
+.layer:not(.free) .picker:of(parts/picker) .list:of(parts/list) > [role="option"] { min-height: 33px; }
+.layer:not(.free) .picker:of(parts/picker) .list:of(parts/list) > :has(> .graph:of(graphs)) + :not(:has(> .graph:of(graphs))) { margin-top: 9px; box-shadow: 0 -5px 0 -4px var(--line); }
+
+.layer.free:has(.settings:of(settings/screen)) { align-items: flex-start; }
+.layer > .box:has(> .settings:of(settings/screen)) {
+  /* The shared layer already leaves 8px at the edge (parts/place.ts). */
+  margin-top: max(0px, 12vh - 8px); width: min(840px, 94vw); height: min(70vh, 640px); border-radius: var(--round-window);
+  background: var(--back); box-shadow: 0 16px 48px var(--veil);
+}
+.layer > .box:has(> .settings:of(settings/screen).enlarged:of(settings/screen)) { margin-top: max(0px, 4vh - 8px); width: 92vw; height: 92vh; }
+/* what is told, over everything else: an error in a dialog is one of them */
+.room-over { position: fixed; pointer-events: none; }
+.room-over > * { pointer-events: auto; }
+/* it would lie over the buttons of a dialog in a small window; who opens the list from there closes the dialog */
+#window:has(.layer.dialog) .kept:of(kept) { display: none; }
+/* a picture seen large */
+.layer > .box:has(> .large:of(pictures)) { width: 100%; height: 100%; max-width: none; max-height: none !important; border: 0; border-radius: 0; background: var(--large-back); }
+/* over all of the window, not only over the room a layer is given */
+.layer.free.small:has(.large:of(pictures)) { inset: 0 !important; width: auto !important; height: auto !important; padding: 0; }

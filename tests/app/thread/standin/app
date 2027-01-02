@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# tests/app/thread/standin/app [pytest arguments]: the thread's tests against a careless program (the driver's probe with
+# the page of dist/, and the careless command line `tine`), to see that they run and can fail. Most must fail.
+set -eu
+here="$(dirname "$(readlink -f "$0")")"
+cd "$here/../../../.."
+[[ " $* " == *" tests/"* ]] || set -- tests/app/thread "$@"
+source "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/env.sh"
+rm -f scratch/thread-standin/dist/index.html
+mkdir -p scratch/thread-standin/dist scratch/thread-standin/src scratch/thread-standin/icons
+cp tests/app/probe/{Cargo.toml,Cargo.lock,build.rs,tauri.conf.json} scratch/thread-standin/
+cp tests/app/probe/src/main.rs scratch/thread-standin/src/
+cp tests/app/probe/icons/icon.png scratch/thread-standin/icons/
+cp "$here/dist/index.html" scratch/thread-standin/dist/
+# Tauri's webview library turns composing in the page off on Linux (composition-facts.md, 12): on again, as the app must
+sed -i 's/\.manage(Graph(graph))/&\n        .on_page_load(|w, _| { let _ = w.with_webview(|v| { use webkit2gtk::{InputMethodContextExt, WebViewExt}; v.inner().input_method_context().unwrap().set_enable_preedit(true); }); })/' scratch/thread-standin/src/main.rs
+sed -i 's/^\[dependencies\]$/&\nwebkit2gtk = "3.1"/' scratch/thread-standin/Cargo.toml
+cd scratch/thread-standin # bin/build copies an ignored folder only if it is the current one
+exec ../../bin/build --limit 600 --wait-limit 7200 --before 'cargo build --features custom-protocol' \
+  test -- bash -c '
+    cd ../..
+    export PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 LANG=C.UTF-8 LC_ALL=C.UTF-8 TINE_BIN="$PWD/scratch/thread-standin-tine"
+    mkdir -p scratch
+    # `tine <folder>` opens the careless app, anything else is the careless command line
+    printf "#!/bin/sh\n[ -d \"\$1\" ] && exec %q \"\$1\"\nexec %q \"\$@\"\n" "$CARGO_TARGET_DIR/debug/probe" "$PWD/tests/app/thread/standin/tine" > "$TINE_BIN"
+    chmod +x "$TINE_BIN"
+    py="$(command -v python3)"
+    perf/composition/input-methods.sh "$py" -m pytest -p no:cacheprovider -rfs --durations=10 "$@"' run "$@"

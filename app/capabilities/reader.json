@@ -1,0 +1,6 @@
+{
+  "identifier": "reader",
+  "description": "Minimal permissions for isolated PDF reader child webviews running pdf.js.",
+  "webviews": ["pdf-*"],
+  "permissions": ["reader"]
+}

@@ -1,0 +1,24 @@
+[package]
+name = "store"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+calls.workspace = true
+libc.workspace = true
+libgit2-sys.workspace = true
+notify.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+unicode-normalization.workspace = true
+xxhash-rust.workspace = true
+zip.workspace = true
+
+[dev-dependencies]
+sim-model.workspace = true
+sim-world.workspace = true
+
+# Not the lints of the workspace: this crate alone may call the system by itself.
+[lints.rust]
+unreachable_pub = "warn"

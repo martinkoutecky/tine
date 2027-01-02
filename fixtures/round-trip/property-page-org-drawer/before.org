@@ -1,0 +1,5 @@
+:PROPERTIES:
+:alias: Work
+:END:
+
+* one

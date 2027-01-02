@@ -1,0 +1,95 @@
+[[permission]]
+identifier = "notes"
+description = "Commands that a Tine notes webview may call."
+commands.allow = [
+  "apply_size",
+  "asks",
+  "bring",
+  "choose_folder",
+  "clipboard",
+  "clipboard_lacks",
+  "comes_again",
+  "copy_picture",
+  "fell",
+  "fonts",
+  "graphs_listed",
+  "last_cut",
+  "link_to",
+  "make_graph",
+  "media_route",
+  "not_begun",
+  "on_clipboard",
+  "open_graph",
+  "open_guide",
+  "opened",
+  "place_for_graph",
+  "print_start",
+  "publish_site",
+  "published_last",
+  "said",
+  "show_folder",
+  "take",
+  "to_publish",
+  "unlist_graph",
+  "player_open",
+  "player_change",
+  "reader_events",
+  "reader_open",
+  "reader_place",
+  "reader_visible",
+  "reader_uncover",
+  "reader_close",
+  "reader_focus",
+  "reader_send",
+  "reader_memory",
+]
+
+[[permission]]
+identifier = "choice"
+description = "Commands that the window may call in which a graph is chosen."
+commands.allow = [
+  "choice",
+  "choose_folder",
+  "graphs_listed",
+  "link_to",
+  "make_graph",
+  "open_graph",
+  "open_guide",
+  "place_for_graph",
+  "show_folder",
+  "unlist_graph",
+]
+
+[[permission]]
+identifier = "reader"
+description = "Commands that an isolated PDF reader child webview may call."
+commands.allow = [
+  "reader_ready",
+  "from_reader",
+]
+
+[[permission]]
+identifier = "question"
+description = "Commands that the window of a question of the app's may call."
+commands.allow = [
+  "answers",
+  "asked",
+  "shows",
+]
+
+[[permission]]
+identifier = "paper"
+description = "Commands that the hidden window that draws a page for the paper may call."
+commands.allow = [
+  "print_data",
+  "print_failed",
+  "print_ready",
+]
+
+[[permission]]
+identifier = "plugin"
+description = "Commands that the hidden window round a plugin may call."
+commands.allow = [
+  "plugin_ready",
+  "plugin_says",
+]

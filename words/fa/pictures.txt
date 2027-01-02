@@ -1,0 +1,40 @@
+# تصویر در یادداشت‌ها: منو، نمایش بزرگ، حذف (فصل ۰۳).
+
+# en: Picture
+picture.menu = تصویر
+# en: Picture
+picture.large = تصویر
+# en: {n} of {of}
+picture.nth = {n} از {of}
+# en: The picture before (Left)
+picture.before = تصویر قبلی (راست)
+# en: The next picture (Right)
+picture.next = تصویر بعدی (چپ)
+# en: Larger (+)
+picture.larger = بزرگ‌نمایی (+)
+# en: Smaller (−)
+picture.smaller = کوچک‌نمایی (−)
+# en: Copy
+picture.copy = کپی
+# en: Close
+picture.close = بستن
+# en: Pull to make it larger or smaller
+picture.pull = برای تغییر اندازه بکشید
+# en: Remove {name}?
+picture.removeAsk = حذف {name}؟
+# en: It goes out of the text here, and its file goes to the trash unless another note uses it.
+picture.removeText = از متن اینجا حذف می‌شود و اگر یادداشت دیگری از آن استفاده نکند، فایلش به سطل بازیافت می‌رود.
+# en: Remove the picture and its file
+picture.removeYes = حذف تصویر و فایل
+
+# پس از حذف یا واگرد.
+# en: {file} stays, as {by} uses it.
+picture.isUsed = {file} باقی ماند، چون {by} از آن استفاده می‌کند.
+# en: {file} stays: it lies in a folder outside these notes, which others may use too.
+picture.outside = {file} باقی ماند: در پوشه‌ای بیرون از یادداشت‌هاست و ممکن است برنامه‌های دیگر از آن استفاده کنند.
+# en: {file} could not be moved to the trash and stays: {why}
+picture.stays = {file} به سطل بازیافت منتقل نشد و باقی ماند: {why}
+# en: {file} is back as {as}: there is another one by now.
+picture.backAs = {file} با نام {as} برگشت: نام قبلی اکنون پر است.
+# en: {file} is still in the trash: {why}
+picture.notBack = {file} هنوز در سطل بازیافت است: {why}

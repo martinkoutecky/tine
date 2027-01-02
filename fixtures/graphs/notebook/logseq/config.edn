@@ -1,0 +1,51 @@
+{:meta/version 1
+
+ ;; Which format new pages get
+ :preferred-format "Markdown"
+ :preferred-workflow :now
+ :journal/page-title-format "MMM do, yyyy"
+ :file/name-format :triple-lowbar
+ :start-of-week 0
+
+ :favorites ["Projects" "Reading list"]
+ :default-home {:page "Projects"}
+ :tine/favorites-page "Shelf"
+
+ ;; nothing under these is a page
+ :hidden ["/pages/private" "drafts"]
+
+ :default-templates {:journals "Daily"}
+ :property/separated-by-commas #{:authors}
+
+ :macros {"cite" "[[$1]], page $2"
+          :key "<kbd>$1</kbd>"}
+
+ ;; shown under today's journal
+ :default-queries
+ {:journals
+  [{:title "NOW"
+    :query [:find (pull ?h [*])
+            :in $ ?start ?today
+            :where
+            [?h :block/marker ?marker]
+            [(contains? #{"NOW" "DOING"} ?marker)]
+            [?h :block/page ?p]
+            [?p :block/journal? true]
+            [?p :block/journal-day ?d]
+            [(>= ?d ?start)]
+            [(<= ?d ?today)]]
+    :inputs [:14d :today]
+    :collapsed? false}
+   {:title "NEXT"
+    :query [:find (pull ?h [*])
+            :in $ ?start ?next
+            :where
+            [?h :block/marker ?marker]
+            [(contains? #{"NOW" "LATER" "TODO"} ?marker)]
+            [?h :block/page ?p]
+            [?p :block/journal? true]
+            [?p :block/journal-day ?d]
+            [(> ?d ?start)]
+            [(< ?d ?next)]]
+    :inputs [:today :7d-after]
+    :collapsed? false}]}}

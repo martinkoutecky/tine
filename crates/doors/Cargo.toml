@@ -1,0 +1,19 @@
+[package]
+name = "doors"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+authority.workspace = true
+facts.workspace = true
+git2.workspace = true
+page.workspace = true
+queries.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+store.workspace = true
+ts-rs.workspace = true
+
+[lints]
+workspace = true

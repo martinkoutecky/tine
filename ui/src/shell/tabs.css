@@ -1,0 +1,26 @@
+.tabs { display: flex; min-width: 0; gap: 4px; margin: 0 4px; overflow-x: auto; scrollbar-width: none; }
+.tabs::-webkit-scrollbar { display: none; }
+.tab { position: relative; display: flex; align-items: center; background: var(--back); box-sizing: border-box; min-width: 88px; height: 26px; padding-inline-end: 24px; border-radius: var(--round); color: var(--quiet); } /* the cross has its room also while it is not seen */
+.tab:hover { background: var(--raised); }
+.tabs > .tab { flex: 0 1 auto; width: 260px; } /* not as a basis: the row would be as wide as the whole names, and "+" far behind it */
+.tab.front { background: var(--raised); color: var(--text); min-width: 144px; }
+.tabs > .tab.front { position: sticky; inset-inline: 0; z-index: 1; } /* seen whole, however narrow the row becomes */
+html[dir=rtl] .tabs > .tab.front { position: relative; } /* `TabRow` */
+.tab > [role="tab"] { flex: 1; min-width: 0; height: 100%; padding-block: 0; padding-inline: 10px 4px; text-align: -webkit-match-parent; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tab > .close { position: absolute; inset-inline-end: 4px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: var(--round-chip); background: inherit; opacity: 0; }
+.tab > .close .icon:of(parts/icon) { --icon: var(--icon-tiny); }
+.tab:hover > .close, .tab.front > .close, .tab > .close:focus-visible { opacity: 1; }
+.tab > .close:hover { color: var(--accent); }
+
+.tab > .pin { margin-inline-start: 8px; }
+.tab > .pin + [role="tab"] { padding-inline-start: 5px; }
+.tab.landing { box-shadow: calc(-2px * var(--way)) 0 var(--accent); }
+.tabs.landing > .tab:last-child { box-shadow: calc(2px * var(--way)) 0 var(--accent); }
+.narrow:of(shell) .tabs > .tab:not(.front) { display: none; }
+.tab-column + .tab-column { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--line); }
+.tab-column .tab { background: var(--side); height: 27px; padding-inline-start: calc(var(--level) * 1.1em + 14px); }
+.tab-column .tab.front { background: var(--raised); }
+.tab-column .tab.landing { box-shadow: 0 -2px var(--accent); }
+.grouped { position: relative; }
+.grouped > .tab { width: 100%; box-sizing: border-box; }
+.grouped > .fold { position: absolute; z-index: 1; inset-inline-start: 2px; top: 0; width: 18px; height: 27px; color: var(--faint); }

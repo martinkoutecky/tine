@@ -1,0 +1,14 @@
+#!/bin/bash
+# tests/glass/run ENGINE [FILTER]: tries `glass` in a real web view with a real or simulated input method; see README.md.
+set -e
+cd "$(dirname "${BASH_SOURCE[0]}")"; ROOT="$PWD/../.."; MAIN="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")"
+source "$MAIN/env.sh"; export LANG=C.UTF-8 LC_ALL=C.UTF-8
+mkdir -p "$MAIN/scratch/glass"; OUT="$(mktemp -d -p "$MAIN/scratch/glass" run-XXXX)"; export OUT
+TOOLS="$ROOT/perf/composition"; [ -d "$TOOLS/node_modules/playwright-core" ] || (cd "$TOOLS" && npm ci --silent)
+"$TOOLS/node_modules/.bin/esbuild" page.ts --bundle --target=safari15.4 --loader:.woff2=file --outfile="$OUT/page.js" --log-level=warning
+[ -z "$PIECE" ] || sed -i -E "s/PIECE = [0-9e]+;/PIECE = $PIECE;/" "$OUT/page.js" # to try another length of pieces (W10)
+cp page.html "$OUT/"
+case $1 in
+  chromium|android|android-old) node drive.ts "$@" ;;
+  *) "$TOOLS/input-methods.sh" "$(command -v node)" drive.ts "$@" ;;
+esac

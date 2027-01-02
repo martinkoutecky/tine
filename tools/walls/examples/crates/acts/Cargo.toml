@@ -1,0 +1,11 @@
+[package]
+name = "acts"
+version = "0.0.0"
+edition = "2024"
+
+[dependencies]
+rules = { path = "../rules" }
+page = { path = "../page" }
+fast_json = { workspace = true } #~ library
+j = { package = "serde_json", version = "1" } #~ library
+serde = "1"

@@ -1,0 +1,17 @@
+.parked { flex: none; display: flex; flex-direction: column; margin: 0 8px 10px; background: var(--back); border: 1px solid var(--line); border-radius: var(--round-box); overflow: clip; }
+header + .parked { margin-top: 8px; }
+.parked > header { display: flex; align-items: center; gap: 2px; min-height: 33px; box-sizing: border-box; padding-block: 0; padding-inline: 10px 8px; border-bottom: 1px solid var(--line); }
+.parked.folded > header { border-bottom: 0; }
+.parked-name > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.parked-name:has(+ .way) { flex-shrink: 0; max-width: 55%; padding-inline-end: 0; } /* the way gives first */
+.parked-name { flex: 0 1 auto; gap: 5px; min-width: 0; padding: 4px 8px; font-size: var(--small); font-weight: 600; color: var(--accent); }
+.parked > header .icon:of(parts/icon) { --icon: var(--icon-small); }
+.parked > header > .way { flex: 0 1 auto; flex-wrap: nowrap; min-width: 0; padding: 0; overflow: hidden; }
+.parked > header > .way > button:first-child::before { content: "\203A"; margin: 0 0.4em; color: var(--faint); }
+.parked > header > :is(.parked-name, .way) + .picture:of(parts/icon) { margin-inline-start: auto; }
+.parked > .column:of(frame) { font-size: var(--text-size); line-height: var(--text-line); height: auto; max-height: 60vh; flex: none; display: flex; }
+.parked .cm-editor { flex: 1; min-width: 0; height: auto; max-height: 60vh; }
+.parked .cm-editor .cm-content { padding: 8px 0 1em; }
+.parked > .all-pages:of(views/all-pages) { max-height: 60vh; flex: none; padding: 0 12px; }
+.parked > .kept-search:of(views/search) { max-height: 60vh; flex: none; padding: 0; }
+.parked > .pdf-view:of(views/pdf) { height: 60vh; flex: none; }

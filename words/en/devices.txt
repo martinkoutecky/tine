@@ -1,0 +1,13 @@
+devices.about = Copy a report here, then paste it on the other device. It contains private file names and fingerprints, including hidden notes. No note text is copied. Nothing is sent.
+devices.scope = Includes attachments and settings. Skips dot files and folders, Git data, trash, node_modules, Logseq backups, publish and published-queries. Links are skipped and prevent confirmation.
+devices.paste = Paste the other device’s report
+devices.compare = Compare files
+devices.invalid = Invalid report. Paste the complete report from the other device.
+devices.large = This report exceeds the 16 MiB clipboard limit.
+devices.reading = Reading files…
+devices.local = Can’t confirm a match on this device. Files may have changed, be unreadable or still need saving.
+devices.remote = Can’t confirm a match on the other device. Files may have changed, be unreadable or still need saving.
+devices.same = All files match.
+devices.here = Only here
+devices.there = Only there
+devices.different = Different

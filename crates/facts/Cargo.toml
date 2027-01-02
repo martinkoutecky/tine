@@ -1,0 +1,21 @@
+[package]
+name = "facts"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+rules.workspace = true
+serde.workspace = true
+ts-rs.workspace = true
+memchr.workspace = true
+page.workspace = true
+queries.workspace = true
+regex.workspace = true
+
+[dev-dependencies]
+conformance = { path = "../../tests/conformance" }
+serde_json.workspace = true
+
+[lints]
+workspace = true

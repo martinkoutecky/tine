@@ -1,0 +1,9 @@
+/* what stands round a page */
+.around { display: flex; flex-wrap: wrap; gap: 0 1.5em; padding: 0 0 6px; font-size: var(--small); color: var(--quiet); }
+.around p { margin: 0; }
+.around .page:of(entries):not(.missing:of(entries)) { color: var(--link); }
+.around p .page:of(entries):not(:last-child)::after { content: ","; color: var(--quiet); }
+.around p .page:of(entries) + .page:of(entries) { margin-inline-start: 0.35em; }
+.around nav .page:of(entries)::after { content: " /"; color: var(--quiet); white-space: pre; }
+.around nav .page:of(entries) + .page:of(entries) { margin-inline-start: 0.35em; }
+.around-list > .tree:of(tree) { padding-inline-start: 1.9em; }

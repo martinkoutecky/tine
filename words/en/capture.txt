@@ -1,0 +1,12 @@
+# The box for captures (chapter 15).
+capture.name = Quick capture
+capture.to = To {page}
+capture.notThere = Not there
+capture.file = File
+capture.files = Filing…
+capture.close = Close
+capture.key.command = tine-next capture
+capture.key.None = You can also give your system a key for this command:
+capture.key.Holds = Your system has given Tine this key.
+capture.key.Not = Your system gives programs no such keys. Give it one for this command, in its settings for the keyboard:
+capture.key.NotFor = Your system has not given Tine this key ({why}). Give it one for this command, in its settings for the keyboard:

@@ -1,0 +1,13 @@
+# bin/build --out release/composition-host compile -- sh -c "cd perf/composition/tauri-host && cargo build --release --features custom-protocol"
+[package]
+name = "composition-host"
+version = "0.0.1"
+edition = "2021"
+[build-dependencies]
+tauri-build = "2"
+[dependencies]
+tauri = { version = "2", features = [] }
+webkit2gtk = "3.1"
+[features]
+custom-protocol = ["tauri/custom-protocol"]
+[workspace]

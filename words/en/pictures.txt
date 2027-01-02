@@ -1,0 +1,22 @@
+# A picture of the notes: its menu, seen large, removed (chapter 03).
+
+picture.menu = Picture
+picture.large = Picture
+picture.nth = {n} of {of}
+picture.before = The picture before (Left)
+picture.next = The next picture (Right)
+picture.larger = Larger (+)
+picture.smaller = Smaller (−)
+picture.copy = Copy
+picture.close = Close
+picture.pull = Pull to make it larger or smaller
+picture.removeAsk = Remove {name}?
+picture.removeText = It goes out of the text here, and its file goes to the trash unless another note uses it.
+picture.removeYes = Remove the picture and its file
+
+# After it was removed, if its file is not in the trash; or after an Undo, if it is not back.
+picture.isUsed = {file} stays, as {by} uses it.
+picture.outside = {file} stays: it lies in a folder outside these notes, which others may use too.
+picture.stays = {file} could not be moved to the trash and stays: {why}
+picture.backAs = {file} is back as {as}: there is another one by now.
+picture.notBack = {file} is still in the trash: {why}

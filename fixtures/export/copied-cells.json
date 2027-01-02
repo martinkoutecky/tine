@@ -1,0 +1,56 @@
+[
+ {
+  "cells": [
+   [
+    "Item",
+    "Cost"
+   ],
+   [
+    "Compost",
+    "120"
+   ],
+   [
+    "Wood",
+    ""
+   ]
+  ],
+  "text": "Item\tCost\nCompost\t120\nWood\t",
+  "html_table_cells": [
+   [
+    "Item",
+    "Cost"
+   ],
+   [
+    "Compost",
+    "120"
+   ],
+   [
+    "Wood",
+    ""
+   ]
+  ]
+ },
+ {
+  "cells": [
+   [
+    "two\nlines",
+    "a\ttab"
+   ],
+   [
+    "<b>not bold</b> & co",
+    "x"
+   ]
+  ],
+  "text": "two lines\ta tab\n<b>not bold</b> & co\tx",
+  "html_table_cells": [
+   [
+    "two lines",
+    "a tab"
+   ],
+   [
+    "<b>not bold</b> & co",
+    "x"
+   ]
+  ]
+ }
+]

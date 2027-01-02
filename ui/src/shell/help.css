@@ -1,0 +1,25 @@
+/* Help dialog (chapter 18) */
+.help { display: flex; flex-direction: column; width: 46em; max-width: 100%; height: min(42em, 82vh); }
+.help > header { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-block: 10px; padding-inline: 18px 12px; border-bottom: 1px solid var(--line); }
+.help > header h2 { margin: 0; font-size: var(--text-size); }
+.help > header .actions { display: flex; flex-wrap: wrap; gap: 6px; margin-inline-start: auto; }
+.help > header .actions button, .help .welcome-actions button { padding: 4px 10px; border: 1px solid var(--line); border-radius: var(--round); font-size: var(--small); }
+.help > .tabs { flex: none; display: flex; flex-wrap: wrap; gap: 4px; margin-inline: 4px; padding: 6px 14px; border-bottom: 1px solid var(--line); }
+.help > .tabs button { padding: 4px 10px; border-radius: var(--round); font-size: var(--small); }
+.help > .tabs button[aria-selected="true"] { background: var(--chosen); font-weight: 600; }
+.help > .body { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 18px 18px; }
+.help input[type="search"] { width: 100%; box-sizing: border-box; padding: 8px 10px; margin-bottom: 10px; border: 1px solid var(--line); border-radius: var(--round); background: var(--raised); font: inherit; color: inherit; }
+.help h3 { margin: 12px 0 6px; font-size: var(--small); color: var(--quiet); }
+.help .key-list { list-style: none; margin: 0; padding: 0; }
+.help .key-list li > button, .help .key-list.fixed li { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; padding: 5px 8px; border-radius: var(--round); text-align: start; }
+.help .key-list li > button:hover:not(:disabled) { background: var(--chosen); }
+.help .key-list .keys { display: flex; align-items: center; gap: 6px; flex: none; }
+.help .key-list kbd { padding: 1px 6px; border: 1px solid var(--line); border-radius: var(--round-chip); background: var(--raised); font-size: var(--small); white-space: nowrap; }
+.help .key-list small, .help .quiet { color: var(--quiet); font-size: var(--small); }
+.help .key-list li > button:hover:not(:disabled) small { color: inherit; }
+.help .help-notes p { margin: 6px 0; padding: 8px 10px; border-radius: var(--round); background: var(--raised); font-size: var(--small); }
+:is(.help .prose, .about-tine:of(about)) p, .help .prose li { line-height: 1.55; }
+.help .prose ul { padding-inline-start: 1.3em; }
+.help .welcome-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.help .welcome-actions .yes { background: var(--accent); color: var(--on-accent); border-color: transparent; }
+@media (max-width: 480px), (max-height: 460px) { .help { width: 100%; height: 100%; } }

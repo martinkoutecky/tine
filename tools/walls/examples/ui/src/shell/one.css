@@ -1,0 +1,6 @@
+.head { margin: 0; } .head > .line { padding: 0; } .head .row:of(two) { margin: 0; } .given { margin: 0; }
+.head .row { margin: 0; } /* ~ own */
+.head .line:of(two) { margin: 0; } /* ~ own */
+p { margin: 0; } /* ~ own */
+.all { margin: 0; } /* ~ own */
+.head .slot:of(text) { --text: red; } /* ~ colour value */

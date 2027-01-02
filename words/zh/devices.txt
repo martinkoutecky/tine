@@ -1,0 +1,26 @@
+# en: Copy a report here, then paste it on the other device. It contains private file names and fingerprints, including hidden notes. No note text is copied. Nothing is sent.
+devices.about = 在这里复制报告，再粘贴到另一台设备。报告包含私人文件名和指纹，包括隐藏笔记。不复制笔记正文，不发送任何数据。
+# en: Includes attachments and settings. Skips dot files and folders, Git data, trash, node_modules, Logseq backups, publish and published-queries. Links are skipped and prevent confirmation.
+devices.scope = 包括附件和设置。跳过点开头的文件和目录、Git 数据、回收站、node_modules、Logseq 备份、publish 和 published-queries。跳过符号链接，若有则无法确认一致。
+# en: Paste the other device’s report
+devices.paste = 粘贴另一台设备的报告
+# en: Compare files
+devices.compare = 比较文件
+# en: Invalid report. Paste the complete report from the other device.
+devices.invalid = 报告无效。请粘贴另一台设备的完整报告。
+# en: This report exceeds the 16 MiB clipboard limit.
+devices.large = 此报告超过 16 MiB 的剪贴板限制。
+# en: Reading files…
+devices.reading = 正在读取文件…
+# en: Can’t confirm a match on this device. Files may have changed, be unreadable or still need saving.
+devices.local = 无法确认本机文件一致。文件可能已更改、无法读取或尚未保存。
+# en: Can’t confirm a match on the other device. Files may have changed, be unreadable or still need saving.
+devices.remote = 无法确认另一台设备的文件一致。文件可能已更改、无法读取或尚未保存。
+# en: All files match.
+devices.same = 所有文件一致。
+# en: Only here
+devices.here = 仅本机有
+# en: Only there
+devices.there = 仅另一台设备有
+# en: Different
+devices.different = 内容不同

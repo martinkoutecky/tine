@@ -1,0 +1,31 @@
+.totals > span { color: var(--quiet); }
+.totals > span + span::before { content: " · "; }
+.answer-table { --cell: 6px 8px; padding-bottom: 0.4em; font-size: var(--small); line-height: 26px; }
+/* the field of a cell lies over it, at the place of the cells that are chosen */
+.answer-table { position: relative; }
+.answer-table td > .problem { margin: 0; font-size: var(--small); }
+.answer-table table { width: 100%; border-collapse: collapse; }
+.answer-table tr[data-row]:nth-child(even) { background: var(--side); }
+/* words and numbers stay whole; what is too wide is moved sideways */
+.answer-table :is(td, th) { padding: var(--cell); text-align: start; vertical-align: top; word-break: normal; overflow-wrap: normal; min-width: 1.5em; max-width: 24em; }
+.answer-table td:has(> .goes) { min-width: 12em; }
+.answer-table th > button { text-align: start; }
+.answer-table th { padding-block: 10px; border-bottom: 2px solid var(--line); font-weight: 400; }
+.answer-table thead th { position: relative; }
+.answer-table th > .picture:of(parts/icon) { position: absolute; inset-block-start: 0.35em; inset-inline-end: 0.1em; display: grid; width: 1.3em; height: 1.3em; background: var(--raised); border-radius: var(--round-chip); } /* over the end of a long name: it takes no room of a narrow column */
+@media (hover: hover) { .answer-table th:not(:hover, :focus-within) > .picture:of(parts/icon) { opacity: 0; } }
+.answer-table > .more-rows { display: flex; gap: 1em; margin: 0.3em 0 0; }
+.answer-table > .more-rows > button:hover { color: var(--accent); }
+.answer-table th[aria-sort="ascending"] > button:first-child::after { content: " ↑"; color: var(--quiet); }
+.answer-table th[aria-sort="descending"] > button:first-child::after { content: " ↓"; color: var(--quiet); }
+.answer-table th[scope="rowgroup"] { max-width: none; background: var(--under); font-weight: 600; }
+.answer-table .none { padding-block: 0; padding-inline: 0.6em 0; font-weight: 400; }
+.answer-table .none + .totals { margin-inline-start: 0.8em; }
+.answer-table :is(.totals, tfoot td) { font-size: var(--small); font-weight: 400; }
+.answer-table .page:of(entries) { color: var(--link); }
+.answer-table .goes { text-align: start; white-space: pre-wrap; }
+/* where one writes in it, it stands beside the words */
+.answer-table tr[data-row] { height: var(--table-row); } /* also one in which nothing stands yet */
+.answer-table tr[data-row] .goes { margin-inline-start: 0.4em; color: var(--faint); }
+.answer-table tr[data-row]:hover .goes { color: var(--accent); }
+.answer-table .goes:hover { text-decoration: underline; }

@@ -1,0 +1,28 @@
+icon:: 🧭
+
+- # Welcome to Tine
+- A **graph** is a folder of notes on your computer that Tine links and searches together. Each note is a plain text file that any other program can read, too. (There are two ways to write such files: Markdown, `.md`, as here, and Org, `.org`. You need to know neither.)
+- A **page** is one named note inside that folder, a file of its own. It is made of **blocks**: each bullet with its text is one, like this line.
+- The **journal** is a stack of daily pages, one for each date, where quick notes land first.
+- This Guide is its own separate graph inside Tine's data folder, so you can write, click, and break anything here without touching your own notes. Open Help (`F1`) and choose **Start the Guide afresh** at any time to get a new, clean one (the one you wrote in stays in its folder, and Tine tells you where).
+- Press `F1` at any time — even while Settings or a dialog is open — to search commands and see keys as they are set (on macOS, `Cmd` takes the place of `Ctrl`).
+- ## Five-minute walk
+	- 1. **Write a line:** Click the line below and type anything. Tine saves automatically as you write — there is no Save button.
+		- Try typing here
+	- 2. **New block and indent:** Press `Enter` for a new block, then `Tab` to tuck it under the line above (`Shift+Tab` brings it back out).
+	- 3. **Select a block:** Press `Escape` once to leave typing and select the whole block. Two-letter shortcuts work once you leave typing — for example, press `Escape`, then `g` `a` (without a space) to see All pages.
+	- 4. **Make a link and open it:** Type `[[My first note]]` in a block (or click [[My first note]]) to open a new page; no file is created until you write on it.
+	- 5. **Go back:** Press `Alt+Left` (or `Ctrl+[`, or click the back arrow at top left) to come back here.
+	- 6. **See where the file lives:** Right-click a page's title or tab and choose **Show in folder**, or open Settings (`Ctrl+,`) to see the whole graph's folder at the bottom.
+	- 7. **Delete and restore:** Write a line on [[My first note]], then right-click its title and choose **Delete page…**. Press `Ctrl+Z` to undo, or press `Ctrl+Shift+P`, which lists all commands, and choose **Deleted pages and files…** to put it back.
+- ## Pages in this Guide
+	- [[Guide/Writing]] — blocks, indenting, collapsing, zooming, formatting, checklists, boxes, and lists.
+	- [[Guide/Coming from Logseq]] — what works the same and what differs.
+	- [[Guide/Links and pages]] — links, tags, block references, embeds, properties, and templates.
+	- [[Guide/Days and tasks]] — the journal, task states, dates, repeaters, time tracking, and carrying tasks.
+	- [[Guide/Finding and queries]] — searching, kept search tabs, find on page, and live queries.
+	- [[Guide/Math and calculations]] — live calculator blocks, offline LaTeX formulas, and pictures.
+	- [[Guide/Safety and command line]] — saving, backups, older versions, trash, privacy, and `tine-next` in a terminal.
+	- [[Guide/What Tine can do]] — everything built in this version.
+- ## All pages under Guide
+	- {{namespace Guide}}

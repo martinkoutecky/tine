@@ -1,0 +1,120 @@
+# en: PDF
+view.pdf = PDF
+# en: PDF controls
+pdf.toolbar = PDF 控件
+# en: Outline
+pdf.outline = 大纲
+# en: ☰
+pdf.outlineShort = ☰
+# en: Show or hide the outline
+pdf.outlineShow = 显示或隐藏大纲
+# en: This PDF has no outline.
+pdf.noOutline = 此 PDF 没有大纲。
+# en: Page number
+pdf.page = 页码
+# en: / {n}
+pdf.ofPages = / {n}
+# en: Previous page
+pdf.prevPage = 上一页
+# en: Next page
+pdf.nextPage = 下一页
+# en: Zoom out
+pdf.zoomOut = 缩小
+# en: Zoom in
+pdf.zoomIn = 放大
+# en: Zoom
+pdf.zoomLevel = 缩放
+# en: Fit width
+pdf.fitWidth = 适合宽度
+# en: Width
+pdf.fitWidthShort = 宽度
+# en: Fit page
+pdf.fitPage = 适合整页
+# en: Page
+pdf.fitPageShort = 整页
+# en: Rotate clockwise
+pdf.rotate = 顺时针旋转
+# en: Find in this PDF
+pdf.search = 在此 PDF 中查找
+# en: Find
+pdf.searchShort = 查找
+# en: Find in PDF…
+pdf.searchPlaceholder = 在 PDF 中查找…
+# en: Close search
+pdf.searchClose = 关闭查找
+# en: Previous match
+pdf.searchPrev = 上一个匹配
+# en: Next match
+pdf.searchNext = 下一个匹配
+# en: {at} of {n}
+pdf.searchCount = {at} / {n}
+# en: Searching… ({n})
+pdf.searchSeeking = 正在搜索…（{n}）
+# en: No matches
+pdf.noMatches = 无匹配
+# en: Page colour
+pdf.tone = 页面颜色
+# en: Light
+pdf.tone.Light = 浅色
+# en: Warm
+pdf.tone.Warm = 暖色
+# en: Dark
+pdf.tone.Dark = 深色
+# en: Open a second view
+pdf.secondView = 打开第二个视图
+# en: 2nd
+pdf.secondViewShort = 双视图
+# en: Copy
+pdf.copy = 复制
+# en: Reload
+pdf.reload = 重新加载
+# en: Open this PDF
+pdf.openOutside = 打开此 PDF
+# en: Open in another program
+pdf.elsewhere = 用其他程序打开
+# en: A picture on this page can’t be shown here.
+pdf.missingPicture = 此页上有一张图片无法在此显示。
+# en: This page can’t be shown here.
+pdf.missingPage = 此页无法在此显示。
+# en: This PDF has {n} pages. The first {limit} are shown here.
+pdf.morePages = 此 PDF 共 {n} 页。这里只显示前 {limit} 页。
+# en: The outline goes on. Only its beginning is shown here.
+pdf.moreOutline = 大纲还有更多内容。这里只显示开头部分。
+# en: Password
+pdf.password = 密码
+# en: Unlock
+pdf.unlock = 解锁
+# en: Read only — this PDF lives outside your graph.
+pdf.outsideNote = 只读——此 PDF 位于你的图谱之外。
+# en: This PDF changed on disk.
+pdf.changedBanner = 此 PDF 在磁盘上已更改。
+# en: This PDF is no longer on disk.
+pdf.removedBanner = 此 PDF 已不在磁盘上。
+# en: Open this PDF outside your graph?
+pdf.outsideAsk = 打开图谱之外的这个 PDF？
+# en: Tine will read this file on your computer (read-only, no highlights): {address}
+pdf.outsideText = Tine 将读取你电脑上的此文件（只读，无高亮）：{address}
+# en: Open PDF
+pdf.outsideYes = 打开 PDF
+# en: This PDF file could not be found.
+pdf.reason.missing = 找不到此 PDF 文件。
+# en: This PDF lives outside your graph and is not opened automatically after a restart.
+pdf.reason.outsideNotAllowed = 此 PDF 位于图谱之外，重启后不会自动打开。
+# en: The graph's attachments folder lies outside the graph and must be allowed first.
+pdf.reason.attachmentsNotAllowed = 图谱的附件文件夹位于图谱之外，须先获准许。
+# en: This PDF is protected by a password.
+pdf.reason.locked = 此 PDF 受密码保护。
+# en: That password did not unlock this PDF.
+pdf.reason.wrongPassword = 该密码无法解锁此 PDF。
+# en: This PDF file is damaged or cut off and cannot be read.
+pdf.reason.damaged = 此 PDF 文件已损坏或不完整，无法读取。
+# en: This PDF has no pages.
+pdf.reason.empty = 此 PDF 没有页面。
+# en: This PDF changed or was removed while it was open.
+pdf.reason.changed = 此 PDF 在打开期间已更改或被删除。
+# en: This PDF cannot be read by this system's web view.
+pdf.reason.unsupported = 本系统的网页视图无法读取此 PDF。
+# en: The PDF reader stopped unexpectedly.
+pdf.reason.crashed = PDF 阅读器意外停止。
+# en: This PDF is larger than Tine can safely open.
+pdf.reason.tooLarge = 此 PDF 过大，Tine 无法安全打开。

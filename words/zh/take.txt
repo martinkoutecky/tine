@@ -1,0 +1,96 @@
+# en: Take a piece along
+take.title = 带走一段内容
+# en: Format
+take.format = 格式
+# en: Text
+take.format.Text = 纯文本
+# en: Markdown
+take.format.Markdown = Markdown
+# en: Org
+take.format.Org = Org
+# en: OPML
+take.format.Opml = OPML
+# en: HTML
+take.format.Html = HTML
+# en: Indent
+take.indent = 缩进
+# en: Tabs
+take.indent.Tab = 制表符
+# en: 2 spaces
+take.indent.Two = 2 个空格
+# en: 4 spaces
+take.indent.Four = 4 个空格
+# en: None
+take.indent.None = 无
+# en: Depth
+take.depth = 层级深度
+# en: All
+take.depthAll = 全部
+# en: Empty lines between blocks
+take.blankLines = 块之间空行
+# en: Drop link brackets
+take.dropBrackets = 去掉链接括号
+# en: Drop emphasis
+take.dropEmphasis = 去掉强调格式
+# en: Drop tags
+take.dropTags = 去掉标签
+# en: Drop property lines
+take.dropProperties = 去掉属性行
+# en: Keep margin comments
+take.comments = 保留边注
+# en: Copy
+take.copy = 复制
+# en: Save
+take.save = 保存
+# en: Export…
+take.export = 导出…
+# en: Copied to the clipboard.
+take.copied = 已复制到剪贴板。
+# en: Saved.
+take.saved = 已保存。
+# en: Could not save the file here. Choose another place.
+take.saveFailed = 无法将文件保存到此处。请换个位置。
+# en: This piece is no longer in the graph.
+take.absent = 这段内容已不在图谱中。
+# en: Nothing to take with these choices.
+take.empty = 按所选项没有可带走的内容。
+# en: Tine could not prepare this piece.
+take.failed = Tine 无法准备这段内容。
+# en: Preview
+take.preview = 预览
+# en: Comment
+take.label.comment = 批注
+# en: resolved
+take.label.resolved = 已解决
+# en: Cut short — too large
+take.label.cutShort = 已截断——过大
+# en: Missing reference
+take.label.missing = 引用缺失
+# en: Circular reference stopped
+take.label.cycle = 已停止循环引用
+# en: Query could not run
+take.label.queryNotRun = 查询无法运行
+# en: Very large block kept as plain text
+take.label.largeBlock = 超大块按纯文本保留
+# en: Not all queries of a block were answered
+take.label.cutQueries = 块中的查询未全部执行
+# en: Some pages could not be read, so something may be missing
+take.label.notRead = 部分页面无法读取，内容可能有缺
+# en: The piece was cut short because it exceeded the size limit.
+take.note.CutSize = 内容超出大小上限，已截断。
+# en: A circular embed or block reference was stopped.
+take.note.Cycle = 已停止一处循环嵌入或块引用。
+# en: One or more referenced or embedded items could not be found.
+take.note.MissingRef = 有一个或多个被引用或嵌入的项目找不到。
+# en: A block over 100 KB was kept as plain text without expanding markup.
+take.note.LargeBlock = 超过 100 KB 的块按纯文本保留，未展开标记。
+# en: A block had more than 20 queries; only the first 20 were expanded.
+take.note.CutQueries = 某个块含超过 20 个查询；只展开了前 20 个。
+# en: Some pages could not be read, so something may be missing.
+take.note.NotRead = 部分页面无法读取，内容可能有缺。
+# en: Pictures stay behind; only their names go along.
+take.note.Pictures = 图片不随内容带走；只带走它们的名称。
+# en: One row was collapsed; what stands under it goes along.
+take.note.folded.one = 有一行处于折叠状态；其下内容一并带走。
+# en: {n} rows were collapsed; what stands under them goes along.
+take.note.folded.other = 有 {n} 行处于折叠状态；其下内容一并带走。

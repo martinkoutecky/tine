@@ -1,0 +1,10 @@
+[package]
+name = "facts"
+version = "0.0.0"
+edition = "2024"
+
+[dependencies]
+rules = { path = "../rules" }
+
+[target."cfg(unix)".dependencies]
+authority = { path = "../authority" } #~ direction

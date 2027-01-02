@@ -1,0 +1,32 @@
+# Print and PDF (chapter 15, row 88): choices, status notices, and refusal reasons.
+
+print.title = Print or save as PDF
+print.size = Text size
+print.size.Small = Small
+print.size.Normal = Normal
+print.size.Large = Large
+print.size.Huge = Extra large
+
+print.margins = Margins
+print.margins.Narrow = Narrow
+print.margins.Normal = Normal
+print.margins.Wide = Wide
+
+print.expandFolded = Open collapsed blocks
+print.comments = Include margin comments
+
+print.savePdf = Save as PDF
+print.print = Print
+print.saved = Saved as PDF.
+print.printed = Sent to the printer.
+print.notThere = Could not save the PDF there. Choose a writable folder outside your graphs.
+print.failed = Could not print or save as PDF. {why}
+
+print.refused.StillReading = The graph is still loading. Try again in a moment.
+print.refused.Absent = This page is no longer in the graph.
+print.refused.Empty = This page is empty — nothing to print with these choices.
+print.refused.Unreadable = Could not print because {page} could not be read.
+print.refused.Unsaved = Could not print because unsaved changes on {page} could not be saved.
+print.refused.TooLarge = This page expands too far to print completely.
+
+print.label.noResults = No results

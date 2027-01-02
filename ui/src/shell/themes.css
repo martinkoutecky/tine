@@ -1,0 +1,72 @@
+/*
+ * The themes that come with Tine (chapter 17), taken in by look.css and with its names: a theme says these and nothing else. They
+ * are the original's, each colour moved in lightness as far as it takes to read it on every ground it meets
+ * (tests/app/thread/test_contrast.py). `--accent-light`, `--accent-dark`, `--sign-light`, `--sign-dark`: how light a colour of any
+ * hue has to be there, for the accent and for the signs of tasks. A new theme: a block here, its name in `Colours`
+ * (crates/doors/src/device.rs) and in words/en/settings.txt.
+ */
+[data-colours="Nord"] {
+  --back: light-dark(#eceff4, #2e3440); --side: light-dark(#e5e9f0, #3b4252); --raised: light-dark(#d8dee9, #414a5b); --chosen: light-dark(#d4dbe5, #3c4956);
+  --text: light-dark(#3b4252, #d8dee9); --quiet: light-dark(#4c566a, #c5cedb); --faint: light-dark(#7a818e, #8c93a0); --line: light-dark(#d0d6e2, #4c566a);
+  --link: light-dark(#3f6089, #8bc3d3); --weak-link: light-dark(#445c7d, #a2c7d6); --tag: light-dark(#7b4c8b, #d7afcf); --bullet: light-dark(#9aa6b8, #69758a); --highlight: light-dark(#f3d393, #5a5134);
+  --accent-light: 0.45; --accent-dark: 0.82; --sign-light: 0.458; --sign-dark: 0.825;
+}
+[data-colours="Solarized"] {
+  --back: light-dark(#fdf6e3, #002b36); --side: light-dark(#eee8d5, #073642); --raised: light-dark(#e3dcc8, #0b3a46); --chosen: light-dark(#dae1da, #0a3d52);
+  --text: light-dark(#43565e, #a6b5b7); --quiet: light-dark(#4d636a, #98a6a6); --faint: light-dark(#78827f, #6a8387); --line: light-dark(#e2d9bd, #164b59);
+  --link: light-dark(#0062a6, #4baaf3); --weak-link: light-dark(#1f628e, #6caad6); --tag: light-dark(#b7116b, #ff72b7); --bullet: light-dark(#93a1a1, #586e75); --highlight: light-dark(#f0d98a, #453b00);
+  --accent-light: 0.455; --accent-dark: 0.73; --sign-light: 0.465; --sign-dark: 0.74;
+}
+[data-colours="Gruvbox"] {
+  --back: light-dark(#fbf1c7, #282828); --side: light-dark(#ebdbb2, #3c3836); --raised: light-dark(#d5c4a1, #45403c); --chosen: light-dark(#d8dcba, #383d3b);
+  --text: light-dark(#3c3836, #ebdbb2); --quiet: light-dark(#504945, #d5c4a1); --faint: light-dark(#7f7765, #938973); --line: light-dark(#d5c4a1, #504945);
+  --link: light-dark(#00596b, #93b6a9); --weak-link: light-dark(#20535c, #adbca6); --tag: light-dark(#833466, #e698ad); --bullet: light-dark(#a89984, #928374); --highlight: light-dark(#ffd24c, #694c00);
+  --accent-light: 0.4; --accent-dark: 0.77; --sign-light: 0.44; --sign-dark: 0.785;
+}
+/* for tired eyes: neither ground is white or black */
+[data-colours="Soft"] {
+  --back: light-dark(#cbc9c3, #4c4e53); --side: light-dark(#c1beb6, #43464c); --raised: light-dark(#b7b3aa, #55585e); --chosen: light-dark(#b1b5b5, #55595f);
+  --text: light-dark(#20221e, #f0f1ed); --quiet: light-dark(#3a3d36, #dce0dd); --faint: light-dark(#63645e, #a5a9a9); --line: light-dark(#ada9a0, #656971);
+  --link: light-dark(#123b5e, #cdecff); --weak-link: light-dark(#223c4e, #d3e7f1); --tag: light-dark(#48275b, #f0e3fa); --bullet: light-dark(#52584f, #afb4b9); --highlight: light-dark(#ebd695, #634f1c);
+  --accent-light: 0.35; --accent-dark: 0.92; --sign-light: 0.365; --sign-dark: 0.92;
+}
+/* what follows from these in each of them */
+[data-colours]:not([data-colours="Tine"]) {
+  --on-colour: light-dark(var(--on-light), var(--on-dark)); --over: light-dark(var(--back), var(--side)); --bracket: var(--bullet); --code-ground: var(--raised);
+  --harm: light-dark(oklch(var(--accent-light) 0.16 27), oklch(var(--accent-dark) 0.12 27));
+  --soft: 10%;
+  --todo: light-dark(oklch(var(--sign-light) 0.17 25), oklch(var(--sign-dark) 0.105 25)); --doing: light-dark(oklch(var(--sign-light) 0.13 67), oklch(var(--sign-dark) 0.105 67));
+  --now: light-dark(oklch(var(--sign-light) 0.17 260), oklch(var(--sign-dark) 0.09 260)); --later: light-dark(oklch(var(--sign-light) 0.15 303), oklch(var(--sign-dark) 0.09 303));
+  --waiting: light-dark(oklch(var(--sign-light) 0.12 325), oklch(var(--sign-dark) 0.075 325)); --done: light-dark(oklch(var(--sign-light) 0.1 157), oklch(var(--sign-dark) 0.075 157)); --canceled: var(--quiet); --finished: 0.95; --count: var(--quiet); --less-seen: 0.9;
+  --note: var(--now); --tip: var(--done); --important: var(--later); --warning: var(--doing);
+  --pdf-bg: var(--raised); --pdf-chrome: var(--side); --pdf-border: var(--line); --pdf-ink: var(--text); --pdf-muted: var(--quiet); --pdf-accent: var(--accent);
+}
+/* How titles and headings stand out, whatever the colours. Book: in letters with feet, a day larger and without its small calendar. */
+:root[data-style="Book"] { --title-font: "Twemoji", "Iowan Old Style", "Palatino Linotype", Palatino, "TeX Gyre Pagella", "P052", Georgia, "Noto Serif", serif; --title-size: 2em; --day-size: 2.125em; --day-icon: 0px; --title-line: 1.25; --heading-1: 1.8; --heading-2: 1.5; --heading-3: 1.25; }
+/* Dense: more of the text on one screen */
+:root[data-style="Dense"] { --text-line: 1.45; --title-size: 1.375em; --title-line: 1.4; --heading-1: 1.35; --heading-2: 1.2; --heading-3: 1.1; --heading-4: 1; --heading-6: 0.95; --block-room: 1px; --above-line: 30px; --below-line: 14px; }
+/* Fonts of his own, before those that stand there when one is missing. */
+:root[data-text_font] { --page-font: var(--own-text_font), var(--text-font); }
+:root[data-title_font] { --title-font: var(--own-title_font), var(--page-font); }
+:root[data-code_font] { --code-font: var(--own-code_font), ui-monospace, monospace; }
+/* In wide mode the column has his other width; without one the whole room, and beside the text what stands there always. */
+:root[data-wide="true"] { --text-wide: 100%; }
+:root[data-wide="true"][data-wide_width] { --text-wide: calc(var(--own-wide_width) * 1px); }
+/* Small things, each as he has chosen it. */
+:root[data-one_guide="true"] { --guide-1: var(--guide); --guide-2: var(--guide); --guide-3: var(--guide); --guide-4: var(--guide); --guide-5: var(--guide); --guide-6: var(--guide); }
+:root[data-thread_colour="Accent"] { --thread-ink: var(--accent); }
+:root[data-thread_colour="Quiet"] { --thread-ink: var(--quiet); }
+:root[data-thread="Branches"] { --guide-wide: var(--thread-wide); }
+:root[data-thread="Branches"]:not([data-thread_colour="Guides"]) { --guide-1: var(--thread-ink); --guide-2: var(--thread-ink); --guide-3: var(--thread-ink); --guide-4: var(--thread-ink); --guide-5: var(--thread-ink); --guide-6: var(--thread-ink); }
+:root[data-web_links="Dotted"] { --address-line: 1px dotted; }
+:root[data-web_links="Plain"] { --address-line: 0 none; }
+:root[data-missing_links="Dashed"] { --missing-line: underline dashed; }
+:root[data-missing_links="Alike"] .mark { --missing: var(--link); } /* not of the root: a block with a ground of its own has other colours for links */
+/* An accent of one's own: its hue from the settings, how light it is from the theme. */
+:root[data-accent], .of-hue {
+  --accent: light-dark(oklch(var(--accent-light) 0.13 var(--own-accent)), oklch(var(--accent-dark) 0.11 var(--own-accent)));
+}
+:root[data-accent] {
+  --link: var(--accent); --weak-link: color-mix(in oklab, var(--accent) 45%, var(--quiet)); --chosen: color-mix(in oklab, var(--accent) 14%, var(--back)); --pdf-accent: var(--accent);
+  --link-on-light: oklch(0.44 0.13 var(--own-accent)); --link-on-dark: oklch(0.86 0.08 var(--own-accent)); --weak-link-on-light: oklch(0.45 0.07 var(--own-accent)); --weak-link-on-dark: oklch(0.86 0.04 var(--own-accent));
+}

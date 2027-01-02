@@ -1,0 +1,33 @@
+.builder {
+  flex: 1 0 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  margin: 6px 0 10px;
+  padding: 8px 12px;
+  border-radius: var(--round-box);
+  background: var(--side);
+  font-size: var(--small);
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.builder .clause { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0; }
+.builder .condition .condition { border-inline-start: 2px solid var(--line); padding-inline-start: 10px; margin-inline-start: 10px; }
+.builder select, .builder input {
+  font: inherit;
+  color: inherit;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  background: var(--back);
+  border: 1px solid var(--line);
+  padding: 3px 6px;
+  border-radius: var(--round-line);
+}
+.builder select { max-width: min(100%, 20em); text-overflow: ellipsis; }
+.builder button { color: var(--accent); padding: 2px 6px; border-radius: var(--round-chip); }
+.builder button:hover { background: var(--under); }
+.builder button[draggable] { cursor: grab; color: var(--quiet); font-weight: bold; }
+.builder button.raw { font-family: monospace; text-align: start; white-space: pre-wrap; min-width: 0; }
+.builder .counts { color: var(--quiet); margin-inline-start: auto; }
+.builder .problem { color: var(--harm); }
+@media (hover: hover) { .query:of(queries):not(:hover, :focus-within) > .build:of(queries)[aria-expanded="false"] { opacity: 0; } }

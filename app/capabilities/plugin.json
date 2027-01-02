@@ -1,0 +1,6 @@
+{
+  "identifier": "plugin",
+  "description": "Permissions for the hidden windows in each of which a plugin runs, behind a lock of its own (app/src/plugins.rs).",
+  "webviews": ["plugin-*"],
+  "permissions": ["plugin"]
+}

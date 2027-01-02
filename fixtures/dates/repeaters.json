@@ -1,0 +1,159 @@
+[
+ {
+  "workflow": "todo",
+  "local_time": "2026-12-10 14:00",
+  "action": "tick the box",
+  "before": "TODO water the beds\nSCHEDULED: <2026-12-08 Tue +1w>",
+  "after": "TODO water the beds\nSCHEDULED: <2026-12-15 Tue +1w>",
+  "record": "* State \"DONE\" from \"TODO\" [2026-12-10 Thu 14:00]"
+ },
+ {
+  "workflow": "todo",
+  "local_time": "2026-12-10 14:00",
+  "action": "tick the box",
+  "before": "TODO water the beds\nSCHEDULED: <2026-11-03 Tue +1w>",
+  "after": "TODO water the beds\nSCHEDULED: <2026-11-10 Tue +1w>",
+  "record": "* State \"DONE\" from \"TODO\" [2026-12-10 Thu 14:00]"
+ },
+ {
+  "workflow": "todo",
+  "local_time": "2026-12-10 14:00",
+  "action": "tick the box",
+  "before": "TODO water the beds\nSCHEDULED: <2026-12-15 Tue +1w>",
+  "after": "TODO water the beds\nSCHEDULED: <2026-12-22 Tue +1w>",
+  "record": "* State \"DONE\" from \"TODO\" [2026-12-10 Thu 14:00]"
+ },
+ {
+  "workflow": "todo",
+  "local_time": "2026-12-10 14:00",
+  "action": "tick the box",
+  "before": "TODO water the beds\nSCHEDULED: <2026-12-01 Tue .+1w>",
+  "after": "TODO water the beds\nSCHEDULED: <2026-12-17 Thu .+1w>",
+  "record": "* State \"DONE\" from \"TODO\" [2026-12-10 Thu 14:00]"
+ },
+ {
+  "workflow": "todo",
+  "local_time": "2026-12-10 14:00",
+  "action": "tick the box",
+  "before": "TODO water the beds\nSCHEDULED: <2026-12-20 Sun .+3d>",
+  "after": "TODO water the beds\nSCHEDULED: <2026-12-13 Sun .+3d>",
+  "record": "* State \"DONE\" from \"TODO\" [2026-12-10 Thu 14:00]"
+ },
+ {
+  "workflow": "todo",
+  "local_time": "2026-12-10 14:00",
+  "action": "tick the box",
+  "before": "TODO water the beds\nSCHEDULED: <2026-11-03 Tue ++1w>",
+  "after": "TODO water the beds\nSCHEDULED: <2026-12-15 Tue ++1w>",
+  "record": "* State \"DONE\" from \"TODO\" [2026-12-10 Thu 14:00]"
+ },
+ {
+  "workflow": "todo",
+  "local_time": "2026-12-10 14:00",
+  "action": "tick the box",
+  "before": "TODO water the beds\nSCHEDULED: <2026-12-10 Thu ++1w>",
+  "after": "TODO water the beds\nSCHEDULED: <2026-12-17 Thu ++1w>",
+  "record": "* State \"DONE\" from \"TODO\" [2026-12-10 Thu 14:00]"
+ },
+ {
+  "workflow": "todo",
+  "local_time": "2026-12-10 14:00",
+  "action": "tick the box",
+  "before": "TODO water the beds\nSCHEDULED: <2026-12-10 Thu ++1d>",
+  "after": "TODO water the beds\nSCHEDULED: <2026-12-11 Fri ++1d>",
+  "record": "* State \"DONE\" from \"TODO\" [2026-12-10 Thu 14:00]"
+ },
+ {
+  "workflow": "todo",
+  "local_time": "2026-12-10 14:00",
+  "action": "tick the box",
+  "before": "TODO water the beds\nSCHEDULED: <2026-12-15 Tue +1m>",
+  "after": "TODO water the beds\nSCHEDULED: <2027-01-15 Fri +1m>",
+  "record": "* State \"DONE\" from \"TODO\" [2026-12-10 Thu 14:00]"
+ },
+ {
+  "workflow": "todo",
+  "local_time": "2026-12-10 14:00",
+  "action": "tick the box",
+  "before": "TODO water the beds\nSCHEDULED: <2026-12-10 Thu +1y>",
+  "after": "TODO water the beds\nSCHEDULED: <2027-12-10 Fri +1y>",
+  "record": "* State \"DONE\" from \"TODO\" [2026-12-10 Thu 14:00]"
+ },
+ {
+  "workflow": "todo",
+  "local_time": "2026-12-10 14:00",
+  "action": "tick the box",
+  "before": "TODO water the beds\nSCHEDULED: <2026-12-31 Thu +2d>",
+  "after": "TODO water the beds\nSCHEDULED: <2027-01-02 Sat +2d>",
+  "record": "* State \"DONE\" from \"TODO\" [2026-12-10 Thu 14:00]"
+ },
+ {
+  "workflow": "todo",
+  "local_time": "2026-12-10 14:00",
+  "action": "tick the box",
+  "before": "TODO water the beds\nSCHEDULED: <2026-12-10 Thu 09:00 +1d>",
+  "after": "TODO water the beds\nSCHEDULED: <2026-12-11 Fri 09:00 +1d>",
+  "record": "* State \"DONE\" from \"TODO\" [2026-12-10 Thu 14:00]"
+ },
+ {
+  "workflow": "todo",
+  "local_time": "2026-12-10 14:00",
+  "action": "tick the box",
+  "before": "TODO water the beds\nDEADLINE: <2026-12-09 Wed +2w>",
+  "after": "TODO water the beds\nDEADLINE: <2026-12-23 Wed +2w>",
+  "record": "* State \"DONE\" from \"TODO\" [2026-12-10 Thu 14:00]"
+ },
+ {
+  "workflow": "todo",
+  "local_time": "2026-12-10 14:00",
+  "action": "tick the box",
+  "before": "TODO water the beds\nSCHEDULED: <2026-12-08 Tue +1w>\nDEADLINE: <2026-12-11 Fri +1w>",
+  "after": "TODO water the beds\nSCHEDULED: <2026-12-15 Tue +1w>\nDEADLINE: <2026-12-18 Fri +1w>",
+  "record": "* State \"DONE\" from \"TODO\" [2026-12-10 Thu 14:00]"
+ },
+ {
+  "workflow": "todo",
+  "local_time": "2026-12-10 14:00",
+  "action": "tick the box",
+  "before": "DOING water the beds\nSCHEDULED: <2026-12-10 Thu +1w>",
+  "after": "TODO water the beds\nSCHEDULED: <2026-12-17 Thu +1w>",
+  "record": "* State \"DONE\" from \"DOING\" [2026-12-10 Thu 14:00]"
+ },
+ {
+  "workflow": "now",
+  "local_time": "2026-12-10 14:00",
+  "action": "tick the box",
+  "before": "LATER water the beds\nSCHEDULED: <2026-12-10 Thu +1w>",
+  "after": "LATER water the beds\nSCHEDULED: <2026-12-17 Thu +1w>",
+  "record": "* State \"DONE\" from \"LATER\" [2026-12-10 Thu 14:00]"
+ },
+ {
+  "workflow": "now",
+  "local_time": "2026-12-10 14:00",
+  "action": "tick the box",
+  "before": "NOW water the beds\nSCHEDULED: <2026-12-10 Thu +1w>",
+  "after": "LATER water the beds\nSCHEDULED: <2026-12-17 Thu +1w>",
+  "record": "* State \"DONE\" from \"NOW\" [2026-12-10 Thu 14:00]"
+ },
+ {
+  "workflow": "todo",
+  "local_time": "2026-12-10 14:00",
+  "action": "write DONE over the state word by hand",
+  "before": "TODO water the beds\nSCHEDULED: <2026-12-10 Thu +1w>",
+  "after": "DONE water the beds\nSCHEDULED: <2026-12-10 Thu +1w>"
+ },
+ {
+  "workflow": "todo",
+  "local_time": "2026-12-10 14:00",
+  "action": "tick the box",
+  "before": "TODO water the beds\nSCHEDULED: <2026-12-10 Thu>",
+  "after": "DONE water the beds\nSCHEDULED: <2026-12-10 Thu>"
+ },
+ {
+  "workflow": "todo",
+  "local_time": "2026-12-10 14:00",
+  "action": "tick the box",
+  "before": "DONE water the beds\nSCHEDULED: <2026-12-17 Thu +1w>",
+  "after": "TODO water the beds\nSCHEDULED: <2026-12-17 Thu +1w>"
+ }
+]

@@ -1,0 +1,13 @@
+/* the box for captures (chapter 15) */
+.capture { display: flex; flex-direction: column; height: 100vh; background: var(--back); color: var(--text); }
+.capture > header, .capture > footer { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 12px; background: var(--side); font-size: var(--small); }
+.capture > header { border-bottom: 1px solid var(--line); }
+.capture > footer { border-top: 1px solid var(--line); }
+.capture > * > .note { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.capture > header > .note { text-align: end; }
+.capture > * > button { flex: none; max-width: 70%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 3px 10px; border-radius: var(--round); }
+.capture > * > button:hover { background: var(--under); }
+.capture > * > .to, .capture > footer > .yes { color: var(--accent); font-weight: 500; }
+.capture > main { flex: 1; min-height: 0; display: flex; }
+.capture .title, .capture .foot:of(parts/picker) { display: none; }
+.capture .notices:of(notices) { position: static; max-width: none; padding: 0 8px 8px; }

@@ -1,0 +1,12 @@
+[package]
+name = "sim-costs"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "That an operation costs what it changes: the frame of the tests that count it. See src/lib.rs."
+
+[dependencies]
+rules.workspace = true
+
+[lints]
+workspace = true

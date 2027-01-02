@@ -1,0 +1,13 @@
+.favourites > * { margin-inline-start: calc(var(--level) * 14px); }
+.favourites > .into { background: var(--chosen); border-radius: var(--round); }
+.favourites > .before { box-shadow: 0 -2px var(--accent); }
+.favourites > .behind { box-shadow: 0 2px var(--accent); }
+:is(.favourites-head, .settings-head:of(settings/screen))::after { content: " ▾"; color: var(--faint); }
+:is(.favourites-head, .settings-head:of(settings/screen))[aria-expanded="false"]::after { content: " ▸"; }
+.favourites .place:of(place) { height: 27px; gap: 4px; padding-inline-start: 24px; }
+.favourites .place:of(place) > .icon:of(parts/icon) { --icon: var(--icon-small); }
+.favourites-head { width: 100%; padding: 4px 8px; font-size: var(--less); font-weight: 600; }
+.new-heading { padding: 3px 6px; font-size: var(--aside); line-height: 1; text-align: start; opacity: 0.6; }
+.new-heading::before { content: "+ " / ""; }
+.new-heading:hover { opacity: 1; }
+html[dir=rtl] :is(.favourites-head, .settings-head:of(settings/screen))[aria-expanded="false"]::after { content: " ◂"; }

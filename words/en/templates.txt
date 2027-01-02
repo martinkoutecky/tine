@@ -1,0 +1,10 @@
+# The small window that makes a block a template (chapter 05).
+
+template.title = A template to insert again
+template.name = Its name
+template.what = What is inserted
+template.whole = The block with all under it
+template.children = Only what stands under it
+template.blanks = Filled in when it is inserted: <% today %>, <% tomorrow %>, <% yesterday %>, <% time %>, <% current page %>, and days in words, such as <% next Monday %> or <% in three days %>.
+template.make = Make it a template
+template.none = It is no template any more

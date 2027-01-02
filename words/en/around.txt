@@ -1,0 +1,17 @@
+# What stands round a page: its other names, the pages above and under it, those tagged with it.
+
+around.above = The pages above this one
+around.aliases = Also called:
+around.others = Pages that share a name with it:
+around.othersWhy = One of these pages has the name of another in its alias property. Links to any of them count as links to all.
+around.sameName = Another file has the same name:
+around.sameNameWhy = Links lead to only one of these files. Rename one of them, so that each has a name of its own, or merge them.
+around.merge = Merge…
+around.below.one = 1 page under {page}
+around.below.other = {n} pages under {page}
+around.tagged.one = 1 page tagged with {page}
+around.tagged.other = Pages tagged with {page}: {n}
+
+tree.none = There are no pages under this name.
+tree.more.one = 1 more isn't shown.
+tree.more.other = {n} more aren't shown.

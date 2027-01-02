@@ -1,0 +1,10 @@
+.picker:of(parts/picker) .list:of(parts/list) > [role="option"]:has(> .hit) { align-items: flex-start; padding-block: 6px; }
+.picker:of(parts/picker) .list:of(parts/list) > [role="option"]:has(> .hit)::before { margin-top: 1px; }
+.list:of(parts/list) .hit { display: flex; flex-direction: column; gap: 2px; padding: 5px 0; white-space: normal !important; }
+.picker:of(parts/picker) .hit { padding: 0; }
+.picker:of(parts/picker) .hit > .note { overflow: hidden; color: var(--faint); font-size: var(--tiny); font-weight: 550; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
+.picker:of(parts/picker) .hit > :last-child { display: -webkit-box; overflow: hidden; line-height: 1.35; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.list:of(parts/list) .hit > .note { margin: 0; }
+/* what is found is his text: it is read by its own words, and stands where the others do */
+[role="option"] .hit > span { unicode-bidi: plaintext; text-align: left; }
+html[dir=rtl] [role="option"] .hit > span { text-align: right; }

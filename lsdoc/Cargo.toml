@@ -1,0 +1,20 @@
+[package]
+name = "lsdoc"
+version = "0.5.19"
+edition = "2021"
+license = "AGPL-3.0-only"
+description = "A native-Rust parser for Logseq-flavored Markdown and Org: a transcription of Logseq's mldoc (AGPL-3.0), behavior-equivalent to it."
+repository = "https://github.com/martinkoutecky/lsdoc"
+
+[dependencies]
+memchr = "2"
+phf = { version = "0.11", features = ["macros"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+# lsdoc's own release builds (the perf gates) use one codegen unit. With the default
+# sixteen, how the crate is split into units decides what the optimiser inlines into the
+# parser's hot paths, so an edit elsewhere in the crate can move their time at equal work.
+# A dependent's own profile decides how it builds lsdoc.
+[profile.release]
+codegen-units = 1

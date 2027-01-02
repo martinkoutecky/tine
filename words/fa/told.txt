@@ -1,0 +1,168 @@
+# پیام‌های نتیجهٔ یک کار یا تغییر از بیرون، بر پایهٔ نام‌های Told.
+
+# en: Your capture is at the end of {page}.
+told.Captured = یادداشت شما در پایان {page} نوشته شد.
+# en: There were no unfinished tasks to carry.
+told.Carried.none = وظیفهٔ ناتمامی برای انتقال وجود نداشت.
+# en: There were no unfinished tasks on {on}.
+told.Carried.noneOn = در {on} وظیفهٔ ناتمامی وجود نداشت.
+# en: 1 unfinished task came to {to}.
+told.Carried.one = ۱ وظیفهٔ ناتمام به {to} منتقل شد.
+# en: {n} unfinished tasks came to {to}.
+told.Carried.other = {n} وظیفهٔ ناتمام به {to} منتقل شد.
+# en: Another program deleted the file of this page. What stood there is kept.
+told.DeletedElsewhere = برنامهٔ دیگری فایل این صفحه را حذف کرد. متن آن نگهداری شد.
+# en: The page had changed since you were asked. It was deleted as it was by then.
+told.HadChanged = صفحه از زمان پرسش تغییر کرده بود؛ به شکل همان لحظه حذف شد.
+# en: That id is no id, or another block has it. It stands as text now.
+told.IdTakenApart = این شناسه معتبر نیست یا بلوک دیگری آن را دارد. اکنون به‌صورت متن معمولی است.
+# en: Words that had no place on the page were kept.
+told.Kept = متن‌هایی که جایی روی صفحه نداشتند نگهداری شدند.
+# en: These pages were left out, as their files can't be read or hold the marks of a merge: {pages}
+told.LeftOut = این صفحه‌ها کنار گذاشته شدند، چون فایلشان خوانده نمی‌شود یا نشانهٔ تداخل ادغام دارد: {pages}
+# en: This is a new copy: 1 link to the block it was made from does not lead here.
+told.LinksDoNotFollow.one = این نسخهٔ جدیدی است: ۱ پیوند به بلوک اصلی به اینجا نمی‌آید.
+# en: This is a new copy: {n} links to the block it was made from do not lead here.
+told.LinksDoNotFollow.other = این نسخهٔ جدیدی است: {n} پیوند به بلوک اصلی به اینجا نمی‌آیند.
+# en: 1 reference to a block leads nowhere now.
+told.LinksLeadNowhere.one = ۱ ارجاع بلوک اکنون به جایی نمی‌رسد.
+# en: {n} references to blocks lead nowhere now.
+told.LinksLeadNowhere.other = {n} ارجاع بلوک اکنون به جایی نمی‌رسند.
+# en: A block that has an id is gone. Whether references lead nowhere now, Tine can't say yet: it is still reading your pages.
+told.LinksMayLeadNowhere = بلوکی با شناسه حذف شد. Tine هنوز نمی‌داند ارجاعی بی‌مقصد مانده یا نه، چون هنوز در حال خواندن صفحه‌هاست.
+# en: 1 reference waits for you to paste what you cut.
+told.LinksWait.one = ۱ ارجاع منتظر است که متن بریده‌شده را بچسبانید.
+# en: {n} references wait for you to paste what you cut.
+told.LinksWait.other = {n} ارجاع منتظرند که متن بریده‌شده را بچسبانید.
+# en: 1 link to the joined block leads to this one now.
+told.LinksLeadTo.one = ۱ پیوند به بلوک پیوسته اکنون به این بلوک می‌رسد.
+# en: {n} links to the joined block lead to this one now.
+told.LinksLeadTo.other = {n} پیوند به بلوک پیوسته اکنون به این بلوک می‌رسند.
+# en: 1 link to “{name}” opened “{from}” until now and opens this page.
+told.LinksTurn.one = ۱ پیوند به «{name}» پیش‌تر «{from}» را باز می‌کرد و اکنون این صفحه را باز می‌کند.
+# en: {n} links to “{name}” opened “{from}” until now and open this page.
+told.LinksTurn.other = {n} پیوند به «{name}» پیش‌تر «{from}» را باز می‌کردند و اکنون این صفحه را باز می‌کنند.
+# en: No backup of your notes could be made: {why}. Tine tries again in an hour.
+told.NoBackup = از یادداشت‌ها پشتیبان گرفته نشد: {why}. Tine یک ساعت دیگر دوباره تلاش می‌کند.
+# en: No backup of your notes could be made for the last large change: {why}. The change is done, and no text is lost: Undo takes it back, and “Older versions…” in the menu of a page has what stood there before.
+told.NoBackupOfAct = برای آخرین تغییر بزرگ از یادداشت‌ها پشتیبان گرفته نشد: {why}. تغییر انجام شده و هیچ متنی از دست نرفته است: واگرد آن را برمی‌گرداند و «نسخه‌های قبلی این صفحه…» در منوی هر صفحه متن پیشین را نشان می‌دهد.
+# en: A part of what Tine had written down before it was saved can't be read any more. Please look whether the last changes on your pages are there. What is left of that part is kept in {folder}.
+told.LogDamaged = بخشی از آنچه Tine پیش از ذخیره یادداشت کرده بود دیگر خوانده نمی‌شود. لطفاً ببینید آخرین تغییرات صفحه‌هایتان سر جایشان هستند یا نه. باقی‌ماندهٔ آن بخش در {folder} نگه داشته می‌شود.
+# en: Older versions of your pages could not be moved into the history: {why}. They are kept where they are, and Tine tries again.
+told.NoHistory = نسخه‌های قبلی صفحه‌ها به تاریخچه منتقل نشدند: {why}. در جای خود می‌مانند و Tine دوباره تلاش می‌کند.
+# en: Tine can't keep its own copy of all that you type: {why}. Your pages are still saved, but what is not in a file yet would be lost if the computer stopped now.
+told.NoLog = Tine نتوانست نسخهٔ ثبتی خود از نوشته‌هایتان را نگه دارد: {why}. صفحه‌ها هنوز ذخیره می‌شوند، اما اگر رایانه اکنون خاموش شود، آنچه هنوز در فایل نیست از دست می‌رود.
+# en: A line you wrote among the page’s properties is no property (name: value), so it is plain text. It is still there.
+told.NoProperty = سطری که میان ویژگی‌های صفحه نوشتید ویژگی نیست (نام: مقدار)، پس متن معمولی است. همچنان سر جایش هست.
+# en: A line you wrote among the page’s properties is no property (name: value). As long as it stands there, all of them are plain text and none counts. Nothing is lost.
+told.NoProperty.all = سطری که میان ویژگی‌های صفحه نوشتید ویژگی نیست (نام: مقدار). تا وقتی آنجاست، همهٔ آن‌ها متن معمولی‌اند و هیچ‌کدام به حساب نمی‌آید. چیزی از دست نرفته است.
+# en: Today begins without its template: there is none named {name}.
+told.NoTemplate = امروز بدون الگو آغاز شد: الگویی با نام {name} وجود ندارد.
+# en: The page could not be deleted ({why}). It is back.
+told.NotDeleted = صفحه حذف نشد ({why}) و دوباره بازگردانده شد.
+# en: 1 place was left as it is: its text had changed meanwhile.
+told.NotReplaced.one = ۱ مورد بدون تغییر ماند چون متنش در این میان عوض شده بود.
+# en: {n} places were left as they are: their text had changed meanwhile.
+told.NotReplaced.other = {n} مورد بدون تغییر ماندند چون متنشان در این میان عوض شده بود.
+# en: A setting you changed was not saved: another program has changed it too, or left the settings of the graph (logseq/config.edn) so that they can't be read.
+told.NotSet = تغییری در تنظیمات ذخیره نشد: برنامهٔ دیگری هم آن را تغییر داده یا فایل تنظیمات گراف (logseq/config.edn) خوانده نمی‌شود.
+# en: Not all that was written there could be taken back: something has changed since.
+told.NotTakenBack = همهٔ آنچه آنجا نوشته شده بود برگردانده نشد: چیزی در این میان تغییر کرده است.
+# en: In 1 place the old name still stands, as the new one can't be written there: {pages}
+told.OldNameStays.one = در ۱ جا هنوز نام قدیمی مانده، چون نام جدید آنجا قابل نوشتن نیست: {pages}
+# en: In {n} places the old name still stands, as the new one can't be written there: {pages}
+told.OldNameStays.other = در {n} جا هنوز نام قدیمی مانده، چون نام جدید آنجا قابل نوشتن نیست: {pages}
+# en: Another program's file lacked words of yours. They were put back.
+told.PutBack = در فایل برنامهٔ دیگر بخشی از نوشته‌های شما نبود؛ دوباره بازگردانده شد.
+# en: The settings of the graph (logseq/config.edn) can't be written: {why}. Tine goes on trying.
+told.SettingsLate = تنظیمات گراف (logseq/config.edn) نوشته نمی‌شود: {why}. Tine به تلاش ادامه می‌دهد.
+# en: The backup is restored: 1 file was changed. Undo takes the pages back; a backup of what stood before lies with the others.
+told.Restored.one = پشتیبان بازیابی شد: ۱ فایل تغییر کرد. با واگرد صفحه‌ها برمی‌گردند؛ پشتیبانی از حالت قبل کنار بقیه مانده است.
+# en: The backup is restored: {n} files were changed. Undo takes the pages back; a backup of what stood before lies with the others.
+told.Restored.other = پشتیبان بازیابی شد: {n} فایل تغییر کرد. با واگرد صفحه‌ها برمی‌گردند؛ پشتیبانی از حالت قبل کنار بقیه مانده است.
+# en: The pages are back as they were. The settings, the looks and the highlights are still those of the backup.
+told.OnlyPagesBack = صفحه‌ها به حالت قبل برگشتند. تنظیمات، ظاهر و برجسته‌سازی‌ها هنوز از پشتیبان هستند.
+# en: The backup is restored in part: 1 file was changed. These stay as they were: {files}
+told.RestoredInPart.one = پشتیبان به‌طور ناقص بازیابی شد: ۱ فایل تغییر کرد. این فایل‌ها دست‌نخورده ماندند: {files}
+# en: The backup is restored in part: {n} files were changed. These stay as they were: {files}
+told.RestoredInPart.other = پشتیبان به‌طور ناقص بازیابی شد: {n} فایل تغییر کرد. این فایل‌ها دست‌نخورده ماندند: {files}
+# en: The pages are one now. Both said something about themselves of the same kind; what the page that went said stands in a block of its own.
+told.StandsApart = دو صفحه یکی شدند. هر دو ویژگی هم‌نامی داشتند؛ مقدار صفحهٔ حذف‌شده در بلوکی جداگانه قرار گرفت.
+# en: {page} was deleted.
+told.PageDeleted = «{page}» حذف شد.
+# en: Replaced in {n} places.
+told.Replaced = در {n} جا جایگزین شد.
+# en: Something was changed or written there meanwhile, so it was not removed.
+told.Stayed = در این میان چیزی آنجا تغییر کرده یا نوشته شده بود، پس حذف نشد.
+# en: The unfinished tasks of {pages} stayed there. {why}
+told.TasksStayed = وظیفه‌های ناتمام {pages} همان‌جا ماندند. {why}
+# en: Another program changed the same words. Its wording stands in a block of its own.
+told.TwoWordings = برنامهٔ دیگری همان متن را تغییر داده است. نسخهٔ آن در بلوکی جداگانه قرار گرفت.
+
+# دلیل ماندن وظیفه‌های ناتمام در یک روز.
+# en: The file could not be read just now.
+stayed.cannotRead = فایل اکنون خوانده نشد.
+# en: The file can't be written.
+stayed.cannotWrite = فایل قابل نوشتن نیست.
+# en: That is too much for one step.
+stayed.tooLarge = برای یک گام بیش از حد بزرگ است.
+
+# کاری بر روی چند فایل که باید صبر کند.
+# en: Your change to {pages} is not done yet: a backup is made first.
+waits.Backup = تغییر شما روی {pages} هنوز انجام نشده: ابتدا پشتیبان گرفته می‌شود.
+# en: What you asked for is not done yet: a backup is made first.
+waits.Backup.byItself = کار درخواستی هنوز انجام نشده: ابتدا پشتیبان گرفته می‌شود.
+# en: Files for {pages} are still on their way. You can go on writing.
+waits.File = فایل‌های {pages} هنوز در راه‌اند. می‌توانید به نوشتن ادامه دهید.
+# en: Files are still on their way. You can go on writing.
+waits.File.byItself = فایل‌ها هنوز در راه‌اند. می‌توانید به نوشتن ادامه دهید.
+# en: A plugin has not answered yet. You can go on writing.
+waits.Plugin = یک افزونه هنوز پاسخ نداده است. می‌توانید به نوشتن ادامه دهید.
+# en: Your change to {pages} is not done yet: the file of {page} does not answer.
+waits.Page = تغییر شما روی {pages} هنوز انجام نشده: فایل {page} پاسخ نمی‌دهد.
+# en: What you asked for is not done yet: the file of {page} does not answer.
+waits.Page.byItself = کار درخواستی هنوز انجام نشده: فایل {page} پاسخ نمی‌دهد.
+# en: Your change to {pages} is not done yet: Tine is still reading the graph.
+waits.Reading = تغییر شما روی {pages} هنوز انجام نشده: Tine هنوز در حال خواندن گراف است.
+# en: What you asked for is not done yet: Tine is still reading the graph.
+waits.Reading.byItself = کار درخواستی هنوز انجام نشده: Tine هنوز در حال خواندن گراف است.
+# en: This waits for what was typed last in another window, and that does not answer.
+waits.Window = منتظر آخرین نوشته در پنجرهٔ دیگر است و آن پنجره پاسخ نمی‌دهد.
+# en: Call it off
+waits.off = لغو
+# en: Do it without that
+waits.without = انجام بدون آن
+
+# آنچه این پنجره منتظر آن است.
+# en: Your last change is still on its way. What you have typed since goes behind it.
+comes.answer = آخرین تغییر شما هنوز در راه است. آنچه پس از آن نوشته‌اید پشت آن می‌رود.
+# en: The block of this link is still being looked for. What you have typed since goes there.
+comes.block = بلوک این پیوند هنوز در حال جستجوست. آنچه پس از آن نوشته‌اید آنجا می‌رود.
+# en: The clipboard does not answer yet. What you have typed since goes behind it.
+comes.clipboard = کلیپ‌بورد هنوز پاسخ نداده است. آنچه پس از آن نوشته‌اید پشت آن می‌رود.
+# en: Wait no longer (Escape)
+comes.end = پایان انتظار (Escape)
+# en: {page} is still on its way.
+comes.page = {page} هنوز در راه است.
+# en: Cut, with 1 block under it.
+told.cutUnder.one = برش داده شد، همراه با ۱ بلوک زیر آن.
+# en: Cut, with {n} blocks under it.
+told.cutUnder.other = برش داده شد، همراه با {n} بلوک زیر آن.
+# en: Cut, with 1 block under them.
+told.cutUnderThem.one = برش داده شد، همراه با ۱ بلوک زیر آن‌ها.
+# en: Cut, with {n} blocks under them.
+told.cutUnderThem.other = برش داده شد، همراه با {n} بلوک زیر آن‌ها.
+# en: Deleted, with 1 block under it.
+told.deletedUnder.one = حذف شد، همراه با ۱ بلوک زیر آن.
+# en: Deleted, with {n} blocks under it.
+told.deletedUnder.other = حذف شد، همراه با {n} بلوک زیر آن.
+# en: Deleted, with 1 block under them.
+told.deletedUnderThem.one = حذف شد، همراه با ۱ بلوک زیر آن‌ها.
+# en: Deleted, with {n} blocks under them.
+told.deletedUnderThem.other = حذف شد، همراه با {n} بلوک زیر آن‌ها.
+# en: This page keeps its name. Left out of the template: {lines}.
+told.KeepsItsName = این صفحه نام خود را نگه می‌دارد. از الگو کنار گذاشته شد: {lines}.
+# en: All files have been read again.
+told.ReadAgain = همهٔ فایل‌ها دوباره خوانده شدند.
+# en: All files have been read again, but for these, which can't be read: {pages}
+told.ReadAgain.but = همهٔ فایل‌ها دوباره خوانده شدند، جز این‌ها که خواندنی نیستند: {pages}

@@ -1,0 +1,3 @@
+# the pinned compiler is 1.96: take the newest version of a dependency that supports it
+[resolver]
+incompatible-rust-versions = "fallback"

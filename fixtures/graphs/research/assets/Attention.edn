@@ -1,0 +1,27 @@
+{:highlights
+ [{:id #uuid "6a3f0c1e-0011-4c2b-9d5a-7e10b2c40011",
+   :page 1,
+   :position
+   {:bounding {:x1 72, :y1 80, :x2 310, :y2 96, :width 612, :height 792},
+    :rects ({:x1 72, :y1 80, :x2 310, :y2 96, :width 612, :height 792}),
+    :page 1},
+   :content {:text "Attention is a limited resource."},
+   :properties {:color "yellow"},
+   :plugin-field {:kept true}}
+  {:id #uuid "6a3f0c1e-0012-4c2b-9d5a-7e10b2c40012",
+   :page 2,
+   :position
+   {:bounding {:x1 100.5, :y1 120.25, :x2 400, :y2 300, :width 612, :height 792},
+    :rects (),
+    :page 2},
+   :content {:text "[:span]", :image 1765360000000},
+   :properties {:color "blue"}}
+  {:id #uuid "6a3f0c1e-0013-4c2b-9d5a-7e10b2c40013",
+   :page 1,
+   :position
+   {:bounding {:top 130, :left 72, :width 120, :height 14},
+    :rects ({:top 130, :left 72, :width 120, :height 14}),
+    :page 1},
+   :content {:text "an older rectangle form"},
+   :properties {:color "green"}}],
+ :extra {:page 2, :root-plugin-field "keep me"}}

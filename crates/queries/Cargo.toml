@@ -1,0 +1,17 @@
+[package]
+name = "queries"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+page.workspace = true
+rules.workspace = true
+serde.workspace = true
+ts-rs.workspace = true
+
+[dev-dependencies]
+conformance = { path = "../../tests/conformance" }
+
+[lints]
+workspace = true

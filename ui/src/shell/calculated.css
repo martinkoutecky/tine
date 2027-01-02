@@ -1,0 +1,6 @@
+.slot.calculated { float: inline-end; margin-block: 0; margin-inline: 1.5em 0.5em; vertical-align: baseline; }
+.cm-content .row:has(> .slot.calculated) { display: flow-root; }
+.slot .result { color: var(--quiet); cursor: pointer; user-select: none; overflow-wrap: anywhere; }
+.slot .result:hover { color: inherit; }
+.slot .result[data-said]::before, .slot .unmet[data-said]::before { content: attr(data-said) " "; font-family: var(--text-font); font-size: var(--small); }
+.slot .unmet { display: inline-block; min-width: 1.2em; text-align: center; color: var(--harm); cursor: help; user-select: none; }

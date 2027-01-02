@@ -1,0 +1,12 @@
+# What stands in all dialogs.
+
+dialog.cancel = Cancel
+dialog.busy = That’s already in progress.
+dialog.failed = Tine couldn’t do that. Try again.
+dialog.checkFailed = The name could not be checked. Try again.
+
+# While the core is still looking for what is typed in a box with a list.
+list.looking = Still looking…
+list.failed = Tine broke down over this search.
+list.again = Try again
+list.notRead = These pages can't be read and were not searched: {pages}

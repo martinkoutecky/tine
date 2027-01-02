@@ -1,0 +1,92 @@
+[
+ {
+  "stem": "Plain page",
+  "triple_lowbar": "Plain page",
+  "legacy": "Plain page"
+ },
+ {
+  "stem": "Project___Plan",
+  "triple_lowbar": "Project/Plan",
+  "legacy": "Project___Plan"
+ },
+ {
+  "stem": "Project%2FPlan",
+  "triple_lowbar": "Project/Plan",
+  "legacy": "Project/Plan"
+ },
+ {
+  "stem": "a.b",
+  "triple_lowbar": "a.b",
+  "legacy": "a/b"
+ },
+ {
+  "stem": "a%2Eb",
+  "triple_lowbar": "a.b",
+  "legacy": "a.b"
+ },
+ {
+  "stem": "What%3F",
+  "triple_lowbar": "What?",
+  "legacy": "What?"
+ },
+ {
+  "stem": "what%3f",
+  "triple_lowbar": "what?",
+  "legacy": "what?"
+ },
+ {
+  "stem": "50%25 done",
+  "triple_lowbar": "50% done",
+  "legacy": "50% done"
+ },
+ {
+  "stem": "caf%C3%A9",
+  "triple_lowbar": "café",
+  "legacy": "café"
+ },
+ {
+  "stem": "50% done",
+  "triple_lowbar": "50% done",
+  "legacy": "50% done"
+ },
+ {
+  "stem": "50%25 of 100%",
+  "triple_lowbar": "50% of 100%",
+  "legacy": "50%25 of 100%"
+ },
+ {
+  "stem": "A%3AB%ZZ",
+  "triple_lowbar": "A:B%ZZ",
+  "legacy": "A%3AB%ZZ"
+ },
+ {
+  "stem": "%E9 alone",
+  "triple_lowbar": "%E9 alone",
+  "legacy": "%E9 alone"
+ },
+ {
+  "stem": "___lead",
+  "triple_lowbar": "lead",
+  "legacy": "___lead"
+ },
+ {
+  "stem": "a______b",
+  "triple_lowbar": "a/b",
+  "legacy": "a______b"
+ },
+ {
+  "stem": "CON___",
+  "triple_lowbar": "CON",
+  "legacy": "CON___"
+ },
+ {
+  "stem": "%43ON",
+  "triple_lowbar": "CON",
+  "legacy": "CON"
+ },
+ {
+  "stem": "abc.___",
+  "triple_lowbar": "abc.",
+  "legacy": "abc/___"
+ }
+]

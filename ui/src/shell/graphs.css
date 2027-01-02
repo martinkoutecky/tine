@@ -1,0 +1,22 @@
+/* Several graphs & start chooser (chapters 10, 12, 13, 19) */
+
+.graph { flex: 1; min-width: 0; text-align: start; overflow-wrap: anywhere; }
+.graph > .here { font-weight: 600; }
+.graph > :nth-child(2) { font-size: var(--fine); color: var(--quiet); margin-inline-start: 6px; }
+.graph > .folder { display: block; font-size: var(--fine); color: var(--quiet); }
+.graph .harm, .graph-form .harm, .choosing .harm { color: var(--harm); }
+
+.graph-form label { display: block; margin-bottom: 10px; font-size: var(--small); }
+.graph-form span.folder { display: flex; gap: 6px; align-items: center; }
+.graph-form input.wide { flex: 1; margin: 4px 0; }
+.graph-form .whole { min-height: 1.4em; overflow-wrap: anywhere; }
+.graph-form .folder button, .choosing p > button { min-height: 32px; padding: 0 12px; border-radius: var(--round); background: var(--raised); font-size: var(--small); }
+
+.choosing { height: 100%; overflow-y: auto; box-sizing: border-box; padding: 40px max(20px, calc(50% - 18em)); overflow-wrap: anywhere; }
+.choosing p { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.choosing p:is(.harm, :empty) { margin-top: -8px; } /* it says more of the line above */
+.choosing .quiet { color: var(--quiet); }
+.choosing p > button.yes { background: var(--accent); color: var(--on-accent); }
+.graph-line { display: flex; align-items: center; border-radius: var(--round); }
+.graph-line:hover { background: var(--chosen); }
+.graph-line > button { flex: 1; padding: 6px; text-align: start; }

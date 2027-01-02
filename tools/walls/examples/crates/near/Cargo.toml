@@ -1,0 +1,8 @@
+[package]
+name = "near"
+version = "0.0.0"
+edition = "2024"
+
+[dependencies]
+rules = { path = "../rules" }
+wasm-bindgen = "0.2"

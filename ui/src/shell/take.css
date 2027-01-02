@@ -1,0 +1,14 @@
+.dialog form:has(.take) { width: 46em; }
+.take-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 0.6em; }
+.take-row > button { padding: 4px 10px; border-radius: var(--round); background: var(--raised); }
+.take-row > button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+.take-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 0.6em; font-size: var(--small); }
+.take-label { color: var(--quiet); }
+.take-depth { display: inline-flex; align-items: center; gap: 6px; }
+.take-depth input { width: 5em; padding: 3px 6px; border: 1px solid var(--line); border-radius: var(--round); background: none; }
+.take-checks { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-bottom: 0.8em; font-size: var(--small); }
+.take-checks label { display: inline-flex; align-items: center; gap: 4px; }
+.take pre { max-height: 42vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4; user-select: text; padding: 0.8em; margin: 0.4em 0 0; background: var(--back); border: 1px solid var(--line); border-radius: var(--round); font-size: var(--small); }
+.take pre[aria-busy="true"] { opacity: 0.4; transition: opacity 0.2s 0.1s; } /* it is not what is chosen by now */
+.take button[aria-disabled="true"] { opacity: 0.5; cursor: default; }
+.take-status { margin: 0.6em 0 0; font-size: var(--small); color: var(--quiet); }

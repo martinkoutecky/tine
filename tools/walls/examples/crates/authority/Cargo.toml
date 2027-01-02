@@ -1,0 +1,9 @@
+[package]
+name = "authority"
+version = "0.0.0"
+edition = "2024"
+
+[dependencies]
+rules = { path = "../rules" }
+store = { path = "../store" }
+libc = "0.2" #~ library

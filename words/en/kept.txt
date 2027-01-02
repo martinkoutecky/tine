@@ -1,0 +1,18 @@
+# Texts that found no place on a page (chapter 12).
+
+kept.count.one = 1 kept text
+kept.count.other = {n} kept texts
+kept.putBack = Put back
+kept.throwAway = Throw away
+kept.onlyCopy = This may be the only copy.
+kept.reallyThrowAway = Throw it away
+kept.keep = Keep it
+kept.look = Look at them
+
+ago.day.one = 1 day ago
+ago.day.other = {n} days ago
+ago.hour.one = 1 hour ago
+ago.hour.other = {n} hours ago
+ago.minute.one = 1 minute ago
+ago.minute.other = {n} minutes ago
+ago.now = just now

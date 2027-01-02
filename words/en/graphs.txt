@@ -1,0 +1,73 @@
+# Several graphs, switching, missing graphs, opening and creating a graph (chapters 10, 12, 13, 19).
+
+graphs.menu = Switch or open a graph
+graphs.search = Filter remembered graphs…
+graphs.openExisting = Open folder…
+graphs.createNew = Create new graph…
+graphs.rowMenu = Actions for {name}
+graphs.current = Open here
+graphs.openElsewhere = Open in another window
+
+command.listed/switch = Switch to this graph
+command.listed/focus = Bring its window to front
+command.listed/new-window = Open in a new window
+command.listed/locate = Locate folder…
+command.listed/try-again = Try again
+command.listed/show-folder = Show folder
+command.listed/copy-path = Copy path
+command.listed/remove = Remove from list
+
+graphs.copied = Copied path: {path}
+graphs.removed = Removed {name} from the list. Its files stay where they are.
+graphs.showFailed = Could not open the folder: {path}
+graphs.removeFailed = Could not remove {name} from the list: {why}
+
+graphs.openTitle = Open a graph folder
+graphs.locateTitle = Locate {name}
+graphs.openHint = Choose a folder with Markdown or Org notes, one of Logseq, or an empty one. Looking at a folder changes nothing in it.
+graphs.folderLabel = Folder path
+graphs.browse = Choose folder…
+graphs.browseTitle = Choose a graph folder
+graphs.browseChoose = Choose
+graphs.newWindowOption = Open in a new window
+graphs.openYes = Open graph
+
+graphs.newTitle = Create a new graph
+graphs.newHint = Creates a new folder with logseq/config.edn, pages/, journals/, and assets/.
+graphs.nameLabel = Graph name
+graphs.namePlaceholder = My Notes
+graphs.parentLabel = Location
+graphs.parentBrowseTitle = Choose where to create the graph
+graphs.preview = Will create {path}
+graphs.newYes = Create graph
+
+
+graphs.start.title = Welcome to Tine Next
+graphs.start.lead = Your notes stay in plain Markdown and Org folders on your computer. Choose a graph to begin, or try the built-in Guide without touching your files.
+graphs.start.failedTitle = Could not open your last graph
+graphs.start.tryAgain = Try again
+graphs.start.copyDetails = Copy details
+graphs.start.detailsCopied = Copied details
+graphs.start.remembered = Remembered graphs
+graphs.start.open = Open an existing graph…
+graphs.start.create = Create a new graph…
+graphs.start.guide = Try the Guide
+graphs.start.guideNote = The Guide is an example graph that you can change as you like. It lies in Tine's own folder.
+graphs.stillUnsaved = Not saved yet in {graph}: {pages}. Tine keeps trying while it is open.
+
+# What the app itself says too: why a folder can't be opened or made.
+graph.which = Name a folder.
+graph.noFolder = There is no folder {folder}
+graph.unread = {folder} can't be read: {why}
+graph.database = {folder} is a database graph of Logseq. Tine works with graphs of Markdown and Org files.
+graph.noNotes = There are no notes in {folder}, that is, no Markdown or Org files. To begin anew, create a graph or choose an empty folder.
+graph.within = {folder} lies inside {graph}, which is open. Close that first.
+graph.around = {graph}, which is open, lies inside {folder}. Close that first.
+graph.badName = A folder can't have this name on every system. It must not be empty or longer than 255 letters, begin with a dot, end with a dot or a blank, or contain / \ < > : " | ? *; and Windows keeps a few names for itself, such as CON.
+graph.nameTaken = There is something at {folder} already. Choose another name, or open that folder.
+graph.notMade = {folder} can't be made: {why}
+graph.notThatOne = {folder} is not that graph, or Tine has opened it there already. The old entry stays, as text that is not saved yet may wait for it. To open this folder by itself, choose “Open folder…”.
+graph.gone = The folder is gone or has another name
+graph.noDrive = Its drive is not connected, or the folders above it are gone
+graph.notAllowed = You may not read this folder
+graph.another = Another graph stands here now

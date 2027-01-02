@@ -1,0 +1,6 @@
+* TODO Paint the fence
+SCHEDULED: <2026-12-12 Sat>
+:PROPERTIES:
+:area: garden
+:END:
+** buy paint

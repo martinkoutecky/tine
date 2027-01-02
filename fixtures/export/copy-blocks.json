@@ -1,0 +1,36 @@
+[
+ {
+  "format": "md",
+  "page": "- Beds\n  id:: 6a3f0c1e-0031-4c2b-9d5a-7e10b2c40031\n  collapsed:: true\n\t- Dig\n\t  depth:: 30\n\t  second line\n\t- TODO Lay the paths\n\t  SCHEDULED: <2026-12-12 Sat>\n- Shed\n",
+  "select": [
+   "Beds"
+  ],
+  "clipboard": "- Beds\n\t- Dig\n\t  depth:: 30\n\t  second line\n\t- TODO Lay the paths\n\t  SCHEDULED: <2026-12-12 Sat>"
+ },
+ {
+  "format": "md",
+  "page": "- a\n\t- b\n\t\t- c\n\t\t- d\n\t\t\t- e\n",
+  "select": [
+   "c",
+   "d"
+  ],
+  "clipboard": "- c\n- d\n\t- e"
+ },
+ {
+  "format": "org",
+  "page": "* Beds\n** Dig\nsecond line\n** TODO Lay the paths\n* Shed\n",
+  "select": [
+   "Beds"
+  ],
+  "clipboard": "- Beds\n\t- Dig\n\t  second line\n\t- TODO Lay the paths"
+ },
+ {
+  "format": "md",
+  "page": "- one\n\t- two\n\t  id:: 6a3f0c1e-0032-4c2b-9d5a-7e10b2c40032\n- ```\n  if x:\n      y()\n  ```\n",
+  "select": [
+   "one",
+   "```"
+  ],
+  "clipboard": "- one\n\t- two\n- ```\n  if x:\n      y()\n  ```"
+ }
+]

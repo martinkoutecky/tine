@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+# Which WebKit the tests of the real app run with. This file alone says it: that of Debian 13 as it stood on the day below,
+# unpacked into .toolchain/ (all trees of this computer share it; 0.8 GB, fetched at the first use). WebKitGTK 2.50.6 of
+# Debian 12, on which we build, computes wrongly now and then (subagent-tasks/notes/webkit-bbq-fault.md).
+#   APP_WEBKIT=system in front of any test run: this computer's own instead. So do measurements of time, always (perf/).
+#
+#   tests/app/webkit which              its version, in one line
+#   tests/app/webkit in PROGRAM ARG...  becomes the program (same process number), with /usr of Debian 13 (app.py puts it before every program)
+#   tests/app/webkit make               fetches it, if it is not there
+set -eu
+DAY=20270101T000000Z  # a newer WebKit: another day, and its version comes with it
+PACKAGES="libwebkit2gtk-4.1-0 gstreamer1.0-plugins-base gstreamer1.0-plugins-good librsvg2-common libgl1-mesa-dri libegl1 libgles2
+  adwaita-icon-theme hicolor-icon-theme shared-mime-info fontconfig dconf-gsettings-backend libglib2.0-bin libgtk-3-bin
+  libc-bin libunwind8 bash dash grep sed coreutils util-linux mount git procps xdg-utils"
+# WITH=plasma: besides, in a folder of its own, the compositor of Plasma and what one meets there (wayland.py)
+[ "${WITH:-}" != plasma ] || PACKAGES="$PACKAGES kwin-wayland breeze wl-clipboard fcitx5 fcitx5-unikey fcitx5-hangul featherpad mousepad qt6-wayland xkb-data
+  xwayland libwayland-dev wayland-protocols plasma-wayland-protocols"
+
+here="$(dirname "$(readlink -f "$0")")"
+
+enter() { # ROOT PROGRAM ARG...: with /usr of the unpacked system, and of /etc what belongs to it; the fonts stay this computer's, so that only WebKit differs
+  # the libraries of Debian 12 that env.sh names for building would stand before the newer ones
+  LD_LIBRARY_PATH="$(printf %s "${LD_LIBRARY_PATH:-}" | tr : '\n' | grep -v /extralibs/ | paste -sd:)"; export LD_LIBRARY_PATH
+  [ -n "$LD_LIBRARY_PATH" ] || unset LD_LIBRARY_PATH
+  exec unshare -m --map-current-user --keep-caps /bin/sh -c '
+    set -e; root=$1; shift
+    mount --bind /usr/share/fonts "$root/usr/share/fonts"
+    mount --bind "$root/etc/fonts" /etc/fonts
+    mount --bind "$root/etc/ld.so.cache" /etc/ld.so.cache
+    mount --rbind "$root/usr" /usr
+    exec setpriv --bounding-set=-all --inh-caps=-all --ambient-caps=-all -- "$@"' sh "$@"
+}
+
+make() {
+  [ ! -e "$place/whole" ] || return 0
+  mkdir -p "$(dirname "$place")"
+  exec 9>"$place.lock"; flock 9  # who comes second waits for the first
+  [ ! -e "$place/whole" ] || return 0
+  local work; work="$(mktemp -d "$place.XXXX")"
+  trap "rm -rf '$work'" EXIT  # what it has made itself: the packages, and all of it if something fails
+  mkdir -p "$work"/{apt/lists/partial,apt/cache/archives/partial,debs,root/etc}
+  local from=https://snapshot.debian.org/archive key='[check-valid-until=no signed-by=/usr/share/keyrings/debian-archive-keyring.gpg]'
+  printf 'deb %s %s/debian/%s/ trixie main\ndeb %s %s/debian-security/%s/ trixie-security main\n' "$key" $from $DAY "$key" $from $DAY > "$work/apt/sources"
+  : > "$work/apt/status"
+  local o=(-o Dir::Etc::sourcelist="$work/apt/sources" -o Dir::Etc::sourceparts=- -o Dir::State::lists="$work/apt/lists" -o Dir::State::status="$work/apt/status"
+    -o Dir::Cache="$work/apt/cache" -o Debug::NoLocking=1 -o APT::Sandbox::User= -o APT::Update::Error-Mode=any -o Acquire::Retries=3)
+  echo "tests/app/webkit: fetching Debian 13 of $DAY, once" >&2
+  apt-get "${o[@]}" -qq update >&2
+  # shellcheck disable=SC2086
+  (cd "$work/debs"; apt-get "${o[@]}" install -s --no-install-recommends $PACKAGES | awk '/^Inst/{print $2}' | xargs apt-get "${o[@]}" -qq download >&2)
+  mkdir -p "$work"/root/usr/{bin,sbin,lib,lib64}; ln -s usr/bin usr/sbin usr/lib usr/lib64 "$work/root/"
+  for d in "$work"/debs/*.deb; do dpkg-deb --fsys-tarfile "$d" | tar -C "$work/root" -x --keep-directory-symlink --no-same-owner; done
+  mkdir -p "$work/root/usr/share/fonts"
+  /sbin/ldconfig -r "$work/root"
+  sed -i 's,/var/cache/fontconfig,/usr/share/fontconfig/cache,' "$work/root/etc/fonts/fonts.conf"  # this computer's is of another version
+  mkdir -p "$work/root/usr/share/fontconfig/cache"
+  # what the packages do when they are installed
+  (enter "$work/root" /bin/sh -c 'set -e; PATH=/usr/bin:/usr/sbin; l=/usr/lib/x86_64-linux-gnu
+    glib-compile-schemas /usr/share/glib-2.0/schemas; update-mime-database /usr/share/mime
+    $l/gdk-pixbuf-2.0/gdk-pixbuf-query-loaders --update-cache; $l/glib-2.0/gio-querymodules $l/gio/modules
+    $l/libgtk-3-0t64/gtk-query-immodules-3.0 --update-cache
+    fc-cache -s
+    for t in hicolor Adwaita; do gtk-update-icon-cache -q -t -f /usr/share/icons/$t; done') >&2
+  dpkg-deb -f "$work"/debs/libwebkit2gtk-4.1-0_*.deb Version > "$work/root/whole"
+  mv "$work/root" "$place"
+}
+
+# named by what makes it: who changes that gets another folder, and the old one can go when no tree asks for it any more
+place="$(dirname "$(git -C "$here" rev-parse --path-format=absolute --git-common-dir)")/.toolchain/debian13-$({ echo "$DAY $PACKAGES"; declare -f make; } | sha256sum | cut -c1-8)"
+
+case "${1:-}" in
+  which)
+    if [ "${APP_WEBKIT:-}" = system ]; then echo "WebKitGTK $(dpkg-query -W -f '${Version}' libwebkit2gtk-4.1-0) (this computer's own)"
+    else make; echo "WebKitGTK $(cat "$place/whole") (Debian 13, tests/app/webkit)"; fi ;;
+  make) make ;;
+  where) echo "$place" ;;
+  in)
+    shift
+    enter "$place" "$@" ;;
+  *) sed -n '2,10s/^# \{0,1\}//p' "$0"; exit 2 ;;
+esac

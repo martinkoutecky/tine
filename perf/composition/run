@@ -1,0 +1,10 @@
+#!/bin/bash
+# perf/composition/run ENGINE|all [FILTER]    see README.md
+set -e
+cd "$(dirname "${BASH_SOURCE[0]}")"; MAIN="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")"
+source "$MAIN/env.sh"; export LANG=C.UTF-8 LC_ALL=C.UTF-8 OUT="$MAIN/scratch/composition/${RESULTS:-out}"; mkdir -p "$OUT"
+case "$HOST" in ""|/*) ;; *) export HOST="$MAIN/$HOST";; esac # paths from the root: bin/build turns absolute ones into those of its copy
+[ -d node_modules/@codemirror ] || npm ci --silent
+npx esbuild page.js --bundle --minify-syntax --outfile="$OUT/page.js" --log-level=warning
+one() { case $1 in chromium|android|android-old) node drive.mjs "$@";; *) ./input-methods.sh "$(command -v node)" drive.mjs "$@";; esac; }
+if [ "$1" = all ]; then for e in chromium android android-old chromium-ibus webkit webkit-fcitx; do one $e "${@:2}"; done; else one "$@"; fi

@@ -1,0 +1,7 @@
+media.system = Open in the system’s player
+media.large = Larger player
+media.small = Smaller player
+media.speed = Playback speed
+media.stop = Stop and close
+media.none = Play a YouTube video first
+media.browser = Open in browser

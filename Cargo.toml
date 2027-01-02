@@ -1,0 +1,88 @@
+# The program and everything that tests it, but not lsdoc: that is a library of its own, with its own lock file and tests.
+[workspace]
+resolver = "3"
+members = ["crates/*", "app", "tools/make", "sim/*", "tests/conformance"]
+exclude = ["target", "scratch", "lsdoc", "perf", "tests/app", "tools/walls"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+# Every version stands here and nowhere else; the reasons are in design/versions.md.
+[workspace.dependencies]
+calls = { path = "crates/calls" }
+rules = { path = "crates/rules" }
+page = { path = "crates/page" }
+acts = { path = "crates/acts" }
+foreign = { path = "crates/foreign" }
+store = { path = "crates/store" }
+authority = { path = "crates/authority" }
+queries = { path = "crates/queries" }
+facts = { path = "crates/facts" }
+doors = { path = "crates/doors" }
+near = { path = "crates/near" }
+sim-signs = { path = "sim/signs" }
+sim-world = { path = "sim/world" }
+sim-model = { path = "sim/model" }
+sim-costs = { path = "sim/costs" }
+lsdoc = { path = "lsdoc" }
+
+git2 = { version = "=0.22.0", default-features = false, features = ["vendored-libgit2"] }
+libgit2-sys = "=0.19.0"
+httparse = "=1.10.1"
+js-sys = "=0.3.108"
+jiff = "=1.1.1"
+libc = "=0.2.192"
+memchr = "=2.8.4"
+notify = "=9.0.1"
+serde = { version = "=1.0.230", features = ["derive", "rc"] }
+serde_json = "=1.0.157"
+tauri = { version = "=2.13.1", features = ["custom-protocol", "unstable"] }
+tauri-build = "=2.8.1"
+ts-rs = "=12.0.1"
+unicode-normalization = "=0.1.26"
+num-bigint = "=0.5.1"
+wasm-bindgen = "=0.2.131"
+wasm-bindgen-cli-support = "=0.2.131"
+gdkwayland = "=0.19.0"
+gtk = "=0.19.0"
+open = "=5.4.5"
+rfd = { version = "=0.18.0", default-features = false, features = ["common-controls-v6"] }
+regex = "=1.13.2"
+webkit2gtk = "=3.1.0"
+xxhash-rust = { version = "=0.8.15", features = ["xxh3"] }
+zip = { version = "=9.10.1", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+
+# No unsafe code means no call of the system behind std's back: files can only be written through std::fs, which bin/walls sees.
+[workspace.lints.rust]
+unsafe_code = "forbid"
+unreachable_pub = "warn"
+
+[profile.dev]
+opt-level = 1
+debug = "line-tables-only"
+
+# Runs of the simulator are counted in millions, also in tests.
+[profile.dev.package.sim-world]
+opt-level = 2
+[profile.dev.package.sim-model]
+opt-level = 2
+
+# When a write has failed, or the simulator kills the program, `ZipWriter` finishes its archive while it is dropped, and in
+# test builds it asserts that the lengths are right. They are not, and the file is removed anyway. So: as in the release.
+[profile.dev.package.zip]
+debug-assertions = false
+overflow-checks = false
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+
+# For the window: near, with rules, page and acts. Also in the tests: what the browser makes of it differs with how it is
+# built, and built faster (opt-level 1, in parts) it fell over rarely, at a letter, where nothing in Rust can (1 January).
+[profile.wasm]
+inherits = "release"
+lto = true
+panic = "abort"
+strip = "debuginfo"

@@ -1,0 +1,7 @@
+.tree { margin: 0; padding: 0; list-style: none; }
+.tree .tree { padding-inline-start: 1.4em; }
+.tree .page:of(entries) { padding: 1px 0; color: var(--link); text-align: start; }
+.names-under { display: block; }
+.names-under > .page:of(entries) { font-weight: 600; color: var(--link); }
+.names-under > .tree { padding-inline-start: 1.4em; }
+.names-under > .none { display: block; padding-block: 0; padding-inline: 1.4em 0; }

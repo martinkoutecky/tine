@@ -1,0 +1,33 @@
+# متن‌هایی که جایی روی صفحه پیدا نکردند (فصل ۱۲).
+
+# en: 1 kept text
+kept.count.one = ۱ متن نگهداری‌شده
+# en: {n} kept texts
+kept.count.other = {n} متن نگهداری‌شده
+# en: Put back
+kept.putBack = برگرداندن
+# en: Throw away
+kept.throwAway = دور انداختن
+# en: This may be the only copy.
+kept.onlyCopy = ممکن است این تنها نسخه باشد.
+# en: Throw it away
+kept.reallyThrowAway = مطمئناً دور بینداز
+# en: Keep it
+kept.keep = نگه داشتن
+# en: Look at them
+kept.look = مشاهده
+
+# en: 1 day ago
+ago.day.one = ۱ روز پیش
+# en: {n} days ago
+ago.day.other = {n} روز پیش
+# en: 1 hour ago
+ago.hour.one = ۱ ساعت پیش
+# en: {n} hours ago
+ago.hour.other = {n} ساعت پیش
+# en: 1 minute ago
+ago.minute.one = ۱ دقیقه پیش
+# en: {n} minutes ago
+ago.minute.other = {n} دقیقه پیش
+# en: just now
+ago.now = همین الان

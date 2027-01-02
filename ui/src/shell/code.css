@@ -1,0 +1,9 @@
+/* in the upper right corner of its box, for who points at it */
+.slot.code-tools { position: absolute; top: calc(var(--top) + 7px); inset-inline-end: 7px; height: auto !important; overflow: visible; display: flex; gap: 6px; font-family: var(--text-font); font-size: var(--tiny); line-height: 13px; user-select: none; }
+.outline-right:of(text) .slot.code-tools { inset-inline-end: calc(var(--frame) + 7px); } /* its box ends where the outline begins */
+.code-tools > button { display: flex; align-items: center; padding: 3px; border: 1px solid var(--line); border-radius: var(--round-chip); background: var(--back); color: var(--quiet); font: inherit; transition: opacity 0.1s; }
+.code-tools > button::before { content: attr(data-name) / ""; }
+.code-tools > button[data-does="copy"]:not([data-said])::before { content: ""; width: 13px; height: 13px; background: currentColor; -webkit-mask: var(--copy) center / contain no-repeat; mask: var(--copy) center / contain no-repeat; }
+.code-tools > button[data-said]::before { content: attr(data-said); }
+.code-tools > button:hover { border-color: var(--quiet); color: var(--text); }
+@media (hover: hover) { .cm-content:not(:has(.code:of(text):hover)) .code-tools > button:not([data-said], :focus-visible) { opacity: 0; } }

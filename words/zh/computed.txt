@@ -1,0 +1,62 @@
+# en: Filtered: {n} of {of}
+computed.on = 已筛选：{n}/{of}
+# en: Filter off. {reason}
+computed.off = 筛选已关闭。{reason}
+# en: The expression is empty.
+computed.Empty = 表达式为空。
+# en: The expression is too long.
+computed.TooLong = 表达式过长。
+# en: A value is too large.
+computed.TooLarge = 值过大。
+# en: A quote or parenthesis is missing.
+computed.NotClosed = 缺少引号或括号。
+# en: Check the expression for a missing or unexpected symbol.
+computed.Unexpected = 请检查表达式中缺失或多余的符号。
+# en: Unknown column “{name}”.
+computed.NoColumn = 未知列“{name}”。
+# en: Unknown formula “{name}”.
+computed.NoFormula = 未知公式“{name}”。
+# en: Unknown function or member “{name}”.
+computed.NoFunction = 未知函数或成员“{name}”。
+# en: A value for “{name}” is missing or of the wrong kind.
+computed.Kind = “{name}”缺少值，或值的类型不正确。
+# en: Formula “{name}” refers back to itself.
+computed.Circle = 公式“{name}”循环引用自身。
+# en: Division by zero.
+computed.DividedByZero = 除数为零。
+# en: Invalid time span “{name}”.
+computed.NoSpan = 时间跨度“{name}”无效。
+# en: Too many nested expressions.
+computed.TooDeep = 表达式嵌套过深。
+# en: Every row must give true or false.
+computed.NotTrueOrFalse = 每一行都必须返回真或假。
+# en: Edit
+computed.edit = 编辑
+# en: Filter
+computed.filter = 筛选
+# en: New computed column
+command.field/new-computed = 新建计算列
+# en: Column name
+computed.name = 列名
+# en: Expression
+computed.source = 表达式
+# en: That column name is already in use.
+computed.used = 该列名已被使用。
+# en: Use a–z, 0–9 and hyphens for the column name.
+computed.invalid = 列名只能使用 a–z、0–9 和连字符。
+# en: Save
+computed.save = 保存
+# en: Then
+computed.then = 则
+# en: Else
+computed.else = 否则
+# en: If
+computed.if = 如果
+# en: End if
+computed.end = 结束条件
+# en: Quote text
+computed.quote = 引用文本
+# en: After saving, this will read “{source}”.
+computed.preview = 保存后将显示为“{source}”。
+# en: Value
+computed.value = 值

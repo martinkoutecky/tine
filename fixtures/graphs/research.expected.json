@@ -1,0 +1,73 @@
+{
+ "pages": [
+  {
+   "file": "pages/hls__Attention.md",
+   "name": "hls__Attention",
+   "kind": "page",
+   "format": "md"
+  },
+  {
+   "file": "pages/hls__Field study (v2).org",
+   "name": "hls__Field study (v2)",
+   "kind": "page",
+   "format": "org"
+  },
+  {
+   "file": "pages/Reading notes.md",
+   "name": "Reading notes",
+   "kind": "page",
+   "format": "md"
+  }
+ ],
+ "not_pages": [],
+ "highlights": [
+  {
+   "pdf": "assets/Attention.pdf",
+   "key": "Attention",
+   "sidecar": "assets/Attention.edn",
+   "page_name": "hls__Attention",
+   "entries": [
+    {
+     "id": "6a3f0c1e-0011-4c2b-9d5a-7e10b2c40011",
+     "pdf_page": 1,
+     "colour": "yellow",
+     "kind": "text",
+     "text": "Attention is a limited resource."
+    },
+    {
+     "id": "6a3f0c1e-0012-4c2b-9d5a-7e10b2c40012",
+     "pdf_page": 2,
+     "colour": "blue",
+     "kind": "area",
+     "image": "assets/Attention/2_6a3f0c1e-0012-4c2b-9d5a-7e10b2c40012_1765360000000.png"
+    },
+    {
+     "id": "6a3f0c1e-0013-4c2b-9d5a-7e10b2c40013",
+     "pdf_page": 1,
+     "colour": "green",
+     "kind": "text",
+     "text": "an older rectangle form"
+    }
+   ],
+   "must_survive_an_edit": [
+    ":plugin-field {:kept true}",
+    ":root-plugin-field \"keep me\""
+   ]
+  },
+  {
+   "pdf": "assets/Field study (v2).pdf",
+   "key": "Field study (v2)",
+   "sidecar": "assets/Field study (v2).edn",
+   "page_name": "hls__Field study (v2)",
+   "entries": [
+    {
+     "id": "6a3f0c1e-0014-4c2b-9d5a-7e10b2c40014",
+     "pdf_page": 1,
+     "colour": "purple",
+     "kind": "text",
+     "text": "Soil temperature was measured at dawn."
+    }
+   ]
+  }
+ ]
+}

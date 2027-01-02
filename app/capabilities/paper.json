@@ -1,0 +1,6 @@
+{
+  "identifier": "paper",
+  "description": "Permissions for the hidden windows that draw a page for the paper (app/src/print.rs).",
+  "webviews": ["print-*"],
+  "permissions": ["paper"]
+}

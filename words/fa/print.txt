@@ -1,0 +1,50 @@
+# en: Print or save as PDF
+print.title = چاپ یا ذخیره به‌صورت PDF
+# en: Text size
+print.size = اندازهٔ متن
+# en: Small
+print.size.Small = کوچک
+# en: Normal
+print.size.Normal = معمولی
+# en: Large
+print.size.Large = بزرگ
+# en: Extra large
+print.size.Huge = خیلی بزرگ
+# en: Margins
+print.margins = حاشیه‌ها
+# en: Narrow
+print.margins.Narrow = باریک
+# en: Normal
+print.margins.Normal = معمولی
+# en: Wide
+print.margins.Wide = پهن
+# en: Open collapsed blocks
+print.expandFolded = گستردن بلوک‌های جمع‌شده
+# en: Include margin comments
+print.comments = همراه یادداشت‌های حاشیه
+# en: Save as PDF
+print.savePdf = ذخیرهٔ PDF
+# en: Print
+print.print = چاپ
+# en: Saved as PDF.
+print.saved = به‌صورت PDF ذخیره شد.
+# en: Sent to the printer.
+print.printed = به چاپگر فرستاده شد.
+# en: Could not save the PDF there. Choose a writable folder outside your graphs.
+print.notThere = PDF آنجا ذخیره نشد. پوشه‌ای نوشتنی بیرون از گراف‌هایتان برگزینید.
+# en: Could not print or save as PDF. {why}
+print.failed = چاپ یا ذخیرهٔ PDF انجام نشد. {why}
+# en: The graph is still loading. Try again in a moment.
+print.refused.StillReading = گراف هنوز در حال بارگذاری است. کمی بعد دوباره تلاش کنید.
+# en: This page is no longer in the graph.
+print.refused.Absent = این صفحه دیگر در گراف نیست.
+# en: This page is empty — nothing to print with these choices.
+print.refused.Empty = این صفحه خالی است — با این گزینه‌ها چیزی برای چاپ نیست.
+# en: Could not print because {page} could not be read.
+print.refused.Unreadable = چاپ نشد، چون {page} خوانده نشد.
+# en: Could not print because unsaved changes on {page} could not be saved.
+print.refused.Unsaved = چاپ نشد، چون تغییرهای ذخیره‌نشدهٔ {page} ذخیره نشد.
+# en: This page expands too far to print completely.
+print.refused.TooLarge = این صفحه با گسترش بیش از آن بزرگ می‌شود که کامل چاپ شود.
+# en: No results
+print.label.noResults = بدون نتیجه

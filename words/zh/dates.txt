@@ -1,0 +1,88 @@
+# 为块设置日期的日历弹窗及其文字。
+
+# en: Scheduled
+date.Scheduled = 计划日期
+# en: Deadline
+date.Deadline = 截止日期
+# en: Scheduled instead
+date.turnTo.Scheduled = 改为计划日期
+# en: Deadline instead
+date.turnTo.Deadline = 改为截止日期
+# en: Choose a day
+date.calendar = 选择日期
+# en: Previous month
+date.previous = 上个月
+# en: Next month
+date.next = 下个月
+# en: Time
+date.time = 时间
+# en: none
+date.timeHint = 无
+# en: That is no time of day.
+date.noTime = 这不是有效的时间。
+# en: No date
+date.none = 清除日期
+# en: Set
+date.set = 确定
+# en: Today
+date.today = 今天
+# en: Link to a day
+date.link = 链接到某一天
+# en: Go to a day
+date.goTo = 跳转到某一天
+# en: has notes
+date.hasNotes = 有笔记
+# en: no notes, but mentioned
+date.mentioned = 无笔记，但被提及
+# en: Repeating by the hour needs a time of day.
+date.hoursNeedTime = 按小时重复需要填写时间。
+# en: Repeat
+date.repeat = 重复
+# en: How many
+date.every = 间隔数
+# en: Never
+date.never = 不重复
+# en: hours
+date.unit.Hour = 小时
+# en: days
+date.unit.Day = 天
+# en: weeks
+date.unit.Week = 周
+# en: months
+date.unit.Month = 个月
+# en: years
+date.unit.Year = 年
+# en: Counted from
+date.countedFrom = 计算方式
+# en: from the planned date
+date.from.Planned = 按原定日期
+# en: past the missed times
+date.from.NextToCome = 跳过已错过的日期
+# en: from the day it is done
+date.from.Finished = 按完成日期
+
+# en: Priority
+priority.menu = 优先级
+# en: No priority
+priority.none = 无优先级
+
+# en: It is {day}. Go to today
+journal.newDay = 今天是 {day}。前往今天
+# en: Your notes are still being read. The template of the day may still come, below what you write.
+journal.templateMayCome = 正在读取笔记。每日模板稍后可能会自动插入到你所写内容的下方。
+# en: With today
+today.title = 今日相关
+# en: Customize today's sections…
+today.arrange = 自定义今日栏目…
+# en: Scheduled & Deadline
+today.due = 计划与截止
+# en: Long overdue
+today.overdue = 逾期已久
+# en: Upcoming
+today.upcoming = 即将到来
+# en: Show the days to come
+today.foldUpcoming = 显示未来几天
+# en: 1 day
+today.days.one = 1 天
+# en: {n} days
+today.days.other = {n} 天

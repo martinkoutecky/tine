@@ -1,0 +1,7 @@
+.place { display: flex; align-items: center; gap: 8px; width: 100%; height: var(--place-high); padding: 0 8px; border-radius: var(--round); text-align: start; }
+.place > .icon:of(parts/icon) { --icon: var(--icon-place); color: var(--faint); }
+.place > .icon:of(parts/icon)[data-of="journal"] { --icon: var(--icon-bar); }
+.place > .icon:of(parts/icon)[data-of="star"] { color: var(--star); }
+.place > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.place:hover { background: var(--raised); }
+.place[aria-current] { background: var(--raised); color: var(--text); font-weight: 500; }

@@ -1,0 +1,13 @@
+{
+  "productName": "Tine Next",
+  "mainBinaryName": "tine-next",
+  "identifier": "net.tine.next",
+  "build": { "frontendDist": "../ui/dist" },
+  "app": {
+    "windows": [],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: tine-file: http://tine-file.localhost; font-src 'self' data:; frame-src https: http://127.0.0.1:* tine-plugin: http://tine-plugin.localhost; media-src http://127.0.0.1:* tine-file: http://tine-file.localhost; connect-src 'self' ipc: http://ipc.localhost tine-file: http://tine-file.localhost"
+    }
+  },
+  "bundle": { "active": false }
+}

@@ -1,0 +1,36 @@
+# en: Copy link to block
+command.editor/copy-external-link = کپی پیوند به بلوک
+# en: Copy link to graph
+command.graph/copy-link = کپی پیوند به گراف
+# en: Copy page link for other programs
+command.page/copy-external-link = کپی پیوند صفحه برای برنامه‌های دیگر
+# en: Open
+links.follow = باز کردن
+# en: This tine:// link can't be read, so nothing was opened.
+link.malformed = این پیوند ⁦tine://⁩ خوانده نمی‌شود، پس چیزی باز نشد.
+# en: This tine:// link is to a graph that isn't in your list of graphs.
+link.noGraph = این پیوند ⁦tine://⁩ به گرافی است که در فهرست گراف‌های شما نیست.
+# en: There is no graph to open this tine:// link in yet.
+link.noLastGraph = هنوز گرافی نیست که این پیوند ⁦tine://⁩ در آن باز شود.
+# en: A tine:// link is to the page “{page}”, and there is no such page.
+link.noPage = یک پیوند ⁦tine://⁩ به صفحهٔ «{page}» است و چنین صفحه‌ای نیست.
+# en: A tine:// link is to a block that isn't in any of your graphs.
+link.noBlock = یک پیوند ⁦tine://⁩ به بلوکی است که در هیچ‌یک از گراف‌های شما نیست.
+# en: A tine:// link fits several of your graphs, as one is a copy of the other. Nothing was opened.
+link.several = یک پیوند ⁦tine://⁩ با چند گراف شما جور است، چون یکی رونوشت دیگری است. چیزی باز نشد.
+# en: The graph of this tine:// link is open in another Tine, which was asked to show it.
+link.elsewhere = گراف این پیوند ⁦tine://⁩ در یک Tine دیگر باز است و از آن خواسته شد نشانش دهد.
+# en: Another program has sent a tine:// link: {what}
+link.came = برنامهٔ دیگری یک پیوند ⁦tine://⁩ فرستاده است: {what}
+# en: today's journal
+link.today = روزنگار امروز
+# en: search for “{text}”
+link.search = جستجوی «{text}»
+# en: Other programs can't link to the Guide.
+link.notForGuide = برنامه‌های دیگر نمی‌توانند به راهنما پیوند بدهند.
+# en: This graph has no identity of its own yet, as it is kept in Git, so there is no link to it. A link to a page can be copied.
+link.noGraphId = این گراف در Git نگه داشته می‌شود و هنوز شناسه‌ای از خود ندارد، پس پیوندی به آن نیست. پیوند به یک صفحه را می‌توان کپی کرد.
+# en: Only a single block has a link: put the cursor into it.
+links.oneBlock = فقط یک بلوک تنها پیوند دارد: مکان‌نما را در آن بگذارید.
+# en: This link is copied without its graph, which is kept in Git and has no identity of its own yet: it opens the page of this name in the graph that was used last.
+links.anyGraph = این پیوند بدون گراف خود کپی شد، زیرا این گراف در Git نگه‌داری می‌شود و هنوز شناسه‌ای ندارد: صفحه‌ای به این نام را در گرافی باز می‌کند که آخرین بار به کار رفته است.

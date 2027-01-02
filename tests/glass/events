@@ -1,0 +1,3 @@
+#!/bin/sh
+# tests/glass/events RUN/ENGINE.json TEXT: what happened in the trials whose name holds TEXT
+exec node -e 'for (const t of JSON.parse(require("fs").readFileSync(process.argv[1]))) if (t.name.includes(process.argv[2])) console.log(`== ${t.name}: ${t.wrong || "ok"}\n${(t.log ?? []).map((e) => e.join(" ")).join("\n")}`)' "$1" "$2"

@@ -1,0 +1,24 @@
+[
+ {
+  "from": "desktop",
+  "templates": null,
+  "typed": "call the plumber",
+  "written": "- call the plumber"
+ },
+ {
+  "from": "desktop",
+  "templates": {
+   "text": "#inbox {text}"
+  },
+  "typed": "call the plumber\n- and the roofer",
+  "first_block": "#inbox call the plumber",
+  "other_blocks_unchanged": true
+ },
+ {
+  "from": "phone share",
+  "templates": null,
+  "shared_text": "Nice bread",
+  "shared_link": "https://example.org/bread",
+  "written": "- **<TIME>** [[quick capture]]: Nice bread https://example.org/bread"
+ }
+]

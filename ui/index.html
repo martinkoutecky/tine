@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta http-equiv="Content-Security-Policy" content="frame-src 'none'" />
+    <!-- No <style> here: Tauri would add its hash to the rules for content, and then every style="" is refused without a word. -->
+    <title>Tine</title>
+    <link rel="stylesheet" href="/src/shell/look.css" />
+  </head>
+  <body>
+    <div id="window"></div>
+    <script type="module" src="/src/shell/begin.ts"></script>
+  </body>
+</html>

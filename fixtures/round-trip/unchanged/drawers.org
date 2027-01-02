@@ -1,0 +1,9 @@
+* DONE task
+CLOSED: [2026-12-05 Sat 10:00] SCHEDULED: <2026-12-05 Sat>
+:PROPERTIES:
+:custom_id:   spaced
+:END:
+:LOGBOOK:
+CLOCK: [2026-12-05 Sat 09:00]--[2026-12-05 Sat 10:00] =>  01:00
+:END:
+body

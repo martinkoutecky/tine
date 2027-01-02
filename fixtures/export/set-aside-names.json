@@ -1,0 +1,26 @@
+[
+ {
+  "what": "conflicted copy",
+  "file": "pages/Garden.md",
+  "local_time": "2026-12-10 14:30:05",
+  "name": "pages/Garden (Tine conflicted copy 2026-12-10 14-30-05).md"
+ },
+ {
+  "what": "conflicted copy",
+  "file": "journals/2026_12_10.org",
+  "local_time": "2026-12-10 09:00:00",
+  "name": "journals/2026_12_10 (Tine conflicted copy 2026-12-10 09-00-00).org"
+ },
+ {
+  "what": "deleted page",
+  "file": "pages/Garden.md",
+  "name_starts": "logseq/.recycle/",
+  "name_ends": "__pages_Garden.md"
+ },
+ {
+  "what": "deleted page",
+  "file": "journals/2026_12_10.md",
+  "name_starts": "logseq/.recycle/",
+  "name_ends": "__journals_2026_12_10.md"
+ }
+]

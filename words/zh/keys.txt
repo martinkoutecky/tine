@@ -1,0 +1,58 @@
+# en: Search commands or keys
+keys.find = 搜索命令或按键
+# en: Fixed keys
+keys.fixedTitle = 固定按键
+# en: Escape closes the top layer. Arrows move or select. At a block edge, Backspace and Delete join blocks.
+keys.basics = Escape 关闭最上层。方向键移动或选择。在块的边缘，Backspace 和 Delete 合并块。
+# en: In a menu use ↑ and ↓ to choose and Enter to confirm. Tab moves between fields or table cells.
+keys.menus = 在菜单中用 ↑ 和 ↓ 选择，按 Enter 确认。Tab 在字段或表格单元格之间移动。
+# en: {paste} pastes from the clipboard. {menu} opens the context menu. {start} and {end} move to the beginning and end.
+keys.paste = {paste} 从剪贴板粘贴。{menu} 打开上下文菜单。{start} 和 {end} 移到开头和末尾。
+# en: Record
+keys.record = 录制
+# en: Record a shortcut for {command}
+keys.for = 为“{command}”录制快捷键
+# en: Press one key combination or several in order. Enter finishes recording. Escape cancels.
+keys.instructions = 按一个组合键，或依次按多个。Enter 结束录制，Escape 取消。
+# en: Plain letters and spaces always type text while you write.
+keys.text = 编辑时，单个字母和空格总是输入文字。
+# en: If nothing appears when you press a shortcut, your system or another program uses it.
+keys.system = 如果按下快捷键后没有任何显示，说明系统或其他程序正在使用它。
+# en: Add shortcut
+keys.add = 添加快捷键
+# en: Start over
+keys.again = 重新开始
+# en: Remove {key}
+keys.remove = 移除 {key}
+# en: Record another in its place
+keys.instead = 录制新按键替换它
+# en: Restore defaults
+keys.defaults = 恢复默认
+# en: Fixed key
+keys.fixed = 固定按键
+# en: With Option, this key types a character. Try another combination.
+keys.types = 按住 Option 时，此键用于输入字符。请换一个组合。
+# en: Invalid shortcut
+keys.invalid = 无效的快捷键
+# en: Repeated command
+keys.duplicate = 命令重复
+# en: Also in the file, for Logseq or a plugin, and left as it is: {ids}
+keys.unknown = 文件中还有以下条目，供 Logseq 或插件使用，保持原样：{ids}
+# en: Close
+keys.close = 关闭
+# en: {key} belongs to {command}.
+keys.taken = {key} 属于“{command}”。
+# en: Overrides {key} for {command}.
+keys.wins = 覆盖“{command}”的 {key}。
+# en: This command already has that shortcut.
+keys.same = 此命令已经使用该快捷键。
+# en: Tine can’t read :shortcuts in this graph’s logseq/config.edn. The default shortcuts apply until you fix the file.
+keys.unreadable = Tine 无法读取此图谱 logseq/config.edn 中的 :shortcuts。在你修复该文件之前使用默认快捷键。
+# en: Some shortcuts in logseq/config.edn don’t work here. They stay in the file until you change them.
+keys.unread = logseq/config.edn 中的部分快捷键在这里无效。在你修改之前它们保留在文件中。
+# en: AltGr is for typing characters. Try another combination.
+keys.altgr = AltGr 用于输入字符。请换一个组合。
+# en: The shortcuts changed while you were recording. Start again.
+keys.changed = 录制期间快捷键已发生变化。请重新开始。
+# en: {key} waits for another key.
+keys.more = {key} 正在等待下一个按键。

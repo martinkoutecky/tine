@@ -1,0 +1,8 @@
+{
+  "productName": "probe",
+  "version": "0.0.1",
+  "identifier": "org.example.probe",
+  "build": { "frontendDist": "dist" },
+  "app": { "withGlobalTauri": true, "windows": [{ "title": "probe", "width": 700, "height": 500, "dragDropEnabled": false }] },
+  "bundle": { "active": false }
+}

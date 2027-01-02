@@ -1,0 +1,146 @@
+{
+ "pages": [
+  {
+   "file": "pages/Projects.md",
+   "name": "Projects",
+   "kind": "page",
+   "format": "md",
+   "aliases": [
+    "Work",
+    "Ongoing things"
+   ]
+  },
+  {
+   "file": "pages/Projects___Garden.md",
+   "name": "Projects/Garden",
+   "kind": "page",
+   "format": "md"
+  },
+  {
+   "file": "pages/Projects___Garden___Seeds.md",
+   "name": "Projects/Garden/Seeds",
+   "kind": "page",
+   "format": "md"
+  },
+  {
+   "file": "pages/Ada Lovelace.md",
+   "name": "Ada Lovelace",
+   "kind": "page",
+   "format": "md",
+   "aliases": [
+    "Ada",
+    "Countess of Lovelace"
+   ]
+  },
+  {
+   "file": "pages/Reading list.md",
+   "name": "Reading list",
+   "kind": "page",
+   "format": "md"
+  },
+  {
+   "file": "pages/rating.md",
+   "name": "rating",
+   "kind": "page",
+   "format": "md"
+  },
+  {
+   "file": "pages/What%3F.md",
+   "name": "What?",
+   "kind": "page",
+   "format": "md"
+  },
+  {
+   "file": "pages/50%25 done.md",
+   "name": "50% done",
+   "kind": "page",
+   "format": "md"
+  },
+  {
+   "file": "pages/C%23 notes.md",
+   "name": "C# notes",
+   "kind": "page",
+   "format": "md"
+  },
+  {
+   "file": "pages/scan-0007.md",
+   "name": "Tax papers 2026",
+   "kind": "page",
+   "format": "md"
+  },
+  {
+   "file": "pages/Templates.md",
+   "name": "Templates",
+   "kind": "page",
+   "format": "md"
+  },
+  {
+   "file": "pages/Queries.md",
+   "name": "Queries",
+   "kind": "page",
+   "format": "md"
+  },
+  {
+   "file": "pages/Shelf.md",
+   "name": "Shelf",
+   "kind": "page",
+   "format": "md"
+  },
+  {
+   "file": "pages/Embeds.md",
+   "name": "Embeds",
+   "kind": "page",
+   "format": "md"
+  },
+  {
+   "file": "archive/Old plan.md",
+   "name": "Old plan",
+   "kind": "page",
+   "format": "md"
+  },
+  {
+   "file": "journals/2026_11_30.md",
+   "name": "Nov 30th, 2026",
+   "kind": "journal",
+   "format": "md",
+   "day": "2026-11-30"
+  },
+  {
+   "file": "journals/2026_12_08.md",
+   "name": "Dec 8th, 2026",
+   "kind": "journal",
+   "format": "md",
+   "day": "2026-12-08"
+  },
+  {
+   "file": "journals/2026_12_09.md",
+   "name": "Dec 9th, 2026",
+   "kind": "journal",
+   "format": "md",
+   "day": "2026-12-09"
+  },
+  {
+   "file": "journals/2026_12_10.md",
+   "name": "Dec 10th, 2026",
+   "kind": "journal",
+   "format": "md",
+   "day": "2026-12-10"
+  }
+ ],
+ "not_pages": [
+  "pages/private/diary.md",
+  "drafts/idea.md"
+ ],
+ "names_reaching_a_page": {
+  "work": "Projects",
+  "ONGOING THINGS": "Projects",
+  "ada": "Ada Lovelace",
+  "projects/garden": "Projects/Garden",
+  "2026-12-10": "Dec 10th, 2026",
+  "c# notes": "C# notes"
+ },
+ "block_ids": {
+  "6a3f0c1e-0001-4c2b-9d5a-7e10b2c40001": "pages/Projects___Garden.md",
+  "6a3f0c1e-0002-4c2b-9d5a-7e10b2c40002": "pages/Projects___Garden___Seeds.md"
+ }
+}

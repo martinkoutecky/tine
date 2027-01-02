@@ -1,0 +1,18 @@
+# 将块设为模板的小窗口（第 05 章）。
+
+# en: A template to insert again
+template.title = 设为可重复插入的模板
+# en: Its name
+template.name = 模板名称
+# en: What is inserted
+template.what = 插入内容
+# en: The block with all under it
+template.whole = 此块及其全部子块
+# en: Only what stands under it
+template.children = 仅插入其下子块
+# en: Filled in when it is inserted: <% today %>, <% tomorrow %>, <% yesterday %>, <% time %>, <% current page %>, and days in words, such as <% next Monday %> or <% in three days %>.
+template.blanks = 插入时自动填充：<% today %>、<% tomorrow %>、<% yesterday %>、<% time %>、<% current page %>，以及英文相对日期（如 <% next Monday %> 或 <% in three days %>）。
+# en: Make it a template
+template.make = 设为模板
+# en: It is no template any more
+template.none = 取消模板

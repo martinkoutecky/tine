@@ -1,0 +1,8 @@
+# علت نمایش ندادن بلوک جاسازی‌شده (W14).
+
+# en: No block has this id.
+embed.Gone = هیچ بلوکی این شناسه را ندارد.
+# en: It is shown around this already.
+embed.InItself = این بلوک از قبل در همین‌جا نمایش داده شده است.
+# en: Too many embeds stand one in the other here.
+embed.TooDeep = لایه‌های جاسازی بیش از حد تو در تو هستند.

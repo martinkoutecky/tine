@@ -1,0 +1,9 @@
+[package]
+name = "tine"
+version = "0.0.0"
+edition = "2024"
+
+[dependencies]
+doors = { path = "../crates/doors" }
+tauri = "2"
+walkdir = "2" #~ library

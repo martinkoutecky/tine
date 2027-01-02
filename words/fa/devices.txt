@@ -1,0 +1,26 @@
+# en: Copy a report here, then paste it on the other device. It contains private file names and fingerprints, including hidden notes. No note text is copied. Nothing is sent.
+devices.about = گزارش را اینجا کپی کنید و در دستگاه دیگر بچسبانید. گزارش شامل نام‌های خصوصی و اثر انگشت فایل‌ها، حتی یادداشت‌های پنهان، است. متن یادداشت‌ها کپی نمی‌شود و چیزی فرستاده نمی‌شود.
+# en: Includes attachments and settings. Skips dot files and folders, Git data, trash, node_modules, Logseq backups, publish and published-queries. Links are skipped and prevent confirmation.
+devices.scope = پیوست‌ها و تنظیمات بررسی می‌شوند. فایل‌ها و پوشه‌هایی که با نقطه شروع می‌شوند، داده‌های Git، سطل زباله، node_modules، پشتیبان‌های Logseq، publish و published-queries بررسی نمی‌شوند. پیوندها نادیده گرفته می‌شوند و مانع تأیید یکسانی هستند.
+# en: Paste the other device’s report
+devices.paste = گزارش دستگاه دیگر را بچسبانید
+# en: Compare files
+devices.compare = مقایسهٔ فایل‌ها
+# en: Invalid report. Paste the complete report from the other device.
+devices.invalid = گزارش نامعتبر است. گزارش کامل دستگاه دیگر را بچسبانید.
+# en: This report exceeds the 16 MiB clipboard limit.
+devices.large = حجم گزارش از سقف ۱۶ مِبی‌بایت برای کپی بیشتر است.
+# en: Reading files…
+devices.reading = در حال خواندن فایل‌ها…
+# en: Can’t confirm a match on this device. Files may have changed, be unreadable or still need saving.
+devices.local = یکسانی فایل‌ها در این دستگاه تأیید نشد. شاید فایلی تغییر کرده، خواندنی نیست یا هنوز ذخیره نشده است.
+# en: Can’t confirm a match on the other device. Files may have changed, be unreadable or still need saving.
+devices.remote = یکسانی فایل‌ها در دستگاه دیگر تأیید نشد. شاید فایلی تغییر کرده، خواندنی نیست یا هنوز ذخیره نشده است.
+# en: All files match.
+devices.same = همهٔ فایل‌ها یکسان‌اند.
+# en: Only here
+devices.here = فقط اینجا
+# en: Only there
+devices.there = فقط آنجا
+# en: Different
+devices.different = متفاوت

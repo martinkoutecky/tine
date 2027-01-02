@@ -1,0 +1,4 @@
+.computed fieldset { border: 0; padding: 0; margin: 0 0 0.75em; }
+.computed textarea { box-sizing: border-box; width: 100%; padding: 0.5em; border: 1px solid var(--line); border-radius: var(--round); background: none; color: inherit; }
+.computed .inserts { display: flex; flex-wrap: wrap; gap: 0.4em; margin: 0.5em 0 1em; }
+.computed select { max-width: 100%; }

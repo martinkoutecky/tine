@@ -1,0 +1,6 @@
+- an unclosed <b>tag
+- <script>alert(1)</script>
+- <img src=x onerror=alert(1)>
+- {{loop}}
+- price $5 and $10, a*b, foo_bar_baz
+- {{unknown-macro a, b}}

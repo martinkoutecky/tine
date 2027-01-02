@@ -1,0 +1,353 @@
+/* WebKit forgets at each new style sheet what `attr(…)` reads, and would leave the old word or number on the screen (`registerContentAttribute`,
+   2.50). What stands in a `:host()` it keeps: here each attribute that is read in the styles of the surface, in common.css those of the shell */
+:host([aria-label]), :host([data-author]), :host([data-line]), :host([data-number]), :host([data-words]) { --read: 1; }
+.cm-editor { height: 100%; outline: none !important; }
+/* Which side the outline begins on: `--begin`, and `--on` is the other one. Each row has `dir`, the way its own words are read, and that may be the other way: `--words-begin`, `--words-on` */
+.cm-editor { --outline: ltr; --begin: left; --on: right; --folded-from: 225deg; --folded-at: 100%; }
+.outline-right .cm-editor { --outline: rtl; --begin: right; --on: left; --folded-from: 45deg; --folded-at: 0%; }
+.cm-editor :is(.cm-scroller, .pinned), .cm-editor .row::before, .cm-editor .row::after, .cm-editor .edge::before { direction: var(--outline); }
+/* the column of the text stands in the middle of what scrolls: so the wheel turns it, and the bar stands, at the edge of the view */
+.cm-editor .cm-scroller { box-sizing: border-box; padding-inline: max(var(--margin, 0.6em), (100% - var(--text-wide)) / 2); overflow: auto; font: inherit; font-family: var(--page-font); line-height: var(--text-line); }
+/* CodeMirror has colours of its own, for a light page: of what is used here only the cursor has one */
+/* no wider than its place, whatever stands in it: what can't be broken scrolls where it is */
+.cm-editor .cm-content { min-width: 0; min-height: calc(100% + var(--room, 0px)); padding: 0 0 40vh; caret-color: var(--text); }
+/* no cursor and no selection of letters but where a letter would go */
+.focus-nothing .cm-content, .focus-blocks .cm-content { caret-color: transparent; }
+
+/* `--letter`: its size in the text, also where a row has smaller ones, so that what is drawn before it reckons with the same. No `em`: each would have its own */
+.cm-content .row { --letter: var(--text-size); --step: calc(var(--step-letters) * var(--letter)); --first: calc(var(--first-letters) * var(--letter)); --left: calc(var(--first) + var(--depth) * var(--step)); position: relative;
+  --over-it: 0px; --under-it: 0px; --out: 0px; --out-under: 0px; --in-over: 0px; --in-under: 0px; padding-block: calc(var(--over-it) + var(--out) + var(--in-over)) calc(var(--under-it) + var(--out-under) + var(--in-under));
+  --far: 0px; --start: var(--left); --end: var(--far); --words-begin: var(--begin); --words-on: var(--on); padding-inline: calc(var(--start) + var(--in, 0em)) var(--end); }
+/* `--left` is the room before the text on the side of the outline, `--far` that on the other one */
+html:not(.outline-right) .cm-content .row[dir="rtl"], .outline-right .cm-content .row[dir="ltr"] { --start: var(--far); --end: var(--left); --words-begin: var(--on); --words-on: var(--begin); }
+/* in the box of an answer: `--under` is the depth of the block it stands under, `--inner` its own within the box. What says something about its blocks (`saying`) begins at the box's inner edge */
+.cm-content .answer { --frame: 0px; --left: calc(var(--frame) + var(--inside-letters) * var(--letter) + var(--first) + var(--inner) * var(--step)); }
+.cm-content .answer.in-row { --frame: calc(var(--first) + var(--under) * var(--step)); }
+.cm-content .answer.saying { --left: calc(var(--frame) + var(--inside-letters) * var(--letter)); --far: calc(var(--inside-letters) * var(--letter)); }
+.cm-content .answer.saying:not(.further) { --sign-at: -5px; }
+.cm-content .answer.saying:not(.further)::before { inset-inline-start: calc(var(--frame) - var(--sign-letters) * var(--letter)); }
+.cm-content .row.answer:not(.saying) { --beside: 9px; --far: 10px; }
+.cm-content .above.under-page { box-sizing: border-box; padding-inline: calc(var(--inside-letters) * 1em); border: solid var(--line); border-width: 0 1px; background: var(--side); }
+.cm-content .answer.lineless { --frame-line: var(--side); }
+.cm-content .above.under-page.lineless { border-color: transparent; }
+/* its upper and its lower edge, with some room outside */
+.cm-content .edge { --letter: var(--text-size); --step: calc(var(--step-letters) * var(--letter)); --first: calc(var(--first-letters) * var(--letter)); position: relative; height: var(--answer-over); }
+.cm-content .edge.lower { height: var(--answer-under); }
+.edge::before { content: ""; position: absolute; box-sizing: border-box; inset-inline: var(--frame) 0; border: 1px solid var(--frame-line, var(--line)); background: var(--side); }
+.edge.upper::before { top: 4px; bottom: 0; border-bottom: 0; border-radius: var(--round-box) var(--round-box) 0 0; }
+.cm-content .edge.in-row { height: var(--inner-answer-over); }
+.cm-content .edge.lower.in-row { height: var(--inner-answer-under); }
+.edge.lower::before { top: 0; bottom: 4px; border-top: 0; border-radius: 0 0 var(--round-box) var(--round-box); }
+.edge.upper.in-row::before { top: 7px; bottom: calc(-1 * var(--inner-answer-over)); }
+.edge.upper.in-row + .answer { --answer-at: var(--inner-answer-over); }
+.edge.lower.in-row::before { bottom: 8px; }
+.cm-content .row:not(.further) { --over-it: var(--block-room); }
+.cm-content .row.end { --under-it: var(--block-room); }
+.cm-content .row.end:has(.mark.Heading) { --under-it: calc(var(--block-room) + 1px); }
+.cm-content .row.end:has(.mark.Heading[class*=" 1"]) { --under-it: calc(var(--block-room) + 6px); }
+/* the arrow that folds, and the bullet; glass.ts, `sign`, knows where each ends */
+.cm-content .row::before { --high: calc(var(--text-line) * var(--letter)); position: absolute; top: var(--sign-at, var(--over-it)); inset-inline-start: calc(var(--left) - var(--sign-letters) * var(--letter)); width: calc(2 * var(--letter)); height: var(--high); font-size: var(--letter); line-height: var(--high); color: var(--quiet);
+  background: var(--arrow, none) var(--begin) calc(0.21 * var(--letter)) top 50% / var(--arrow-size, 0 0) no-repeat, var(--point, none), var(--ring, none); --arrow-ink: transparent; transition: --arrow-ink 0.1s; }
+.cm-content .row:is(.leaf, .open, .folded)::before { content: ""; --at: var(--begin) calc((var(--sign-letters) - var(--bullet-letters)) * var(--letter)) top 50%; --point: radial-gradient(circle at var(--at), var(--bullet) 2.7px, transparent 3.3px); }
+.cm-content .row.open::before { --arrow: conic-gradient(from 315deg at 50% 100%, var(--arrow-ink) 0 90deg, transparent 0); --arrow-size: 8px 4px; }
+.cm-content .row.folded::before { --arrow: conic-gradient(from var(--folded-from) at var(--folded-at) 50%, var(--arrow-ink) 0 90deg, transparent 0); --arrow-size: 4px 8px; --ring: radial-gradient(circle at var(--at), var(--ring-ink) 7.7px, transparent 8.3px); }
+/* the arrow shows where the mouse is, and where there is none always; what is folded says it by a ring round its bullet */
+.cm-content .row:is(.open, .folded):hover::before { --arrow-ink: var(--faint); }
+@media (hover: none) { .cm-content .row:is(.open, .folded)::before { --arrow-ink: var(--faint); } }
+@property --arrow-ink { syntax: "<color>"; inherits: false; initial-value: transparent; }
+/* a number instead of the bullet: its end stands where that of a bullet does, however long it is */
+.cm-content .row.numbered::before { content: attr(data-number); --point: none; --ring: none; inset-inline: auto calc(100% - var(--left) + 0.4 * var(--letter)); box-sizing: border-box; width: auto; min-width: calc(2 * var(--letter)); padding-inline-start: calc(0.9 * var(--letter)); text-align: end; white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* what is folded still says so, and a number stays */
+.document-mode .cm-content .row:is(.leaf, .open):not(.numbered)::before { content: none; }
+.document-mode .cm-content .row { --guides: none; }
+/* as high as the letters of its heading, so that it stands beside them; and of a block that it refers to the words are as large */
+.cm-content .row:has(.mark.Heading[class*=" 1"])::before { --high: calc(var(--heading-1) * var(--heading-line) * 1em + 6px); }
+.cm-content .row:has(.mark.Heading[class*=" 2"])::before { --high: calc(var(--heading-2) * var(--heading-line) * 1em); }
+.cm-content .row:has(.mark.Heading[class*=" 3"])::before { --high: calc(var(--heading-3) * var(--heading-line) * 1em + 3px); }
+.mark.Heading[class*=" 1"], .cm-content .row:has(.mark.Heading[class*=" 1"]) { --larger: var(--heading-1); }
+.mark.Heading[class*=" 2"], .cm-content .row:has(.mark.Heading[class*=" 2"]) { --larger: var(--heading-2); }
+.mark.Heading[class*=" 3"], .cm-content .row:has(.mark.Heading[class*=" 3"]) { --larger: var(--heading-3); }
+.mark.Heading[class*=" 4"], .cm-content .row:has(.mark.Heading[class*=" 4"]) { --larger: var(--heading-4); }
+.mark.Heading[class*=" 5"], .cm-content .row:has(.mark.Heading[class*=" 5"]) { --larger: var(--heading-5); }
+.mark.Heading[class*=" 6"], .cm-content .row:has(.mark.Heading[class*=" 6"]) { --larger: var(--heading-6); }
+.cm-content .row:has(.mark.Heading) > .slot:is(.reference, .math) { font-size: calc(var(--larger, 1) * 1em); }
+.cm-content .row:has(.mark.Heading) > .slot.reference { line-height: var(--heading-line); font-weight: var(--title-weight); }
+/* under the title of its page; in an answer, where it is deeper, in line with the blocks */
+.cm-content .row.Head { --left: calc(min(var(--depth), 1) * var(--first) + var(--depth) * var(--step)); color: var(--quiet); }
+.cm-content .row.Head::before { content: none; }
+.cm-content .row.Removed { text-decoration: line-through; color: var(--quiet); }
+/* a guide line under each block that has others under it, from its bullet down, left of theirs (guides.ts finds which one was pressed) */
+.cm-content :is(.row, .edge) {
+  --guides: repeating-linear-gradient(to var(--on), var(--guide-1) 0 var(--wide-1, var(--guide-wide)), transparent var(--wide-1, var(--guide-wide)) var(--step),
+    var(--guide-2) var(--step) calc(var(--step) + var(--wide-2, var(--guide-wide))), transparent calc(var(--step) + var(--wide-2, var(--guide-wide))) calc(2 * var(--step)),
+    var(--guide-3) calc(2 * var(--step)) calc(2 * var(--step) + var(--wide-3, var(--guide-wide))), transparent calc(2 * var(--step) + var(--wide-3, var(--guide-wide))) calc(3 * var(--step)),
+    var(--guide-4) calc(3 * var(--step)) calc(3 * var(--step) + var(--wide-4, var(--guide-wide))), transparent calc(3 * var(--step) + var(--wide-4, var(--guide-wide))) calc(4 * var(--step)),
+    var(--guide-5) calc(4 * var(--step)) calc(4 * var(--step) + var(--wide-5, var(--guide-wide))), transparent calc(4 * var(--step) + var(--wide-5, var(--guide-wide))) calc(5 * var(--step)),
+    var(--guide-6) calc(5 * var(--step)) calc(5 * var(--step) + var(--wide-6, var(--guide-wide))), transparent calc(5 * var(--step) + var(--wide-6, var(--guide-wide))) calc(6 * var(--step)));
+}
+.not-shown { margin-inline-start: 0.8em; font-size: 0.875em; color: var(--quiet); }
+/*
+ * What is painted behind the letters of a row, each once, so that they stand together: the line of its author, the bars of
+ * quotes, the edge of a box, the ground of a box, of code or of the block, and the shape of the selection: what is chosen keeps
+ * its own ground. Outside of the first and of the last line of such a thing (`starts`, `ends`) some room stays free: `--out`, and `--out-under`.
+ */
+.cm-content :is(.row, .edge) {
+  --top: calc(var(--over-it, 0px) + var(--out, 0px)); --tall: calc(100% - var(--top) - var(--under-it, 0px) - var(--out-under, 0px)); --wide: calc(100% - var(--left) - var(--beside, 0px));
+  background-repeat: no-repeat;
+  background-image: var(--way-down, none), var(--way-across, none), var(--by-line, none), var(--quotes, none), var(--edge, none), var(--ground, none), var(--shape, none), var(--guides-inside, none), var(--answer, none), var(--guides);
+  background-position: var(--begin) var(--way-at, 0px) top 0, var(--begin) var(--way-at, 0px) top var(--way-turns, 0px), var(--begin) calc(var(--left) - 0.4 * var(--letter)) top 0, var(--words-begin, left) calc(var(--start, 0px) + var(--bar, 0em)) top var(--top), var(--words-begin, left) var(--start, 0px) top var(--top),
+    var(--begin) var(--left) top var(--ground-at, var(--top)), var(--begin) var(--from, 0px) top 0, var(--begin) calc(var(--left) - var(--inner, 0) * var(--step) - var(--bullet-letters) * var(--letter)) top 0,
+    var(--begin) var(--frame, 0px) top var(--answer-at, 0px), var(--begin) calc(var(--first) - var(--bullet-letters) * var(--letter)) top 0;
+  background-size: var(--thread-wide) var(--way-long, 100%), var(--way-wide, 0px) var(--thread-wide), 2px 100%, max(0px, calc(var(--bars, 0) * var(--quote-in) - 1px)) var(--tall), 4px var(--tall), var(--wide) var(--ground-high, var(--tall)), calc(100% - var(--from, 0px)) var(--high, 100%), calc(var(--inner, 0) * var(--step)) 100%, calc(100% - var(--frame, 0px)) 100%, max(0px, calc(var(--lines, var(--depth)) * var(--step) - 1px)) 100%; /* not the whole of it: rounded up, it would show one line more */
+}
+/*
+ * The path to the cursor's row (thread.ts), or a turn at each row: from the guide line of the block over it, which is `--path` deep,
+ * to its bullet, in the middle of the first line. The guides of the blocks in the box of an answer are further in than those of the blocks round it.
+ */
+.cm-content .answer { --way-in: 1; }
+.cm-content .row.answer:not(.saying) { --in-box: calc(var(--left) - var(--depth) * var(--step) - var(--first)); }
+.cm-content .answer.in-row { --way-in: clamp(0, var(--path) - var(--under), 1); }
+[data-thread="Branches"] .cm-content .row[style*="--branch"] { --path: calc(var(--depth) - 1); }
+.cm-focused .cm-content .path, [data-thread="Branches"] .cm-content .row[style*="--branch"] { --way-at: calc(var(--first) - var(--bullet-letters) * var(--letter) + var(--path) * var(--step) + var(--way-in, 0) * var(--in-box, 0px)); }
+.cm-focused .cm-content .path { --way-down: linear-gradient(var(--thread-ink, var(--branch)) 0 0); }
+.cm-focused .cm-content .path.turns, [data-thread="Branches"] .cm-content .row[style*="--branch"]:not(.further) { --way-turns: calc(var(--sign-at, var(--over-it)) + (var(--text-line) * var(--letter) - var(--thread-wide)) / 2); --way-across: linear-gradient(var(--thread-ink, var(--branch)) 0 0); --way-wide: calc(var(--step) - 0.35 * var(--letter) + (1 - var(--way-in, 0)) * var(--in-box, 0px)); }
+.cm-focused .cm-content .path.turns { --way-long: calc(var(--way-turns) + var(--thread-wide)); }
+.cm-content .row.answer { --guides-inside: var(--guides); --answer: linear-gradient(to right, var(--frame-line, var(--line)) 1px, var(--side) 1px calc(100% - 1px), var(--frame-line, var(--line)) calc(100% - 1px)); }
+/* one shape round a selected block and all under it, from its bullet on */
+.cm-content .row.selected { --shape: linear-gradient(var(--chosen), var(--chosen)); --from: calc(var(--left) - (var(--depth) - var(--root)) * var(--step) - 1.5 * var(--letter)); }
+.cm-content .row.selected.last { --high: calc(100% - 2px); }
+/* somebody else's words: a thin line, and a name for which there is room beside the text, so that it moves nothing */
+.cm-content .row.signed { --by-line: linear-gradient(var(--by), var(--by)); --far: min(8em, 25%); }
+[data-authors="Ground"] .cm-content .row.signed { --by-line: none; }
+[data-authors="Ground"] .cm-content .row.signed:not(.ground, .said, .box, .code, .answer) { --ground: linear-gradient(color-mix(in srgb, var(--by) 14%, transparent) 0 0); }
+[data-authors="Hidden"] .cm-content .row.signed { --by-line: none; }
+[data-authors="Hidden"] .cm-content .row.named::after { content: none; }
+/* those below it have it for a screen reader alone, which reads one row after the other and sees no line */
+.cm-content .row.signed:not(.named, .further)::after { content: attr(data-author); position: absolute; top: 0; inset-inline-end: 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; pointer-events: none; }
+.cm-content .row.named::after { content: attr(data-author); position: absolute; top: 0; inset-inline-end: 0; max-width: min(8.5em, 22%); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.8em; line-height: calc(var(--text-line) * 1em / 0.8); color: var(--by); pointer-events: none; }
+
+/* what stands in a text beside plain lines. The ground begins where the text begins, so that the bullet stays outside */
+.cm-content .row:is(.quote, .box, .code, .said).starts { --out: 4px; }
+.cm-content .row:is(.quote, .box, .code, .said).ends { --out-under: 4px; }
+.cm-content .row.quote { --quotes: repeating-linear-gradient(to var(--words-on), var(--line) 0 3px, transparent 3px var(--quote-in)); color: var(--quiet); }
+.cm-content .row.quote.starts { --in-over: 2px; }
+.cm-content .row.quote.ends { --in-under: 2px; }
+.cm-content .row.ground { --ground: linear-gradient(var(--tint), var(--tint)); }
+.cm-content .row:is(.box, .said) { --ground: linear-gradient(var(--its-ground), var(--its-ground)); }
+/* what a block or a page says of itself: name and value, smaller and quieter, on a ground of their own */
+.cm-content .row.said { --its-ground: var(--raised); --in: calc(8em / 13.6); font-size: 0.85em; line-height: calc(var(--text-line) * 1em / 0.85); color: var(--quiet); }
+.cm-content .row.said.Head { --in: calc(8em / 14); font-size: 0.875em; line-height: calc(23em / 14); }
+.cm-content .row.said.Head.ends { --under-it: 0px; --out-under: 3px; }
+.cm-content .row.said.starts { --in-over: 4px; }
+.cm-content .row.said.ends { --in-under: 4px; }
+.mark.PropertyName { color: var(--link); font-weight: 500; }
+.mark.PageLink > .mark.PropertyName { color: inherit; }
+/* the ground of a block that says it: a little wider than its text, with round corners. Beside other grounds, or an author's name, it is one of the layers */
+.cm-content .row.ground:not(.said, .box, .code, .signed) { --ground: none; isolation: isolate; }
+.cm-content .row.ground:not(.said, .box, .code, .signed)::after { content: ""; position: absolute; z-index: -1; inset-block: 0; inset-inline: calc(var(--left) - 4px) var(--beside, -4px); background: var(--tint); pointer-events: none; }
+.cm-content .row.ground:not(.further)::after { top: 1px; border-radius: var(--round-chip) var(--round-chip) 0 0; }
+.cm-content .row.ground.end::after { bottom: 1px; border-bottom-left-radius: var(--round-chip); border-bottom-right-radius: var(--round-chip); }
+/* the corners of such a thing are round: there its ground is a box of its own behind the letters. It holds the author's name, too, if there is one */
+.cm-content .row:is(.box:not(.box-center, .box-verse), .code, .said):is(.starts, .ends) { --ground: none; --edge: none; isolation: isolate; }
+.cm-content .row:is(.box:not(.box-center, .box-verse), .code, .said):is(.starts, .ends)::after { content: ""; position: absolute; z-index: -1; box-sizing: border-box; inset-block: var(--top) calc(var(--under-it) + var(--out-under)); inset-inline: var(--left) 0; width: auto; height: auto; max-width: none; clip-path: none; border: 0 solid var(--line); background: var(--its-ground); pointer-events: none; }
+.cm-content .row:is(.box, .code).starts::after { border-top-left-radius: var(--round); border-top-right-radius: var(--round); }
+.cm-content .row:is(.box, .code).ends::after { border-bottom-left-radius: var(--round); border-bottom-right-radius: var(--round); }
+.cm-content .row.said.starts::after { border-top-left-radius: var(--round-chip); border-top-right-radius: var(--round-chip); }
+.cm-content .row.said.ends::after { border-bottom-left-radius: var(--round-chip); border-bottom-right-radius: var(--round-chip); }
+.cm-content .row.box:not(.box-center, .box-verse):is(.starts, .ends)::after { border-left: 4px solid var(--kind); }
+.cm-content .row.box[dir="rtl"]:not(.box-center, .box-verse):is(.starts, .ends)::after { border-width: 0 4px 0 0; border-right: 4px solid var(--kind); }
+.cm-content .row.code:is(.starts, .ends)::after { border-width: 0 1px !important; }
+.cm-content .row.code.starts::after { border-top-width: 1px !important; }
+.cm-content .row.code.ends::after { border-bottom-width: 1px !important; }
+.cm-content .row.signed.starts:is(.box, .code, .said)::after { content: attr(data-author); padding-inline-end: 0.5em; overflow: hidden; text-align: end; color: transparent; }
+.cm-content .row.signed.named.starts:is(.box, .code, .said)::after { color: var(--by); }
+.cm-content .row.box:not(.quote) { --edge: linear-gradient(var(--kind), var(--kind)); }
+.cm-content .row.box { --kind: var(--note); --its-ground: color-mix(in srgb, var(--kind) 10%, transparent); }
+.cm-content .row.box.starts { --out: 6px; --in-over: 8px; }
+.cm-content .row.box.ends { --out-under: 6px; --in-under: 8px; }
+.cm-content .row.box.box-tip { --kind: var(--tip); }
+.cm-content .row.box.box-important { --kind: var(--important); }
+.cm-content .row.box.box-warning { --kind: var(--warning); }
+.cm-content .row.box.box-caution { --kind: var(--harm); }
+.cm-content .row.box.box-example, .cm-content .row.box.box-pinned { --kind: var(--faint); }
+.cm-content .row.box.box-center { text-align: center; }
+.cm-content .row.box.box-center, .cm-content .row.box.box-verse { --kind: transparent; --ground: none; }
+.cm-content .row.box.starts:has(.box-name) { --in-under: 2px; }
+/* what only ends it is as high as the room under it, also where one writes in it */
+.cm-content .row.box.ends.fence:not(.starts) { --in-under: 0px; height: 8px; box-sizing: content-box; line-height: 8px; }
+.box-name { color: var(--kind); font-weight: 600; font-size: 0.9em; text-transform: uppercase; }
+.box-name::before { content: var(--of-kind, "📝"); margin-inline-end: 0.35em; }
+.cm-content .row.box:is(.box-example, .box-center, .box-verse) { --of-kind: ""; }
+.cm-content .row.box.box-tip { --of-kind: "💡"; }
+.cm-content .row.box.box-important { --of-kind: "☝️"; }
+.cm-content .row.box.box-warning { --of-kind: "🚨"; }
+.cm-content .row.box.box-caution { --of-kind: "🔥"; }
+.cm-content .row.box.box-pinned { --of-kind: "📌"; }
+/* the line that only ends or begins something; as high while one writes in it, or all below would jump */
+.cm-content .row.fence { line-height: 0.8; }
+.cm-content .row.fence:not(.code) .mark { font-size: 0.75em; }
+.cm-content .row.rule { --ground: linear-gradient(var(--line), var(--line)); --ground-at: 50%; --ground-high: 1px; }
+.cm-content .row.rule.written { --ground: none; }
+/* What is wider than its place and moved sideways: it fades (the colour here only has to be a whole one) at the end where there is more. Where all of it is seen there is nothing to scroll, and so no fading. */
+@property --more-before { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --more-behind { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@keyframes more { 0% { --more-before: 0px; --more-behind: 28px; } 4% { --more-before: 28px; } 96% { --more-behind: 28px; } 100% { --more-before: 28px; --more-behind: 0px; } }
+.sideways { overflow-x: auto; --to-end: right; mask-image: linear-gradient(to var(--to-end), transparent, var(--text) var(--more-before), var(--text) calc(100% - var(--more-behind)), transparent); animation: more linear; animation-timeline: scroll(self inline); }
+.sideways:dir(rtl) { --to-end: left; }
+/* its cells are as wide as their words, and wrap when there is no more room; what can't wrap scrolls */
+.cm-content .row.table { --in-over: var(--table-room); --in-under: var(--table-room); }
+.row.table table { width: 100%; border-collapse: collapse; font-size: var(--small); line-height: 26px; }
+/* the first is the head */
+.row.table tr:nth-child(odd):has(td) { background: var(--side); }
+.row.table :is(td, th) { padding: 6px 8px; text-align: start; vertical-align: top; white-space: pre-wrap; overflow-wrap: break-word; min-width: 1.5em; height: calc(var(--table-row) - 12px); }
+.row.table th { height: calc(var(--table-head) - 22px); padding-block: 10px; border-bottom: 2px solid var(--line); font-weight: 400; }
+.row.table .Left { text-align: left; }
+.row.table .Center { text-align: center; }
+.row.table .Right { text-align: right; }
+.instead.bullet { display: inline-block; min-width: var(--item-in); margin-inline-start: calc(-1 * var(--item-in)); color: var(--quiet); }
+.instead.check { cursor: pointer; }
+/* what a user's own macro becomes, if it has lines of its own */
+.becomes.lines { display: inline-block; max-width: 100%; vertical-align: top; }
+.becomes .line { padding-inline-start: var(--in, 0em); min-height: calc(var(--text-line) * 1em); }
+.becomes .line.quote { border-inline-start: 3px solid var(--faint); }
+.becomes .line:is(.box, .code) { --kind: var(--accent); background: var(--under); }
+.becomes .line.code { font-family: var(--code-font); font-size: 0.92em; }
+.becomes .line.fence { line-height: 0.8; min-height: 0.8em; }
+.becomes .line.rule { border-top: 1px solid var(--line); min-height: 0; margin: 0.8em 0; }
+.instead.check:not(.bullet) { margin-inline-end: 0.4em; }
+/* its letters are smaller, its depth is not */
+.cm-content .row.code { --its-ground: var(--code-ground); --ground: linear-gradient(to right, var(--line) 1px, var(--code-ground) 1px calc(100% - 1px), var(--line) calc(100% - 1px)); line-height: 1.5; }
+.cm-content .row.code::before { font-family: var(--text-font); }
+
+/* in a text read both ways a link, a tag and code are each read by themselves, with their own signs (look.ts) */
+.mark[dir] { unicode-bidi: isolate; }
+.slot.reference { unicode-bidi: plaintext; }
+.mark.Bold { font-weight: 700; }
+.mark.Italic { font-style: italic; }
+.mark.Strike { text-decoration: line-through; }
+.mark.Raised, .mark.Lowered, .mark.Footnote { font-size: 0.75em; line-height: 0; vertical-align: super; }
+.mark.Lowered { vertical-align: sub; }
+.mark.Footnote { color: var(--link); }
+.mark.Underline { text-decoration: underline; }
+.mark.Keys { padding: 0.05em 0.35em; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: var(--round-chip); background: var(--raised); font-size: 0.85em; }
+/* seen when one presses there, until the row is drawn anew */
+.mark.Cloze { border-bottom: 1px dashed var(--faint); }
+.mark.Cloze:not(.written, .open) { cursor: pointer; color: transparent; background: var(--raised); border-radius: var(--round-least); }
+.mark.Cloze:not(.written, .open) * { color: transparent; }
+.mark.Highlight { padding: 0 2px; border-radius: var(--round-word); background: var(--highlight); }
+/* the letters of one arrow stay together where a line ends; not `nowrap`: a blank typed there would be a hard one */
+.mark.Typed { white-space: pre; }
+/* what was sought and found on the page */
+.found, .row.table th.found { background: var(--found); color: var(--found-text); border-radius: var(--round-word); }
+.found.now, .row.table th.found.now { background: var(--found-now); outline: 1px solid var(--found-now); }
+.mark.Code, .cm-content .row.code { font-family: var(--code-font); font-size: 0.86em; }
+.mark.Code { padding: 1px 5px; border-radius: var(--round-chip); background: var(--code-ground); font-size: 0.88em; }
+.mark.Heading { font-family: var(--title-font); font-size: calc(var(--larger, 1) * 1em); font-weight: var(--title-weight); line-height: var(--heading-line); }
+.mark.Heading .mark.Bold { font-weight: 900; }
+.mark.PageLink, .mark.BlockLink, .mark.Address, .mark.Tag { color: var(--link); cursor: pointer; }
+.mark.Tag:not(.bare) { color: var(--tag); }
+/* on a ground of colour they stand out as they do on the page */
+.cm-content .row:is(.ground, .selected), .mark:is(.Colored, .Highlight) { --link: var(--link-on-colour); --weak-link: var(--weak-link-on-colour); --tag: var(--tag-on-colour); }
+/* a link without its signs still stands in its brackets, which are no text; with the icon of its page before them (missing.ts) */
+.bracket { color: var(--bracket); cursor: text; }
+.bracket.opens::before { content: "[["; }
+.bracket.closes::before { content: "]]"; }
+/* the editor puts a picture without width beside what it can't write in, and there a line may end: here the cursor never stands beside it, as then the signs themselves are there */
+.cm-content :is(.bracket + .cm-widgetBuffer, .cm-widgetBuffer:has(+ .bracket)) { position: absolute; }
+/* a page that is embedded there */
+.mark.embeds:not(.written) { padding-inline-start: 20px; background: var(--sheet) 0 50% / 14px 14px no-repeat; }
+.mark.embeds[dir="rtl"]:not(.written) { background-position: 100% 50%; }
+.cm-content .row.embed.begins { --bullet: var(--embed); }
+[data-embeds_shaded="true"] .cm-content .row.embed:not(.selected) { --shape: linear-gradient(var(--embed-ground) 0 0); --from: calc(var(--left) - 1.5 * var(--letter)); }
+/* from which page an embedded block is: beside its first line, as the name of an author */
+[data-embed_sources="true"] .cm-content .row[data-from]:not(.named) { --far: min(12em, 30%); }
+[data-embed_sources="true"] .cm-content .row[data-from]:not(.named)::after { content: attr(data-from); position: absolute; top: var(--over-it); inset-inline-end: 0; max-width: min(12.5em, 28%); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.8em; line-height: calc(var(--text-line) * 1em / 0.8); color: var(--quiet); pointer-events: none; }
+.mark.Address { border-bottom: var(--address-line); }
+.mark.BlockLink { color: inherit; padding-bottom: 3px; border-bottom: 1px solid var(--link); }
+/* a task: its box, its word, how much it matters, and its dates */
+.mark:is(.State, .Priority) { padding: 1px 6px; border-radius: var(--round-chip); vertical-align: 1px; background: var(--its-soft, none); color: var(--its); font-weight: var(--state-weight); font-size: calc(var(--state-size) * 1em); line-height: calc((var(--text-line) + 0.0625) / var(--state-size)); cursor: pointer; }
+.mark.State { letter-spacing: 0.03em; }
+/* as large in a heading as elsewhere */
+.mark.Heading :is(.State, .Priority), .mark.Heading:is(.State, .Priority) { font-size: calc(var(--state-size) * 1em / var(--larger, 1)); }
+.mark.Priority { padding-inline: 5px; }
+.Todo, .Priority.A { --its: var(--todo); --its-soft: var(--todo-soft); }
+.Doing, .Started, .Priority.B { --its: var(--doing); --its-soft: var(--doing-soft); }
+.Now, .Priority.C { --its: var(--now); --its-soft: var(--now-soft); }
+.Later { --its: var(--later); --its-soft: var(--later-soft); }
+.Waiting, .Wait, .InProgress { --its: var(--waiting); --its-soft: var(--waiting-soft); }
+.Done { --its: var(--done); --its-soft: var(--done-soft); }
+.Canceled, .Cancelled { --its: var(--canceled); --its-soft: var(--canceled-soft); }
+/* `contain`: it stands on the line by its lower edge, also where the sign for those who can't see it is in it */
+.tick { display: inline-block; contain: layout; position: relative; box-sizing: border-box; width: 14px; height: 14px; margin-inline-end: 6px; border: 1.5px solid var(--its, var(--faint)); border-radius: var(--round-least); vertical-align: -1px; cursor: pointer; font-size: 0; }
+.tick:not(.done):hover { background: var(--its-soft); }
+.tick.done { border: 0; background: var(--done); }
+.tick.done::after { content: ""; position: absolute; left: 4px; top: 1px; width: 3.5px; height: 7px; border: solid var(--back); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+/* a finger needs more than it sees */
+@media (pointer: coarse) { .tick::before { content: ""; position: absolute; inset: -6px -3px -6px -10px; } }
+.over, .finished { opacity: var(--finished); }
+.finished { text-decoration: line-through; }
+.date-chip { display: inline-flex; align-items: center; gap: 3px; margin-inline-start: 6px; padding: 0 7px; border-radius: var(--round-date); background: var(--raised); color: var(--quiet); font-size: calc(var(--date-size) * 1em); line-height: calc(var(--text-line) / var(--date-size)); white-space: nowrap; cursor: pointer; }
+.date-chip:hover { background: var(--side); }
+.date-chip.Deadline { color: var(--todo); }
+.date-chip::before { content: ""; width: 0.95em; height: 0.95em; background: currentColor; opacity: 0.7; -webkit-mask: var(--calendar) center / contain no-repeat; mask: var(--calendar) center / contain no-repeat; }
+/* a line that only has dates, which stand as chips behind the first one as long as nobody writes in the row */
+.cm-content .row.in-chips { height: 0; padding: 0; overflow: hidden; }
+.mark.Date { cursor: pointer; }
+.mark.written { cursor: text; }
+.mark.Sign, .mark.Bullet, .mark.Check, .mark.BoxName, .mark.Language, .mark.Property, .mark.Date { color: var(--quiet); }
+
+/* the parents of what one reads, over the upper edge */
+.pinned { position: absolute; top: 0; inset-inline-start: 0; z-index: 5; box-sizing: border-box; background: var(--back); box-shadow: 0 1px 0 var(--line); }
+.pinned:empty { display: none; }
+.drop-line { position: fixed; z-index: 8; height: 2px; margin-top: -1px; border-radius: var(--round-full); background: var(--accent); pointer-events: none; }
+.drop-line.reference { background: none; border-top: 2px dashed var(--accent); }
+.drop-word { position: fixed; z-index: 8; margin: 1.2em 0 0 1em; padding: 2px 8px; border-radius: var(--round); background: var(--raised); font-size: var(--small); white-space: nowrap; pointer-events: none; }
+.dragging, .dragging * { cursor: grabbing !important; }
+.dragging.nowhere, .dragging.nowhere * { cursor: not-allowed !important; }
+.pinned > button { display: block; box-sizing: border-box; width: 100%; height: calc(var(--text-line) * 1em); --left: calc((var(--first-letters) + var(--depth) * var(--step-letters)) * 1em); padding: 0 0 0 var(--left); overflow: hidden; text-align: var(--begin); text-overflow: ellipsis; white-space: nowrap; line-height: var(--text-line); color: var(--quiet); }
+.outline-right .pinned > button { padding: 0 var(--left) 0 0; }
+.pinned > button:hover { color: var(--text); }
+
+/* a box among the words; its height is the editor's */
+.slot { display: inline-block; max-width: 100%; overflow: hidden; vertical-align: top; cursor: default; }
+/* a reference is words among others, and wraps like them */
+.slot.reference { display: inline; overflow: visible; vertical-align: baseline; cursor: pointer; }
+/* one above a section */
+.above { overflow: hidden; cursor: default; -webkit-user-select: none; user-select: none; }
+
+/* what is offered takes what the words leave (a basis of 0: had it to shrink, the words would by a hair, and wrap), never a second line */
+.title { --sign: 22px; --after-words: 14px; --between: 8px; display: flex; align-items: center; box-sizing: border-box; padding: 20px 0 6px; font-family: var(--title-font); font-size: var(--title-size); line-height: var(--title-line); font-weight: var(--title-weight); }
+.title::before { --icon-room: 0.45em; font-size: 0.786em; }
+.title.day { font-size: var(--day-size); }
+.title.day::before { content: ""; display: inline-block; flex: none; width: var(--day-icon); height: 22px; margin-inline-end: var(--after-day); background: var(--faint); opacity: 0.6; -webkit-mask: var(--calendar) center / contain no-repeat; mask: var(--calendar) center / contain no-repeat; }
+/* of the page above it: a click here writes there */
+.space { height: calc(var(--above-line) + 1px + var(--below-line)); background: linear-gradient(var(--line), var(--line)) 0 var(--above-line) / 100% 1px no-repeat; }
+.space + .title { padding-top: 0; }
+/* beside the star and the menu; where a column is too narrow for that, the words come first, and no word is broken that has room */
+.title > .words { overflow-wrap: break-word; max-width: max(100% - var(--after-words) - 2 * var(--sign) - var(--between) - var(--before, 0px), min(100% - var(--before, 0px), 5em)); }
+.title.day { --after-day: calc(var(--day-icon) * 6 / 11); --before: calc(var(--day-icon) + var(--after-day)); }
+.title.day > .words { flex-shrink: 0; }
+.title.day > .of-title { flex-shrink: 1; min-width: 0; }
+.title > .words::before { content: attr(data-words); }
+/* small and apart from the words, so that nobody hits it who means a text */
+/* what can be done with the page, at the right, for who points at its title; what has happened to it is always seen */
+.title > .offer { padding: 3px 8px; border-radius: var(--round); font-family: var(--text-font); font-size: var(--fine); line-height: 15px; font-weight: 400; color: var(--quiet); transition: opacity 0.1s; flex: 1 1 0; min-width: 0; max-width: max-content; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.title > :not(.offer) + .offer { margin-inline-start: auto; }
+/* the star and the page's menu, right behind the title; they show on pointing, the star always where the page is a favorite */
+.title > .of-title { flex: none; width: var(--sign); height: var(--sign); margin-inline-start: var(--between); padding: 0; background: var(--faint); -webkit-mask: var(--more) center / 18px 18px no-repeat; mask: var(--more) center / 18px 18px no-repeat; transition: opacity 0.1s; }
+.title > .words + .of-title { margin-inline-start: var(--after-words); }
+.title > .star { -webkit-mask-image: var(--star-line); mask-image: var(--star-line); }
+.title > .star[aria-pressed="true"] { background: var(--star-on); -webkit-mask-image: var(--star-full); mask-image: var(--star-full); }
+@media (hover: hover) { .title:not(:hover, :focus-within) > :is(.offer:not(.sign), .of-title:not([aria-pressed="true"])) { opacity: 0; } }
+.title > .offer::before { content: attr(aria-label); }
+.title > .offer:hover { color: var(--text); background: var(--raised); }
+.title > .of-title:not([aria-pressed="true"]):hover { background: var(--quiet); }
+.title > .sign { border-radius: 1em; color: var(--accent); background: var(--raised); flex: none; }
+.only-read { padding: 0.6em 0 0; color: var(--quiet); }
+
+/* behind code or an address one points at */
+.copies { position: fixed; z-index: 6; display: grid; place-items: center; width: 21px; height: 21px; padding: 0; border: 1px solid var(--line); border-radius: var(--round-chip); background: var(--over); color: var(--quiet); font-size: var(--fine); line-height: 1; cursor: pointer; }
+.copies[hidden] { display: none; }
+.copies::before { content: ""; width: 12px; height: 12px; background: currentColor; -webkit-mask: var(--copy) center / contain no-repeat; mask: var(--copy) center / contain no-repeat; }
+.copies.done::before { content: "\2713" / ""; width: auto; background: none; -webkit-mask: none; mask: none; }
+.copies:hover { color: var(--text); }

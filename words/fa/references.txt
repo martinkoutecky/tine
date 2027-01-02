@@ -1,0 +1,77 @@
+# ارجاع‌های پیوندشده در پایین صفحه.
+
+# en: Linked References
+references.title = ارجاع‌های پیوندشده
+# en: 1 linked reference
+references.count.one = ۱ ارجاع پیوندشده
+# en: {n} linked references
+references.count.other = {n} ارجاع پیوندشده
+# en: Collapse what is on {page}
+references.fold = جمع کردن موارد {page}
+# en: Collapse all
+references.foldAll = جمع کردن همه
+# en: Expand all
+references.unfoldAll = گستردن همه
+# en: Show it with all that is under it
+references.open = نمایش همراه با همهٔ زیرمجموعه‌اش
+# en: Show the last one
+references.more.one = نمایش آخرین مورد
+# en: Show more ({n} left)
+references.more.other = نمایش بیشتر ({n} مورد دیگر)
+# en: Some pages are still being read.
+references.reading = برخی صفحه‌ها هنوز در حال خواندن‌اند.
+# en: 1 page could not be read.
+references.notRead.one = ۱ صفحه خوانده نشد.
+# en: {n} pages could not be read.
+references.notRead.other = {n} صفحه خوانده نشد.
+# en: This list could not be made.
+references.failed = ساخت این فهرست ناموفق بود.
+# en: Try again
+references.again = تلاش دوباره
+# en: Narrow
+references.narrow = فیلتر
+# en: Narrowed: {by}
+references.narrowed = فیلترشده: {by}
+# en: with {names}
+references.with = با {names}
+# en: without {names}
+references.without = بدون {names}
+
+# en: A page, a tag, a state or words
+filters.hint = صفحه، برچسب، وضعیت یا واژه
+# en: with {name}
+filters.with = با {name}
+# en: without {name}
+filters.without = بدون {name}
+# en: with the words "{words}"
+filters.words = دارای عبارت «{words}»
+# en: Entries with the words "{words}"
+filters.byWords = موارد دارای عبارت «{words}»
+# en: in 1 entry
+filters.entries.one = در ۱ مورد
+# en: in {n} entries
+filters.entries.other = در {n} مورد
+# en: Nothing else is named in these entries.
+filters.none = نام دیگری در این موارد نیامده است.
+# en: Choose once: only entries with it. Again: only those without. Once more: all.
+filters.foot = یک بار انتخاب: فقط موارد دارای آن. بار دوم: فقط بدون آن. بار سوم: همه.
+# en: Unlinked References
+unlinked.title = ارجاع‌های بدون پیوند
+# en: {n} before
+unlinked.before = پیش‌تر {n}
+# en: So many there were when this was open last; it may be otherwise now.
+unlinked.old = هنگام آخرین باز بودن این تعداد بود؛ شاید اکنون تغییر کرده باشد.
+# en: Nobody says its name without a link.
+unlinked.none = هیچ‌جا نام آن بدون پیوند نیامده است.
+# en: Whole blocks
+unlinked.whole = بلوک‌های کامل
+# en: Excerpts
+unlinked.excerpts = گزیده‌ها
+# en: Go there, with these words selected
+unlinked.go = رفتن به آنجا با انتخاب این واژه‌ها
+# en: further down ({n})
+unlinked.further = پایین‌تر ({n})
+# en: Make it a link
+unlinked.link.one = تبدیل به پیوند
+# en: Make {n} links
+unlinked.link.other = ساختن {n} پیوند

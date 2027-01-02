@@ -1,0 +1,6 @@
+{:preferred-workflow 7
+ :preferred-format :who-knows
+ :start-of-week "monday"
+ :journal/page-title-format "MM-dd"
+ :file/name-format :zebra
+ :hidden "not a list"}

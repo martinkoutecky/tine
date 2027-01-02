@@ -1,0 +1,57 @@
+# Take a piece along (chapter 15): copy or save blocks, a page, linked references or a query's answer.
+
+take.title = Take a piece along
+take.format = Format
+take.format.Text = Text
+take.format.Markdown = Markdown
+take.format.Org = Org
+take.format.Opml = OPML
+take.format.Html = HTML
+
+take.indent = Indent
+take.indent.Tab = Tabs
+take.indent.Two = 2 spaces
+take.indent.Four = 4 spaces
+take.indent.None = None
+
+take.depth = Depth
+take.depthAll = All
+take.blankLines = Empty lines between blocks
+take.dropBrackets = Drop link brackets
+take.dropEmphasis = Drop emphasis
+take.dropTags = Drop tags
+take.dropProperties = Drop property lines
+take.comments = Keep margin comments
+
+take.copy = Copy
+take.save = Save
+take.export = Export…
+take.copied = Copied to the clipboard.
+take.saved = Saved.
+take.saveFailed = Could not save the file here. Choose another place.
+take.absent = This piece is no longer in the graph.
+take.empty = Nothing to take with these choices.
+take.failed = Tine could not prepare this piece.
+take.preview = Preview
+
+# Markers placed in the exported text itself and shown as notes when something had to be cut short or left out.
+take.label.comment = Comment
+take.label.resolved = resolved
+take.label.cutShort = Cut short — too large
+take.label.missing = Missing reference
+take.label.cycle = Circular reference stopped
+take.label.queryNotRun = Query could not run
+take.label.largeBlock = Very large block kept as plain text
+take.label.notCounted = not counted: {n}
+take.label.cutQueries = Not all queries of a block were answered
+take.label.notRead = Some pages could not be read, so something may be missing
+
+take.note.CutSize = The piece was cut short because it exceeded the size limit.
+take.note.Cycle = A circular embed or block reference was stopped.
+take.note.MissingRef = One or more referenced or embedded items could not be found.
+take.note.LargeBlock = A block over 100 KB was kept as plain text without expanding markup.
+take.note.CutQueries = A block had more than 20 queries; only the first 20 were expanded.
+take.note.NotRead = Some pages could not be read, so something may be missing.
+take.note.Pictures = Pictures stay behind; only their names go along.
+take.note.folded.one = One row was collapsed; what stands under it goes along.
+take.note.folded.other = {n} rows were collapsed; what stands under them goes along.

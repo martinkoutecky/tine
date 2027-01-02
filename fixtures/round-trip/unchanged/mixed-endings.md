@@ -1,0 +1,3 @@
+- ends in LF
+- ends in CR LF
+- ends in LF again

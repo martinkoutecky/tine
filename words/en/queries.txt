@@ -1,0 +1,145 @@
+# Why a query is not run, by the names of `WhyNotRun`, and why a part of one is not, by those of `WhyLeftOut`
+# (crates/queries/src/lib.rs). The window and the command line say the same.
+
+query.OpenTasks = Open tasks
+query.AnyTask = Any task
+query.Priorities = A, B or C
+query.Dates = Convert to Tine query
+query.WithoutTransform = Run without its sort
+query.isWithoutTransform = It runs without the sort that Tine can't do.
+query.withTransform = As it is written
+query.mismatched.one = 1 value is of another kind and did not fit
+query.mismatched.other = {n} values are of another kind and did not fit
+
+queries.LeftOut.AsInLogseq = Not run, as in Logseq: {part}
+queries.LeftOut.AsksNothing = Nothing is chosen here, so it asks for nothing: {part}
+queries.LeftOut.SwitchedOff = Switched off: {part}
+queries.LeftOut.InGroups = The groups are left out here, and each result stands once: {part}
+queries.LeftOut.NotBuilt = Tine can't show this yet; the results are the same: {part}
+queries.NotRun.DoesNotFit = The query is not run, because this can't stand there: {part}
+queries.NotRun.NotBuilt = The query is not run, because Tine can't read this kind yet: {part}
+queries.NotRun.NotKnown = The query is not run, because Tine does not know this: {part}
+queries.NotRun.NotWhole = The query is not run, because something is missing or not closed here: {part}
+queries.NotRun.TooDeep = The query is not run, because it is nested too deeply here: {part}
+
+# A query where it stands: its head.
+query.title = Query
+query.rows.one = 1 row
+query.rows.other = {n} rows
+query.asOutline = As an outline
+query.lookOfTable = How the table looks
+query.count.one = 1 result
+query.count.other = {n} results
+query.empty = Add a condition with “Build query” or write one with “Edit”.
+query.edit = Edit
+query.fold = Collapse the results
+query.rename = Change the title
+query.sampled = {n} of {of} results, by chance
+query.look = How the answer looks
+query.inside.one = 1 more result inside
+query.inside.other = {n} more results inside
+query.nothing = Without: {field}
+query.foldGroup = Collapse {group}
+query.results = {n}
+query.show = Go to it
+query.answered = Go to where it is answered
+query.notHere = isn't answered in a list
+query.sortHere = Sort by {field}, only while you look
+query.sortedHere = Sorted only here: {field}, {way}
+query.notSorted = As before
+
+# What of a result is shown, and by what it is sorted, grouped and counted.
+field.Title = Text
+field.State = State
+field.Priority = Priority
+field.Scheduled = Scheduled
+field.Deadline = Deadline
+field.Due = Due
+field.Tags = Tags
+field.Page = Page
+
+# What is said of all values of a field; `{field}` and `{value}` stand behind it.
+total.of = {how} of {field}: {value}
+total.none = nothing to count
+total.count = Results: {n}
+total.leftOut.one = 1 value not counted
+total.leftOut.other = {n} values not counted
+total.Sum = Sum
+total.Average = Average
+total.Median = Median
+total.Min = Smallest
+total.Max = Largest
+total.Range = Range
+total.Stddev = Standard deviation
+total.Earliest = Earliest
+total.Latest = Latest
+total.Empty = Empty
+total.Filled = Filled
+total.Unique = Different
+total.Checked = Checked
+total.Unchecked = Unchecked
+
+# The small windows of its menu.
+look.field = Which field?
+look.noField = Type the name of a property.
+look.add = Add…
+look.up = Up
+look.down = Down
+look.remove = Take away
+look.sort = Sort the results
+look.sortYes = Sort
+look.sortNone = Not sorted: the results stand by page.
+look.ascending = ascending
+look.descending = descending
+look.highestFirst = highest first
+look.lowestFirst = lowest first
+look.columns = Columns of the table
+look.columnsYes = Show these columns
+look.removeAll = Remove all
+look.columnsNone = None is chosen: only what a result is called is shown.
+look.allColumns = All that the results have
+look.totals = Totals
+look.totalsYes = Show these totals
+look.totalsNone = There are none.
+look.count = Number of results
+look.group = Group by which field?
+look.noGroups = No groups
+look.pages = Pages beside the blocks
+look.onlyBlocks = Only what the query asks for
+look.pagesByName = Pages too, by their names
+look.pagesByText = Pages too, by their text
+look.pagesByEither = Pages too, by name or text
+look.sample = A handful by chance
+look.sampleText = So many results are drawn anew each time the page is opened. Empty: all are shown.
+look.sampleSize = How many
+look.sampleYes = Show so many
+
+# A search that is kept, in a tab.
+seek.title = Search: {words}
+seek.all = All of these words
+seek.any = Any of these words
+seek.phrase = Exactly this phrase
+seek.none = None of these words
+seek.query = Query
+seek.refine = Refine
+seek.asQuery = Go on as a query
+seek.asWords = Back to words
+seek.save = Save as a page…
+seek.saveAsk = Save this search as a page
+seek.saveText = The page holds the search as a query and stays up to date.
+seek.saveYes = Save
+seek.name = Name of the page
+seek.taken = There is a page {page} already, and it stays as it is. Take another name.
+seek.takenAlias = {name} is another name of {page} already. Take another one.
+seek.pagesBy = Pages
+seek.byName = by name
+seek.byText = by text
+seek.byEither = by either
+seek.noPages = none
+seek.ofPages = Pages
+seek.ofBlocks = Blocks
+seek.pages.one = 1 page
+seek.pages.other = {n} pages
+seek.blocks.one = 1 block
+seek.blocks.other = {n} blocks
+seek.keys = Enter opens in a new tab, Alt+Enter in this one, Ctrl+Enter in a tab behind.

@@ -1,0 +1,24 @@
+# 快速记录框（第 15 章）。
+
+# en: Quick capture
+capture.name = 快速记录
+# en: To {page}
+capture.to = 记入 {page}
+# en: Not there
+capture.notThere = 不记入此处
+# en: File
+capture.file = 记入
+# en: Filing…
+capture.files = 正在记入…
+# en: Close
+capture.close = 关闭
+# en: tine-next capture
+capture.key.command = tine-next capture
+# en: You can also give your system a key for this command:
+capture.key.None = 也可以在系统中为此命令设置快捷键：
+# en: Your system has given Tine this key.
+capture.key.Holds = 系统已将此快捷键交给 Tine。
+# en: Your system gives programs no such keys. Give it one for this command, in its settings for the keyboard:
+capture.key.Not = 系统不允许程序使用此类快捷键。请在系统的键盘设置中为此命令设置快捷键：
+# en: Your system has not given Tine this key ({why}). Give it one for this command, in its settings for the keyboard:
+capture.key.NotFor = 系统没有将此快捷键交给 Tine（{why}）。请在系统的键盘设置中为此命令设置快捷键：

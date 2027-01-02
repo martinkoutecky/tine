@@ -1,0 +1,14 @@
+# How long a task has taken, behind its first line, and the window with its single spans.
+
+worked.title = Time spent
+worked.spans = Time spent; click to see when
+worked.runs = Time spent, still running; click to see when
+worked.hours = {n} h
+worked.minutes = {n} min
+worked.from = From
+worked.to = To
+worked.still = still running
+worked.noTime = Write a time like 2026-07-07 14:30; the end can't be before the start.
+task.finish = Mark done
+task.open = Mark undone
+worked.noEnd = It has no end, so it doesn't count. Write one like 2026-07-07 14:30.

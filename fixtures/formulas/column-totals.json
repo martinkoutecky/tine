@@ -1,0 +1,135 @@
+[
+ {
+  "values": [
+   "3",
+   "4 h",
+   "x",
+   "",
+   "11"
+  ],
+  "function": "sum",
+  "result": 18
+ },
+ {
+  "values": [
+   "3",
+   "4 h",
+   "x",
+   "",
+   "11"
+  ],
+  "function": "average",
+  "result": 6
+ },
+ {
+  "values": [
+   "3",
+   "4 h",
+   "x",
+   "",
+   "11"
+  ],
+  "function": "median",
+  "result": 4
+ },
+ {
+  "values": [
+   "3",
+   "4 h",
+   "x",
+   "",
+   "11"
+  ],
+  "function": "min",
+  "result": 3
+ },
+ {
+  "values": [
+   "3",
+   "4 h",
+   "x",
+   "",
+   "11"
+  ],
+  "function": "max",
+  "result": 11
+ },
+ {
+  "values": [
+   "3",
+   "4 h",
+   "x",
+   "",
+   "11"
+  ],
+  "function": "range",
+  "result": 8
+ },
+ {
+  "values": [
+   "3",
+   "4 h",
+   "x",
+   "",
+   "11"
+  ],
+  "function": "empty",
+  "result": 1
+ },
+ {
+  "values": [
+   "3",
+   "4 h",
+   "x",
+   "",
+   "11"
+  ],
+  "function": "filled",
+  "result": 4
+ },
+ {
+  "values": [
+   "3",
+   "4 h",
+   "x",
+   "",
+   "11"
+  ],
+  "function": "unique",
+  "result": 4
+ },
+ {
+  "values": [
+   "true",
+   "Yes",
+   "x",
+   "[x]",
+   "DONE",
+   "checked",
+   "no",
+   "false"
+  ],
+  "function": "checked",
+  "result": 6
+ },
+ {
+  "values": [
+   "2026-12-01",
+   "2026-11-30",
+   "",
+   "2027-01-02"
+  ],
+  "function": "earliest",
+  "result": "2026-11-30"
+ },
+ {
+  "values": [
+   "2026-12-01",
+   "2026-11-30",
+   "",
+   "2027-01-02"
+  ],
+  "function": "latest",
+  "result": "2027-01-02"
+ }
+]

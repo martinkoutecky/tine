@@ -1,0 +1,5 @@
+.kept { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); width: min(40em, 90vw); box-sizing: border-box; max-height: 40%; overflow: auto; padding: 0.3em 1em; border-radius: var(--round) var(--round) 0 0; background: var(--raised); box-shadow: 0 0 10px var(--shadow); }
+.kept ul { list-style: none; margin: 0; padding: 0; }
+.kept li { margin: 0.8em 0; }
+.kept li button, .kept > button { margin-inline-end: 1em; }
+.kept pre { margin: 0.2em 0; white-space: pre-wrap; font: inherit; }

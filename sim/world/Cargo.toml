@@ -1,0 +1,16 @@
+[package]
+name = "sim-world"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "A simulated world of files: systems, power cuts, other programs. See src/lib.rs."
+
+[dependencies]
+calls = { path = "../../crates/calls" }
+corosensei = "0.3"
+libc = "0.2"
+memchr = "2"
+unicode-normalization = "0.1"
+
+[dev-dependencies]
+sim-signs.workspace = true

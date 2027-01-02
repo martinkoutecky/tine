@@ -1,0 +1,7 @@
+.list { overflow-y: auto; padding: 4px; }
+.list > [role="option"] { display: flex; align-items: center; gap: 1em; min-height: 32px; padding: 0 12px; border-radius: var(--round-line); cursor: pointer; font-size: var(--head-size); }
+.list > [role="option"] > :first-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.list > [aria-selected="true"] { background: var(--chosen); }
+.list .missing:of(name-line) { color: var(--quiet); }
+.list .note:of(name-line, offers, hits) { margin-inline-start: 8px; color: var(--quiet); font-size: var(--small); }
+.list mark { border-radius: var(--round-word); background: var(--highlight); color: inherit; }

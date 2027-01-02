@@ -1,0 +1,122 @@
+/*
+ * How Tine looks, in this one place: every colour, and each size and distance that makes the look or that two rules share.
+ * A name says what it is for, light and dark stand in one line; a theme changes these and nothing else. A colour in any other
+ * file under ui/src is refused (bin/walls). What differs from today's Tine, and why: design/26-look.md.
+ */
+@import "./themes.css";
+/* The letters of today's Tine: this very file; the Inter of Google's is one part in sixty narrower. */
+/* without the arrows that Inter itself draws for the plain signs ->, also in names and where they are to be left alone: what is drawn as an arrow the program decides */
+@font-face { font-family: "Inter Variable"; font-feature-settings: "calt" 0; font-weight: 100 900; font-display: swap; src: url("inter-ui/variable/InterVariable.woff2") format("woff2"); }
+@font-face { font-family: "Inter Variable"; font-feature-settings: "calt" 0; font-style: italic; font-weight: 100 900; font-display: swap; src: url("inter-ui/variable/InterVariable-Italic.woff2") format("woff2"); }
+/* Emoji as pictures that come with the program, the same on every system. Only what is a picture by itself or was made one in the
+   text: digits, arrows and ticks stay letters. What is newer than this font (Unicode 15) falls to the system's. */
+@font-face {
+  font-family: "Twemoji"; src: url("twemoji-colr-font/twemoji.woff2") format("woff2"); font-display: swap;
+  unicode-range: U+200D, U+231A-231B, U+2328, U+23E9-23F3, U+23F8-23FA, U+25FD-25FE, U+2600-2604, U+260E, U+2614-2615, U+2618, U+261D, U+2620, U+2622-2623, U+2626, U+262A, U+262E-262F, U+2638-263A, U+2648-2653, U+265F-2660, U+2663, U+2665-2666, U+2668, U+267B, U+267E-267F, U+2692-2697, U+2699, U+269B-269C, U+26A0-26A1, U+26AA-26AB, U+26B0-26B1, U+26BD-26BE, U+26C4-26C5, U+26C8, U+26CE-26CF, U+26D1, U+26D3-26D4, U+26E9-26EA, U+26F0-26F5, U+26F7-26FA, U+26FD, U+2702, U+2705, U+2708-270D, U+270F, U+2712, U+2728, U+2733-2734, U+2744, U+2747, U+274C, U+274E, U+2753-2755, U+2757, U+2763-2764, U+2795-2797, U+27B0, U+27BF, U+2B1B-2B1C, U+2B50, U+2B55, U+FE0F, U+1F004, U+1F0CF, U+1F18E, U+1F191-1F19A, U+1F1E6-1F1FF, U+1F201, U+1F21A, U+1F22F, U+1F232-1F236, U+1F238-1F23A, U+1F250-1F251, U+1F300-1FAFF, U+E0020-E007F;
+}
+:root { color-scheme: light dark; background: var(--back); }
+/* Weaker than any theme, which says some of these anew. The small picture of a theme in the settings has its colours by its name. */
+:where(:root, [data-colours="Tine"]) {
+  /* each has its value here alone. For what is in them places set: --icon --text-size --link --weak-link --tag --bullet */
+  /* grounds */
+  --back: light-dark(#fff, #1a1b1e); --side: light-dark(#f7f7f7, #25262b); --raised: light-dark(#eaeaea, #2f3035); --over: light-dark(#fff, #25262b);
+  --chosen: light-dark(#d9e8fb, #2f405a); --under: light-dark(#0000000d, #ffffff12); --shadow: light-dark(#0000002e, #00000080);
+  /* over the page behind a dialog */
+  --veil: #0000004d;
+  /* where a film of another site will stand; the wave of a recording is seen on light and on dark */
+  --screen: #19212c; --on-screen: white; --wave: #4a8fdc;
+  /* words, and lines between things */
+  --text: light-dark(#0f1419, #ecedf0); --quiet: light-dark(#5c5c5c, #a0a2a8); --faint: light-dark(#9b9b9b, #7a7c82); --line: light-dark(#e2e2e2, #34363c);
+  --link: light-dark(#1f6fd0, #6cb0ff); --accent: var(--link); --on-accent: var(--back); --accent-light: 0.49; --accent-dark: 0.73; --weak-link: light-dark(#3a669c, #83aad8); --tag: light-dark(#8a45c4, #cf92ec); --bracket: light-dark(#c8c8c8, #4f5055); --harm: light-dark(#b3261e, #ff8a80); --star: #ffac33; --star-on: #f5c518;
+  /* the words of tasks, on a ground of their own colour, 15 of 100 of it (`-soft`); the box before one has its colour too. They are today's Tine's, and in the light look some have less than 4.5 to 1 */
+  --soft: 15%; --todo: #e05252; --todo-soft: color-mix(in srgb, var(--todo) var(--soft), transparent); --doing: #e0901f; --doing-soft: color-mix(in srgb, var(--doing) var(--soft), transparent); --now: #3b82f6; --now-soft: color-mix(in srgb, var(--now) var(--soft), transparent); --later: #9b6fd4; --later-soft: color-mix(in srgb, var(--later) var(--soft), transparent);
+  --waiting: #c08bd0; --waiting-soft: color-mix(in srgb, var(--waiting) var(--soft), transparent); --done: #5fa37a; --done-soft: color-mix(in srgb, var(--done) var(--soft), transparent); --canceled: light-dark(#b8b8b8, #6f7177); --canceled-soft: color-mix(in srgb, var(--canceled) var(--soft), transparent);
+  --embed: color-mix(in srgb, var(--link) 35%, var(--bullet)); --embed-ground: var(--side); --missing-line: none; --address-line: 1px solid; --bullet: light-dark(#adadad, #6f7177); --ring-ink: light-dark(#00000014, #ffffff1a);
+  /* the line under an open block, by its level; then from the first again; `--guide`: of all, if he wants them alike. And the path along them */
+  --guide: light-dark(#0000001f, #ffffff26); --guide-wide: 1px; --thread-wide: calc(var(--own-thread_width, 2) * 1px);
+  --guide-1: light-dark(#4773bc8a, #79aaf18c); --guide-2: light-dark(#b684268a, #e3b75e8c); --guide-3: light-dark(#2e8e7f8a, #5cc6b78c);
+  --guide-4: light-dark(#bf5c508a, #f095888c); --guide-5: light-dark(#7f62b28a, #bc9fee8c); --guide-6: light-dark(#7198368a, #a5d16e8c);
+  /* letters on a ground that the text itself chose */
+  --on-light: #0f1419; --on-dark: #f0f0ee; --link-on-light: #1959a6; --link-on-dark: #9ecbff; --weak-link-on-light: #345c8c; --weak-link-on-dark: #b2cbe8; --tag-on-light: #753ba7; --tag-on-dark: #e1bbf4;
+  --link-on-colour: light-dark(var(--link-on-light), var(--link-on-dark)); --weak-link-on-colour: light-dark(var(--weak-link-on-light), var(--weak-link-on-dark)); --tag-on-colour: light-dark(var(--tag-on-light), var(--tag-on-dark));
+  --highlight: light-dark(#fef3ac, #5b5320);
+  --found: light-dark(#ffe08a, #6b5200); --found-now: light-dark(#ff9f43, #c96a00); --found-text: light-dark(#24262b, #fff);
+  /* over the page while one searches */
+  --shade: #00000047;
+  /* the dots by which a block's colour is chosen */
+  --dot-line: #00000026; --dot-yellow: #fbe69e; --dot-red: #f5a3a3; --dot-pink: #f3b0d4; --dot-green: #a6e3b4; --dot-blue: #a8c9f0; --dot-purple: #cdb4ee; --dot-gray: #d3d6da;
+  /* the kinds of boxes in a text, as today's Tine has them; the others have --harm or --faint */
+  --note: #3b82f6; --tip: #10b981; --important: #8b5cf6; --warning: #f59e0b;
+  /* a strip that says something about the whole view */
+  --warn-back: light-dark(#fff5d9, #3b321a); --warn-line: light-dark(#d9a73b, #9a7b2c);
+  /* Logseq's names for the colours of words */
+  --ls-highlight-color-yellow: light-dark(#fef3ac, #5c5117); --ls-highlight-color-red: light-dark(#fdc5c0, #6b2a26); --ls-highlight-color-pink: light-dark(#fbc6e2, #662a4b); --ls-highlight-color-green: light-dark(#bfeecb, #1f5130);
+  --ls-highlight-color-blue: light-dark(#bfdefc, #1f476e); --ls-highlight-color-purple: light-dark(#dccbfa, #46306f); --ls-highlight-color-gray: light-dark(#dcdee2, #43464d);
+  /* and for the grounds of whole blocks; in the dark the same */
+  --block-color-yellow: light-dark(#fdf4d3, var(--ls-highlight-color-yellow)); --block-color-red: light-dark(#fbdada, var(--ls-highlight-color-red)); --block-color-pink: light-dark(#fadfee, var(--ls-highlight-color-pink)); --block-color-green: light-dark(#dbf4e1, var(--ls-highlight-color-green));
+  --block-color-blue: light-dark(#dce9f9, var(--ls-highlight-color-blue)); --block-color-purple: light-dark(#ebe1f8, var(--ls-highlight-color-purple)); --block-color-gray: light-dark(#e9eaec, var(--ls-highlight-color-gray));
+  --code-ground: light-dark(#f1f1f1, #2a2b30);
+  /* code: today's Tine's colours, those of tasks and links; in the light look some have less than 4.5 to 1 */
+  --code-word: var(--later); --code-text: var(--done); --code-number: var(--doing); --code-name: var(--link); --code-type: var(--now); --code-note: var(--faint);
+  /* a picture seen large, dark in both; its chequers show where it is clear */
+  --large-back: #141414f5; --large-text: #eee; --large-under: #ffffff2e; --chequer: #fff; --chequer-other: #eee;
+
+  /* a small calendar, before the title of a day and in the chip of a date; whoever draws it gives it its colour */
+  --calendar: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3.5' y='5' width='17' height='16' rx='2'/%3E%3Cpath d='M3.5 10h17M8 2.8V7M16 2.8V7'/%3E%3C/svg%3E");
+
+  /* the same, as it stands beside the head of a list, and a funnel: only some of them */
+  --sheets: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M16 1H4a2 2 0 0 0-2 2v14h2V3h12V1zm3 4H8a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm0 16H8V7h11v14z'/%3E%3C/svg%3E");
+  --funnel: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 5h16l-6.2 7.1v5.4l-3.6 1.8v-7.2z'/%3E%3C/svg%3E");
+  /* a sheet: before the name of a page that is embedded there */
+  --sheet: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%239b9b9b'%3E%3Cpath d='M6 2h8.5L20 7.5V20a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm8 2v4h4z'/%3E%3C/svg%3E");
+  /* two sheets, one over the other: copy */
+  --copy: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2'%3E%3Crect x='9' y='9' width='11' height='11' rx='2'/%3E%3Cpath d='M5 15V5a2 2 0 0 1 2-2h10'/%3E%3C/svg%3E");
+  /* beside a title: a favorite or not, and the page's menu */
+  --star-line: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.6' stroke-linejoin='round'%3E%3Cpath d='M12 3.5l2.6 5.27 5.82.85-4.21 4.1.99 5.79L12 16.77l-5.2 2.73.99-5.79-4.21-4.1 5.82-.85z'/%3E%3C/svg%3E");
+  --star-full: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='%23000' stroke-width='1.6' stroke-linejoin='round'%3E%3Cpath d='M12 3.5l2.6 5.27 5.82.85-4.21 4.1.99 5.79L12 16.77l-5.2 2.73.99-5.79-4.21-4.1 5.82-.85z'/%3E%3C/svg%3E");
+  --more: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='5' cy='12' r='1.6'/%3E%3Ccircle cx='12' cy='12' r='1.6'/%3E%3Ccircle cx='19' cy='12' r='1.6'/%3E%3C/svg%3E");
+  /* a list that opens: the one picture with a colour of its own, a grey seen in both looks, as nothing can be laid over this kind of field */
+  --unfolds: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23888' stroke-width='1.5'/%3E%3C/svg%3E");
+  /* a cross: none of them */
+  --erased: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 12' fill='none' stroke='%23000' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 1h9.5v10H5L1 6zM7.5 4l4 4m0-4l-4 4'/%3E%3C/svg%3E");
+  --crossed: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 2.5l7 7m0-7l-7 7' stroke='%23000' stroke-width='1.2' stroke-linecap='round'/%3E%3C/svg%3E");
+  /* the small triangle of what folds */
+  --triangle: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2 4h8L6 8.4z'/%3E%3C/svg%3E");
+
+  /* letters */
+  /* of the frame, and of the text, of titles and of code: these three as he may have chosen them */
+  --text-font: "Twemoji", "Inter Variable", system-ui, sans-serif; --page-font: var(--text-font); --title-font: var(--page-font); --code-font: "MonoLisa", "Fira Code", "JetBrains Mono", ui-monospace, monospace;
+  --text-size: 16px; --text-line: 1.625;
+  /* of the frame, from below: a key or a number; a remark; a way above, "New group"; a field, a head of a list; most of it; the head of a side; the head of a dialog */
+  --tiny: 0.6875rem; --fine: 0.75rem; --aside: 0.78125rem; --less: 0.8125rem; --small: 0.875rem; --head-size: 0.9375rem; --large: 1.125rem;
+  --title-size: 1.75em; --day-size: var(--title-size); --day-icon: 22px; --title-line: 1.5; --title-weight: 600; --heading-1: 1.7; --heading-2: 1.4; --heading-3: 1.2; --heading-4: 1.1; --heading-5: 1; --heading-6: 0.9; --heading-line: 1.3;
+  --state-size: 0.74; --date-size: 0.82; --state-weight: 700; --finished: 0.5; --count: var(--faint); --less-seen: 0.7;
+  /* places. The next four count letters: a press on a row is reckoned with them too (glass/guides.ts). The text of an outermost block, each
+     deeper one, and so far before a text its bullet and the line under that; so far in stands what is in the box of an answer */
+  --first-letters: 2.5; --step-letters: 1.875; --bullet-letters: 0.875; --inside-letters: 0.8125;
+  /* before a text stands so far its bullet's sign, arrow and all; so far in begins a quotation, a box, the text of a list's point */
+  --sign-letters: 2.4; --quote-in: 1.0625em; --box-in: 1em; --item-in: 1.5em;
+  /* heights told before they are drawn (glass/sheet.ts): a row of a table, its head, the room over and under it; what stands over and under the box of an answer, of a page's and of a block's */
+  --table-row: 38px; --table-head: 48px; --table-room: 16px; --answer-over: 11px; --answer-under: 15px; --inner-answer-over: 8px; --inner-answer-under: 22px;
+  /* the text's column, in the middle; beside it at least so much. Above and under each block; from the last block of a day to the line, and from that to the next title */
+  --text-wide: calc(var(--own-width, 714) * 1px); --text-beside: 48px; --block-room: 3px; --above-line: 54px; --below-line: 23px;
+  /* corners: a button or a field; a marked word; a tick; a chip; that of a date; a line of a list; a box, a menu; what lies over the window; as round as it is high */
+  --round: 6px; --round-word: 2px; --round-least: 3px; --round-chip: 4px; --round-date: 10px; --round-line: 5px; --round-box: 8px; --round-window: 12px; --round-full: 999px;
+  --head: 48px; --button: 30px; --icon-bar: 18px; --icon: var(--icon-bar); --icon-place: 16px; --icon-small: 14px; --icon-tab: 13px; --icon-tiny: 12px; --icon-least: 10px; --place-high: 31px; --help: 34px;
+}
+/* The look chosen in the settings. Only here: for older engines the build turns light-dark() into variables that follow these rules, not a style set by the program. */
+:root[data-look="Light"] { color-scheme: light; }
+:root[data-look="Dark"] { color-scheme: dark; }
+/* What moves, moves only for the eye: nothing waits for it, and it holds still for who asks the system for less motion. */
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after { transition: none !important; animation: none !important; } }
+/* the colour of an author: only the row knows which */
+.signed { --by: hsl(var(--author) 45% 55%); }
+
+/* The page of a PDF is another document (pdf.html). Its paper follows the tone chosen for it, not the look. */
+:where(:root, [data-colours="Tine"]) {
+  --pdf-bg: light-dark(#e7e8ec, #1d1f23); --pdf-chrome: light-dark(#f6f6f7, #25282e); --pdf-border: light-dark(#dadce0, #383c45); --pdf-ink: light-dark(#1e2024, #e5e7eb);
+  --pdf-muted: light-dark(#5c616a, #9da3ae); --pdf-accent: light-dark(#2c62c4, #6ea1f5); --pdf-shadow: #00000038;
+  --pdf-paper: #fff; --pdf-paper-dark: #1a1a1a; --pdf-chosen: #2c62c457; --pdf-found: #ffe0668c; --pdf-found-now: #ff9100b8;
+  --pdf-layer: 100px; /* the letters one selects; each word is then made as large as it is */
+  --pdf-font: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}

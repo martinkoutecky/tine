@@ -1,0 +1,22 @@
+[
+ {
+  "when": "an automatic commit",
+  "message": "Tine: autosave"
+ },
+ {
+  "when": "the first commit of a graph",
+  "message": "Tine: initial graph"
+ },
+ {
+  "when": "page Old renamed to New",
+  "message": "Rename page \"Old\" to \"New\""
+ },
+ {
+  "when": "page Old merged into New",
+  "message": "Merge page \"Old\" into \"New\""
+ },
+ {
+  "when": "page Old deleted",
+  "message": "Delete page \"Old\""
+ }
+]

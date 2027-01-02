@@ -1,0 +1,29 @@
+.dialog form:has(> .of-older) { width: 76em; }
+.older-beside { display: flex; gap: 16px; height: 56vh; margin: 0 0 1em; }
+.older { flex: none; width: 15em; overflow-y: auto; margin: 0; padding: 0; list-style: none; }
+.older .day { position: sticky; top: 0; padding: 6px 8px 2px; background: var(--over); color: var(--quiet); font-size: var(--small); }
+.older button { display: flex; justify-content: space-between; align-items: baseline; gap: 1em; width: 100%; padding: 4px 8px; border-radius: var(--round); text-align: start; }
+.older button[aria-pressed="true"] { background: var(--chosen); }
+.older small { color: var(--quiet); white-space: nowrap; }
+.older span > small { display: block; }
+.older .saves { color: var(--quiet); font-size: var(--small); }
+.older-text { flex: 1; min-width: 0; overflow: auto; padding: 0 8px 8px; background: var(--raised); border-radius: var(--round); }
+.older-text > p { margin: 8px 0; }
+.compared { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); column-gap: 8px; font-size: var(--small); }
+.compared > * { display: contents; }
+.compared h3 { position: sticky; top: 0; margin: 0; padding: 8px 4px 4px; background: var(--raised); font-size: inherit; }
+.compared .line { padding: 1px 4px; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4; -webkit-user-select: text; user-select: text; }
+.compared > .then > * { grid-column: 1; }
+.compared > .now > * { grid-column: 3; }
+.compared .other { background: var(--under); }
+.compared mark { padding: 1px 0; border-radius: var(--round-least); color: inherit; background: color-mix(in srgb, var(--accent) 26%, transparent); }
+.compared > .then mark { background: color-mix(in srgb, var(--harm) 26%, transparent); }
+.compared > .then > .other { box-shadow: inset 3px 0 var(--harm); }
+.compared > .now > .other { box-shadow: inset 3px 0 var(--accent); }
+.compared .copy { grid-column: 2; align-self: start; color: var(--accent); }
+.compared .same { grid-column: 1 / -1; padding: 4px; color: var(--quiet); }
+.leads { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.leads > button { color: var(--accent); }
+.narrow:of(shell) .older-beside { flex-direction: column; height: 64vh; }
+.narrow:of(shell) .older { width: auto; max-height: 30%; }
+html[dir=rtl] .compared .line, html[dir=rtl] .compared .line * { direction: ltr; unicode-bidi: isolate; }

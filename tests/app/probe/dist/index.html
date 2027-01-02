@@ -1,0 +1,23 @@
+<!doctype html><meta charset="utf-8"><title>probe</title>
+<style>body{font:16px monospace;margin:8px}textarea,#ce{width:360px;height:60px;border:1px solid #888;display:block;margin:4px 0}
+#box{width:60px;height:30px;background:#ccc;position:absolute;left:400px;top:40px;user-select:none}#drop{width:80px;height:60px;border:1px dashed #000;position:absolute;left:400px;top:120px}</style>
+<textarea id="ta"></textarea>
+<div id="ce" contenteditable="true"></div>
+<button id="new">new window</button> <span id="status">loading</span>
+<div id="box">drag</div><div id="drop">here</div>
+<pre id="log"></pre>
+<script>
+const $ = id => document.getElementById(id), invoke = window.__TAURI__.core.invoke;
+const log = s => { $('log').textContent = ($('log').textContent + s + '\n').split('\n').slice(-12).join('\n'); };
+invoke('load', {name: 'note.md'}).then(t => { $('ta').value = t; $('status').textContent = 'ready'; });
+let saving = Promise.resolve();
+$('ta').addEventListener('input', () => { const text = $('ta').value; saving = saving.then(() => invoke('save', {name: 'note.md', text})); });
+$('new').addEventListener('click', () => invoke('open_window'));
+addEventListener('keydown', e => log(`keydown ${e.key} ${e.code}${e.ctrlKey ? ' ctrl' : ''}${e.shiftKey ? ' shift' : ''}${e.altKey ? ' alt' : ''} trusted=${e.isTrusted}`));
+addEventListener('paste', e => log(`paste ${JSON.stringify(e.clipboardData.getData('text/plain'))} trusted=${e.isTrusted}`));
+let drag = null;
+$('box').addEventListener('pointerdown', e => { drag = [e.clientX - $('box').offsetLeft, e.clientY - $('box').offsetTop]; $('box').setPointerCapture(e.pointerId); });
+$('box').addEventListener('pointermove', e => { if (drag) { $('box').style.left = e.clientX - drag[0] + 'px'; $('box').style.top = e.clientY - drag[1] + 'px'; } });
+$('box').addEventListener('pointerup', e => { if (!drag) return; drag = null; const d = $('drop').getBoundingClientRect();
+  log(e.clientX >= d.left && e.clientX <= d.right && e.clientY >= d.top && e.clientY <= d.bottom ? 'dropped' : 'let go'); });
+</script>

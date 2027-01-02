@@ -1,0 +1,584 @@
+//! A website (chapter 15, row 89): which pages are in it, and that no word of another one is, in whatever way it might get out.
+use crate::print::labels;
+use crate::small::{Small, clock};
+use facts::{AllOfIt, Attachment, Attachments, Drawn, NotPublished, Publication, Selected, Site, SiteWords};
+use page::{GivenId, Settings, Snapshot};
+use std::collections::{BTreeMap, BTreeSet};
+
+const ID: &str = "6a3f0c1e-9901-4c2b-9d5a-7e10b2c49901";
+const OPEN_ID: &str = "6a3f0c1e-9902-4c2b-9d5a-7e10b2c49902";
+
+/// Every file with what stands in it.
+type Files = BTreeMap<String, String>;
+
+struct There<'a>(&'a [&'a str]);
+
+impl Attachments for There<'_> {
+    fn of(&self, file: &str) -> Attachment {
+        match file {
+            _ if !self.0.contains(&file) => Attachment::Missing,
+            _ if file.ends_with(".svg") => Attachment::Drawn("data:image/svg+xml;base64,AAAA".into()),
+            _ => Attachment::Copied,
+        }
+    }
+}
+
+fn words() -> SiteWords {
+    SiteWords {
+        print: labels(),
+        favourites: "Favourites".into(),
+        journals: "Journals".into(),
+        pages: "All pages".into(),
+        links_back: "Links to this page".into(),
+        query: "Found by".into(),
+        too_large: "too large".into(),
+    }
+}
+
+fn settings(text: &str) -> Settings {
+    Settings::read(text).expect("it can be read")
+}
+
+fn of(graph: &Snapshot, selected: &Selected, comments: bool) -> Result<Publication, NotPublished> {
+    AllOfIt { graph, no_text: &BTreeSet::new() }.publication(selected, comments)
+}
+
+fn published(small: &Small) -> Publication {
+    of(&small.graph, &Selected::AsMarked, true).expect("something is public")
+}
+
+fn drawn(publication: &Publication, there: &[&str]) -> (Files, Drawn) {
+    let words = words();
+    let site = Site {
+        publication,
+        name: "My site",
+        clock: clock(),
+        words: &words,
+        comments: true,
+        query: None,
+        has_own_style: false,
+    };
+    let mut files = Files::new();
+    let drawn = site.draw(&There(there), &mut |way, text| {
+        assert!(files.insert(way.to_owned(), text).is_none(), "{way} came twice");
+        Ok::<(), ()>(())
+    });
+    (files, drawn.unwrap())
+}
+
+fn site(small: &Small) -> Files {
+    drawn(&published(small), &[]).0
+}
+
+/// As a browser or a search engine would read it: signs of HTML, of addresses and of scripts turned back, twice.
+fn decoded(text: &str) -> String {
+    let mut text = text.to_owned();
+    for _ in 0..2 {
+        for (sign, letter) in [("&quot;", "\""), ("&#39;", "'"), ("&lt;", "<"), ("&gt;", ">"), ("&amp;", "&")] {
+            text = text.replace(sign, letter);
+        }
+        let (mut bytes, mut at) = (Vec::new(), 0);
+        while at < text.len() {
+            let hex =
+                text.as_bytes()[at..].strip_prefix(b"%").and_then(|rest| std::str::from_utf8(rest.get(..2)?).ok());
+            match hex.and_then(|hex| u8::from_str_radix(hex, 16).ok()) {
+                Some(byte) => (bytes.push(byte), at += 3).1,
+                None => (bytes.push(text.as_bytes()[at]), at += 1).1,
+            }
+        }
+        text = String::from_utf8_lossy(&bytes).into_owned();
+    }
+    text
+}
+
+fn leaks(files: &Files, canary: &str) -> Vec<String> {
+    let has = |text: &str| decoded(text).to_lowercase().contains(canary) || text.to_lowercase().contains(canary);
+    files.iter().filter(|(way, text)| has(way) || has(text)).map(|(way, _)| way.clone()).collect()
+}
+
+/// One private word for each way out of a page that isn't published. The public page asks for all of them.
+#[test]
+fn no_word_of_a_private_page_gets_out() {
+    let ways: &[(&str, &str, &str)] = &[
+        // the name of the way, the public page's line, and what the private page `Hidden` says
+        ("text", "see [[Hidden]]", "- kanarek"),
+        ("embedded page", "{{embed [[Hidden]]}}", "- kanarek"),
+        ("embedded block", "{{embed ((ID))}}", "- kanarek\n  id:: ID"),
+        ("reference", "before ((ID)) after", "- kanarek\n  id:: ID"),
+        ("link to a block", "[words](((ID)))", "- kanarek\n  id:: ID"),
+        ("link back", "nothing", "- kanarek [[Open]]"),
+        ("link back under", "nothing", "- [[Open]]\n\t- kanarek"),
+        ("link back above", "nothing", "- kanarek\n\t- [[Open]]"),
+        ("link back by property", "nothing", "about:: [[Open]], kanarek"),
+        ("query", "{{query (task TODO)}}", "- TODO kanarek"),
+        ("query for the link", "{{query [[Open]]}}", "- kanarek [[Open]]"),
+        ("query table", "{{query (property price)}}\n  query-table:: true", "- kanarek\n  price:: 7777001"),
+        ("query of pages", "{{query (page-property kind)}}", "title:: kanarek\nkind:: x"),
+        ("query of a namespace", "{{query (namespace Hidden)}}", "- kanarek"),
+        ("alias", "see [[Other]]", "alias:: Other, kanarek"),
+        ("title", "see [[Hidden]]", "title:: kanarek"),
+        ("icon", "see [[Hidden]]", "icon:: kanarek"),
+        ("tag", "#Hidden", "tags:: kanarek"),
+        ("namespace", "{{namespace Hidden}}", "- kanarek"),
+        ("picture", "{{embed [[Hidden]]}}", "- ![](../assets/kanarek.png)"),
+        ("comment", "nothing", "- <!-- kanarek --> [[Open]]"),
+        ("value as read", "nothing", "- kanarek\n  id:: ID"),
+    ];
+    let mut out = Vec::new();
+    for (way, asks, says) in ways {
+        let (asks, says) = (asks.replace("ID", ID), says.replace("ID", ID));
+        for marking in ["", "public:: false\n"] {
+            let head =
+                if says.starts_with("- ") { format!("{marking}\n{says}\n") } else { format!("{marking}{says}\n") };
+            let mut open = format!("public:: true\n\n- {asks}\n");
+            if *way == "value as read" {
+                open = format!("public:: true\nof:: (({ID}))\n\n- a\n");
+            }
+            let private =
+                [("pages/Open.md", &*open), ("pages/Hidden.md", &*head), ("pages/Hidden___kanarek.md", "- a")];
+            let small = Small::of(&private);
+            out.extend(leaks(&site(&small), "kanarek").into_iter().map(|file| format!("{way}, `{marking}`: {file}")));
+        }
+    }
+    assert!(out.is_empty(), "{out:#?}");
+}
+
+#[test]
+fn nor_in_org() {
+    let ways: &[(&str, &str)] = &[
+        ("[[Hidden]]", "* kanarek"),
+        ("{{embed [[Hidden]]}}", "* kanarek"),
+        ("((ID))", "* kanarek\n:PROPERTIES:\n:id: ID\n:END:"),
+        ("{{embed ((ID))}}", "* kanarek\n:PROPERTIES:\n:id: ID\n:END:"),
+        ("a", "* kanarek [[Open]]"),
+        ("{{query (task TODO)}}", "* TODO kanarek"),
+        ("[[Other]]", "#+ALIAS: Other, kanarek"),
+        ("[[Hidden]]", "#+TITLE: kanarek"),
+    ];
+    for (asks, says) in ways {
+        let open = format!("#+PUBLIC: true\n\n* {}\n", asks.replace("ID", ID));
+        let small = Small::of(&[("pages/Open.org", &*open), ("pages/Hidden.org", &*says.replace("ID", ID))]);
+        assert_eq!(leaks(&site(&small), "kanarek"), Vec::<String>::new(), "{asks} | {says}");
+    }
+}
+
+/// Tine doesn't guess what somebody may have meant: it shows him what goes out, and on top what he may have meant to keep.
+#[test]
+fn what_is_no_mark_is_shown_before_it_goes() {
+    let doubtful = |file, text: &str| {
+        let small = Small::of(&[(file, text), ("pages/Z.md", "public:: true\n\n- z")]);
+        let publication = of(&small.graph, &Selected::All, true).unwrap();
+        assert_eq!(publication.pages.len(), 2, "{text:?}");
+        assert_eq!(published(&small).pages.len(), 1, "{text:?}");
+        publication.doubtful
+    };
+    for (file, text) in [
+        ("pages/A.md", "public: false\n\n- a"),
+        ("pages/A.md", "---\npublic: false\nwhat is this\n---\n- a"),
+        ("pages/A.md", "- a\n  public:: false"),
+        ("pages/A.md", "\u{200b}Public：：false\n\n- a"),
+        ("pages/A.org", "#+PROPERTY: public false\n\n* a"),
+    ] {
+        assert_eq!(doubtful(file, text), ["A"], "{text:?}");
+    }
+    for text in ["- a\n- public: false", "- of the republic, its publications", "- \u{fffd}"] {
+        assert!(doubtful("pages/A.md", text).is_empty(), "{text:?}");
+    }
+    let marked = Small::of(&[("pages/A.md", "public:: true\n\nPublic: overview\n\n- a")]);
+    assert!(published(&marked).doubtful.is_empty());
+}
+
+/// It asks the same of a name that leads nowhere and of one that is private, so nobody can tell which it is.
+#[test]
+fn a_private_name_is_as_one_under_which_nobody_has_written() {
+    let asks =
+        format!("public:: true\n\n- [[Hidden]] #Hidden (({ID})) {{{{embed [[Hidden]]}}}} {{{{query [[Hidden]]}}}}\n");
+    let with = Small::of(&[("pages/Open.md", &*asks), ("pages/Hidden.md", &format!("- a [[Open]]\n  id:: {ID}"))]);
+    let without = Small::of(&[("pages/Open.md", &*asks)]);
+    assert_eq!(site(&with), site(&without));
+}
+
+#[test]
+fn what_the_settings_say_of_others_stays_at_home() {
+    let set = settings(
+        r#"{:favorites ["Hidden kanarek" "Open"] :default-home {:page "Hidden kanarek"}
+            :hidden ["/kanarek"] :default-templates {:journals "kanarek"}}"#,
+    );
+    let small = Small::with(set, &[("pages/Open.md", "public:: true\n\n- a"), ("pages/Hidden kanarek.md", "- b")]);
+    let publication = published(&small);
+    assert_eq!((publication.favourites.len(), publication.home), (1, None));
+    assert_eq!(leaks(&drawn(&publication, &[]).0, "kanarek"), Vec::<String>::new());
+}
+
+#[test]
+fn what_was_hidden_since_the_start_is_not_published() {
+    let files = [("pages/Open.md", "public:: true\n\n- a [[Kanarek]]"), ("priv/Kanarek.md", "public:: true\n\n- b")];
+    let small = Small::with(settings("{:hidden [\"priv\"]}"), &files);
+    assert_eq!(published(&small).pages.len(), 1);
+}
+
+#[test]
+fn which_pages_are_public() {
+    let public = |config: &str, head: &str| {
+        let small = Small::with(settings(config), &[("pages/A.md", head), ("pages/Z.md", "public:: true\n\n- z")]);
+        published(&small).pages.iter().any(|(_, name)| name == "A")
+    };
+    const ALL: &str = "{:publishing/all-pages-public? true}";
+    for (head, marked, all) in [
+        ("public:: true\n\n- a", true, true),
+        ("Public:: TRUE\n\n- a", true, true),
+        ("- a", false, true),
+        ("public:: false\n\n- a", false, false),
+        // one that isn't `true` is enough
+        ("public:: true\npublic:: false\n\n- a", false, false),
+        ("public:: no\n\n- a", false, false),
+        ("public::\n\n- a", false, false),
+        ("- a\n  public:: false", false, true), // a property of the block
+        ("- a\n\t- b\n\t  public:: true", false, true),
+    ] {
+        assert_eq!((public("{}", head), public(ALL, head)), (marked, all), "{head:?}");
+    }
+    assert!(!public("{:publishing/all-pages-public? false}", "- a"));
+}
+
+#[test]
+fn nothing_is_published_where_one_cannot_tell() {
+    let why = |small: &Small| of(&small.graph, &Selected::All, true).map(|_| ()).unwrap_err();
+    let open = [("pages/Open.md", "public:: true\n\n- a")];
+    for (config, entry) in [
+        ("{:publishing/all-pages-public? maybe}", ":publishing/all-pages-public?"),
+        ("{:hidden \"/private\"}", ":hidden"),
+        ("{:hidden [private]}", ":hidden"),
+        // cut off, or two written into each other
+        ("", "config.edn"),
+        (" ; nothing\n", "config.edn"),
+        ("{:a 1}\n:hidden [\"/priv\"]}", "config.edn"),
+        ("{:a 1} {:hidden [\"/priv\"]}", "config.edn"),
+        ("{:hidden [\"/a\"] :hidden [\"/b\"]}", ":hidden"),
+    ] {
+        assert_eq!(why(&Small::with(settings(config), &open)), NotPublished::SettingUnclear(entry.into()), "{config}");
+    }
+    let mut small = Small::of(&open);
+    let page = small.page("pages/Open.md").unwrap().id;
+    small.graph.settings_broken = true;
+    assert_eq!(why(&small), NotPublished::SettingsBroken);
+    small.graph.settings_broken = false;
+    small.graph.not_read = vec![(page, "why".into())];
+    assert_eq!(why(&small), NotPublished::NotRead(vec!["Open".into()]));
+    small.graph.reading = true;
+    assert_eq!(why(&small), NotPublished::StillReading);
+
+    let small = Small::of(&[("pages/A.md", "- a"), ("pages/B.md", "public:: false\n\n- b")]);
+    let nothing = of(&small.graph, &Selected::AsMarked, true).unwrap_err();
+    assert_eq!(nothing, NotPublished::Nothing { private: 0 });
+    let named = Selected::These(small.graph.pages.iter().map(|p| p.id).collect::<BTreeSet<_>>());
+    let publication = of(&small.graph, &named, true).unwrap();
+    assert_eq!((publication.pages.len(), publication.private), (1, vec!["B".to_owned()]));
+}
+
+#[test]
+fn links_lead_from_page_to_page_and_back() {
+    let small = Small::with(
+        settings(r#"{:favorites ["Second"]}"#),
+        &[
+            (
+                "pages/First.md",
+                &format!("public:: true\n\n- to [[Second]], [[second|so]] and ((({OPEN_ID})))\n- (({OPEN_ID}))\n"),
+            ),
+            ("pages/Second.md", &format!("public:: true\n\n- hello\n  id:: {OPEN_ID}\n\t- under it\n")),
+            ("journals/2026_12_09.md", "public:: true\n\n- a day of [[First]]\n"),
+        ],
+    );
+    let files = site(&small);
+    let first = &files["pages/First.html"];
+    assert!(first.contains("href=\"../pages/Second.html\""), "{first}");
+    assert!(first.contains(&format!("href=\"../pages/Second.html#{OPEN_ID}\"")), "{first}");
+    assert!(first.contains("a day of"), "what links to it: {first}");
+    let second = &files["pages/Second.html"];
+    assert!(
+        second.contains(&format!("id=\"{OPEN_ID}\"")) && second.contains("href=\"../pages/First.html\""),
+        "{second}"
+    );
+    assert!(files["index.html"].contains("href=\"pages/Second.html\""));
+    assert!(files["journals.html"].contains("pages/") && files["pages.html"].contains("First"));
+    for (way, text) in &files {
+        assert!(text.contains("script-src 'none'") && !text.contains("<script"), "{way}");
+        assert!(!text.contains("href=\"/") && !text.contains("file:"), "{way}");
+        assert!(!text.contains("public"), "{way}: whoever reads it sees that");
+    }
+}
+
+#[test]
+fn each_page_has_a_file_of_its_own() {
+    let mut small = Small::of(&[]);
+    let names = ["a%2Fb", "A%2FB c", "a-b", "what%3F", "100%25", "con", "con%3A", "%2E%2E%2Fup", "ž%22x", "Ž%22y"];
+    for name in names {
+        small.write(&format!("pages/{name}.md"), "public:: true\n\n- x");
+    }
+    small.write("pages/deep/a-b.md", "public:: true\n\n- the second of this name");
+    let files = site(&small);
+    let pages: BTreeSet<String> =
+        files.keys().filter(|way| way.starts_with("pages/")).map(|way| way.to_lowercase()).collect();
+    assert_eq!(pages.len(), names.len() + 1, "{pages:#?}");
+    for way in &pages {
+        assert!(!way[6..].contains(['/', '?', '%', ':', '"', '\\']) && !way[6..].starts_with('.'), "{way}");
+    }
+    let mut linked = BTreeSet::new();
+    for href in files["pages.html"].split("href=\"pages/").skip(1) {
+        linked.insert(decoded(&format!("pages/{}", href.split('"').next().unwrap())).to_lowercase());
+    }
+    assert_eq!(linked, pages);
+}
+
+/// In which folder another file of the same name lies is no reader's business.
+#[test]
+fn two_pages_of_one_name_dont_tell_their_folders() {
+    let small = Small::of(&[("pages/a/X.md", "public:: true\n\n- 1"), ("pages/kanarek/X.md", "public:: true\n\n- 2")]);
+    let files = site(&small);
+    assert_eq!(files.keys().filter(|way| way.starts_with("pages/")).count(), 2);
+    assert_eq!(leaks(&files, "kanarek"), Vec::<String>::new());
+}
+
+#[test]
+fn files_beside_the_notes_go_along_if_a_page_shows_them() {
+    let small = Small::of(&[
+        (
+            "pages/A.md",
+            "public:: true\n\n- ![one](../assets/a.png) ![gone](../assets/gone.png)\n- ![](../assets/d.svg)\n- [paper](../assets/p.pdf) [bad](../assets/x.html) [up](../assets/../pages/B.md)",
+        ),
+        ("pages/B.md", "- ![](../assets/kanarek.png)"),
+    ]);
+    let there = ["assets/a.png", "assets/d.svg", "assets/p.pdf", "assets/x.html", "assets/kanarek.png"];
+    let (files, drawn) = drawn(&published(&small), &there);
+    let copied: Vec<&str> = drawn.attachments.iter().map(|(file, _)| file.as_str()).collect();
+    assert_eq!(copied, ["assets/a.png", "assets/p.pdf"]);
+    assert_eq!(drawn.missing, ["assets/gone.png"]);
+    let page = &files["pages/A.html"];
+    assert!(page.contains("src=\"../assets/a.png\"") && page.contains("src=\"data:image/svg+xml"), "{page}");
+    assert!(page.contains("href=\"../assets/p.pdf\"") && !page.contains("href=\"../assets/x.html"), "{page}");
+}
+
+/// Nothing that somebody wrote or pasted runs.
+#[test]
+fn nothing_runs() {
+    let small = Small::of(&[(
+        "pages/A.md",
+        "public:: true\nof:: [x](javascript:alert(1)) <script>a</script>\n\n- <script>alert(1)</script>\n- [x](javascript:alert(1))\n\
+         - <img src=x onerror=alert(1)>\n- ![\" onerror=\"alert(1)](../assets/a.png)\n- <iframe src=\"https://example.org\"></iframe>\n",
+    )]);
+    let (files, _) = drawn(&published(&small), &["assets/a.png"]);
+    for (way, text) in files {
+        for bad in ["<script", "<iframe", "href=\"javascript", "<img src=x", "\" onerror=\""] {
+            assert!(!text.contains(bad), "{way} has {bad}: {text}");
+        }
+    }
+}
+
+#[test]
+fn html_for_publishing_is_shown() {
+    let small = Small::of(&[
+        (
+            "pages/A.md",
+            "public:: true\n\n- before @@html: <kbd>K</kbd><script>x</script>@@ behind\n- <table>\n  <tr><td>cell</td></tr>\n  </table>\n",
+        ),
+        (
+            "pages/B.org",
+            "#+PUBLIC: true\n\n* a\n#+BEGIN_EXPORT html\n<svg viewBox=\"0 0 1 1\"><path d=\"M0 0\"/></svg>\n#+END_EXPORT\n* @@latex: no@@ b\n",
+        ),
+    ]);
+    let files = site(&small);
+    let (a, b) = (&files["pages/A.html"], &files["pages/B.html"]);
+    assert!(a.contains("<kbd>K</kbd>") && a.contains("<td>cell</td>") && !a.contains("@@"), "{a}");
+    assert!(b.contains("<svg viewbox=\"0 0 1 1\"><path d=\"M0 0\"></path></svg>") && !b.contains("latex"), "{b}");
+    assert!(!a.contains("&lt;table"), "{a}");
+}
+
+#[test]
+fn comments_stay_at_home_if_so_wished() {
+    let small = Small::of(&[("pages/A.md", "public:: true\n\n- a\n- kanarek\n  tine.quote:: b\n\t- kanarek too\n- c")]);
+    let with = of(&small.graph, &Selected::AsMarked, true).unwrap();
+    let without = of(&small.graph, &Selected::AsMarked, false).unwrap();
+    assert!(!leaks(&drawn(&with, &[]).0, "kanarek").is_empty());
+    assert_eq!(leaks(&drawn(&without, &[]).0, "kanarek"), Vec::<String>::new());
+}
+
+#[test]
+fn a_covered_word_can_be_uncovered() {
+    let small = Small::of(&[("pages/Open.md", "public:: true\n\n- the capital is {{cloze Prague}}\n")]);
+    let page = &site(&small)["pages/Open.html"];
+    assert!(page.contains("<span class=\"mark Cloze\" tabindex=\"0\">Prague</span>"), "{page}");
+}
+
+/// Whatever the settings name is looked up among the published pages alone: a private one of the same name takes nothing away.
+#[test]
+fn no_private_page_stands_before_a_published_one() {
+    let open = [
+        ("pages/Z.md", "public:: true\ntitle:: Home\n\n- welcome"),
+        ("pages/Y.md", &*format!("public:: true\n\n- y\n  id:: {ID}")),
+    ];
+    let private = [
+        ("pages/A.md", "public:: false\ntitle:: Home\n\n- kanarek"),
+        ("pages/Fav.md", "- kanarek\n- [[Y]]\n"),
+        ("pages/E.md", "public:: false\ntitle:: Fav\n\n- kanarek"),
+        ("pages/B.md", &*format!("public:: false\nalias:: Fav, Y\n\n- kanarek\n  id:: {ID}")),
+    ];
+    for config in [
+        r#"{:default-home {:page "Home"}}"#.to_owned(),
+        r#"{:favorites ["Home" "Y"]}"#.to_owned(),
+        format!(r#"{{:favorites ["(({ID}))"]}}"#),
+        r#"{:tine/favorites-page "Fav" :favorites ["Home"]}"#.to_owned(),
+    ] {
+        let all_of = |files: &[(&str, &str)]| {
+            let small = Small::with(settings(&config), files);
+            let all = of(&small.graph, &Selected::All, true).unwrap();
+            (site(&small), drawn(&all, &[]).0)
+        };
+        let without = all_of(&open);
+        for n in 1..1 << private.len() {
+            let some = private.iter().enumerate().filter(|(i, _)| n >> i & 1 == 1).map(|(_, file)| *file);
+            let all: Vec<_> = some.chain(open).collect();
+            let with = all_of(&all);
+            assert!(with.0 == without.0, "{config}, {n:b}");
+            // `Fav` isn't marked: it goes with all the others, if it isn't how he has arranged Tine
+            let is_arrangement = config.contains("favorites-page");
+            assert!(with.1 == without.1 || n & 2 == 2 && !is_arrangement, "{config}, {n:b}");
+        }
+    }
+}
+
+/// By a name, or the `id::` of a query.
+#[test]
+fn what_he_names_is_looked_for_among_what_may_be_published() {
+    let open = format!("public:: true\ntitle:: Home\n\n- {{{{query [[a]]}}}}\n  id:: {ID}");
+    let private = format!("public:: false\ntitle:: Home\n\n- {{{{query [[kanarek]]}}}}\n  id:: {ID}");
+    let named = |files: &[(&str, &str)]| {
+        let small = Small::of(files);
+        let all = AllOfIt { graph: &small.graph, no_text: &BTreeSet::new() };
+        let file = |page| small.graph.pages.get(page).unwrap().file.clone().unwrap();
+        let query = all.query_at(&GivenId::of(ID)).unwrap().unwrap().unwrap();
+        (file(all.page_named("Home").unwrap().unwrap()), file(query.page), query.name, query.query.text)
+    };
+    let without = named(&[("pages/Z.md", &open)]);
+    assert_eq!(without.2.as_deref(), Some("Home"));
+    assert_eq!(named(&[("pages/A.md", &private), ("pages/Z.md", &open)]), without);
+    // a private one is found if there is no other, and without its name; that it is private is said when it comes to publishing
+    assert_eq!(named(&[("pages/A.md", &private)]).2, None);
+}
+
+/// Resilio's copies have no date, so only the page beside it tells.
+#[test]
+fn a_copy_from_a_sync_service_is_not_published() {
+    let copy = ("pages/Diary.Conflict.md", "public:: true\n\n- kanarek");
+    let small = Small::of(&[copy, ("pages/Diary.md", "public:: false\n\n- a"), ("pages/Z.md", "public:: true\n\n- z")]);
+    let not = of(&small.graph, &Selected::AsMarked, true).map(|p| p.pages);
+    assert_eq!(format!("{not:?}"), r#"Err(Copies(["Diary.Conflict"]))"#);
+    assert_eq!(published(&Small::of(&[copy])).pages.len(), 1, "a page of this name");
+    // and what the refusal advises helps
+    let other = ("pages/Diary.md", "public:: true\n\n- a");
+    for mended in [("pages/Diary.Conflict.md", "public:: false\n\n- kanarek"), ("pages/Diary old.md", copy.1)] {
+        assert!(of(&Small::of(&[mended, other]).graph, &Selected::AsMarked, true).is_ok(), "{mended:?}");
+    }
+}
+
+/// Its answer may be what he who reads is to find himself.
+#[test]
+fn what_is_folded_comes_folded_and_can_be_opened() {
+    let small = Small::of(&[
+        (
+            "pages/A.md",
+            "public:: true\n\n- question\n  collapsed:: true\n\t- answer\n\t  collapsed:: true\n\t\t- deeper [[B]]\n\t- second\n- after\n- alone\n  collapsed:: true\n- {{query (task TODO)}}\n  collapsed:: true\n- last",
+        ),
+        ("pages/B.md", "public:: true\n\n- {{embed [[A]]}}\n- TODO x\n  collapsed:: true\n\t- [[A]]"),
+    ]);
+    let files = site(&small);
+    for way in ["pages/A.html", "pages/B.html"] {
+        let text = &files[way];
+        assert_eq!(text.matches("<details").count(), text.matches("</details>").count(), "{way}");
+        assert!(!text.contains("<details class=\"fold\" open"), "{text}");
+    }
+    let page = files["pages/A.html"].split("links-back").next().unwrap();
+    let depth = |words: &str| {
+        let before = &page[..page.find(words).unwrap_or_else(|| panic!("{words}: {page}"))];
+        before.matches("<details").count() - before.matches("</details>").count()
+    };
+    assert_eq!(["question", "answer", "deeper", "second", "after", "alone", "last"].map(depth), [1, 2, 2, 1, 0, 0, 0]);
+    // what is folded stands in the line that opens it
+    for line in ["question", "print-query-head"] {
+        let before = &page[..page.find(line).unwrap()];
+        assert!(before.rfind("<summary>") > before.rfind("</summary>"), "{line}: {page}");
+    }
+}
+
+#[test]
+fn readers_see_the_query_if_so_wished() {
+    let small = Small::of(&[("pages/A.md", "public:: true\n\n- a"), ("pages/B.md", "public:: true\n\n- b")]);
+    let (publication, words) = (published(&small), words());
+    let mut site = Site {
+        publication: &publication,
+        name: "s",
+        clock: clock(),
+        words: &words,
+        comments: true,
+        query: None,
+        has_own_style: false,
+    };
+    for (query, holds) in [(None, 0), (Some("(and [[A]] <b>)"), 1)] {
+        site.query = query;
+        let mut found = vec![];
+        let put = &mut |way: &str, text: String| {
+            found.extend(text.contains("(and [[A]] &lt;b&gt;)").then(|| way.to_owned()));
+            Ok::<(), ()>(())
+        };
+        site.draw(&There(&[]), put).unwrap();
+        assert_eq!(found, vec!["index.html"; holds]);
+    }
+}
+
+#[test]
+fn a_date_looks_as_in_the_window() {
+    let page =
+        &site(&Small::of(&[("pages/A.md", "public:: true\n\n- TODO a\n  DEADLINE: <2027-02-22 Mon>")]))["pages/A.html"];
+    assert!(page.contains("date-chip Deadline") && page.contains(">2027-02-22 Mon<"), "{page}");
+}
+
+/// `LARGE=FOLDER cargo test --release -p facts --test facts -- --ignored --nocapture a_large_site`
+#[test]
+#[ignore = "a measurement"]
+fn a_large_site() {
+    let top = std::path::PathBuf::from(std::env::var("LARGE").expect("LARGE: the folder of a graph"));
+    let mut files = vec![];
+    for folder in ["pages", "journals"] {
+        for file in std::fs::read_dir(top.join(folder)).unwrap() {
+            let name = file.unwrap().file_name().into_string().unwrap();
+            files.push((format!("{folder}/{name}"), std::fs::read_to_string(top.join(folder).join(&name)).unwrap()));
+        }
+    }
+    let files: Vec<_> = files.iter().map(|(way, text)| (way.as_str(), text.as_str())).collect();
+    let small = Small::of(&files);
+    let mut since = std::time::Instant::now();
+    let mut took =
+        |what: &str| println!("{what}: {:?}", std::mem::replace(&mut since, std::time::Instant::now()).elapsed());
+    let publication = of(&small.graph, &Selected::All, true).unwrap();
+    took("chosen");
+    let words = words();
+    let site = Site {
+        publication: &publication,
+        name: "My site",
+        clock: clock(),
+        words: &words,
+        comments: true,
+        query: None,
+        has_own_style: false,
+    };
+    let (mut all, mut slowest) = (0, (std::time::Duration::ZERO, 0, String::new()));
+    let mut before = std::time::Instant::now();
+    site.draw(&There(&[]), &mut |way, text| {
+        all += text.len();
+        slowest = slowest.clone().max((before.elapsed(), text.len(), way.to_owned()));
+        before = std::time::Instant::now();
+        Ok::<(), ()>(())
+    })
+    .unwrap();
+    took("drawn");
+    println!("{} MB; the slowest: {slowest:?}", all >> 20);
+}

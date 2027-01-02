@@ -1,0 +1,482 @@
+# 设置（第 18 章）。
+
+# en: Enter in the box for captures
+setting.captureEnter = 快速记录框中的 Enter 键
+# en: Another key and a button always file.
+setting.captureEnter.about = 始终可以用另一个快捷键或按钮记入。
+# en: A new block
+setting.captureEnter.block = 新建块
+# en: File at once
+setting.captureEnter.file = 立即记入
+# en: Key for a capture from any program
+setting.captureKey = 在任何程序中快速记录的快捷键
+# en: For example Ctrl+Shift+N. Your system may ask you first.
+setting.captureKey.about = 例如 Ctrl+Shift+N。系统可能会先询问您。
+# en: Keep the box for captures ready
+setting.captureReady = 让快速记录框随时待命
+# en: It then opens at once, and Tine needs more memory.
+setting.captureReady.about = 这样会立即打开，但 Tine 会占用更多内存。
+# en: Settings
+settings.name = 设置
+# en: Close the settings
+settings.close = 关闭设置
+# en: Advanced
+settings.seldom = 高级
+# en: Now the page “{page}” says it instead: open it
+settings.saidBy = 现在由页面“{page}”决定：打开该页面
+# en: Goes with the graph, to Logseq too.
+settings.graph = 随图谱同步，Logseq 也会使用。
+# en: Unless said otherwise, on this device only.
+settings.scope = 除非另有说明，仅对本设备生效。
+# en: Folder of this graph
+settings.folder = 此图谱的文件夹
+# en: Show in folder
+settings.showFolder = 在文件夹中显示
+# en: Open another graph…
+settings.otherGraph = 打开另一个图谱 …
+# en: Search
+settings.ofSearch = 搜索
+# en: Tine Next {version}
+settings.version = Tine Next {version}
+# en: Choose a page…
+settings.noPage = 选择页面…
+# en: Choose a template…
+settings.noTemplate = 选择模板…
+# en: Use no page
+settings.takePageAway = 清除页面
+# en: Use no template
+settings.takeTemplateAway = 清除模板
+# en: {sign} stands for nothing. There are <name>, <date> and <time>. Until this is put right, files are called as before.
+settings.unknownSign = {sign} 不代表任何内容。可用标记为 <name>、<date> 和 <time>。修正前文件名仍按原规则命名。
+# en: There is no template of this name.
+settings.templateMissing = 不存在此名称的模板。
+
+
+# en: Accents count in search
+setting.accents = 搜索时区分重音符号
+# en: Looking for "resume" does not find "résumé".
+setting.accents.about = 搜索 "resume" 时不匹配 "résumé"。
+# en: Arrows and dashes
+setting.arrows = 箭头与破折号
+# en: What becomes of -> and -- in running text.
+setting.arrows.about = 正文中输入的 -> 和 -- 的显示方式。
+# en: Left as they are typed
+setting.arrows.LeftAlone = 保持原样
+# en: Shown as real signs, the file keeps the plain ones
+setting.arrows.Shown = 显示为符号，文件保留原字符
+# en: Turned into real signs as you type
+setting.arrows.Turned = 输入时直接转为符号
+# en: So many backups are kept
+setting.backups = 保留备份数量
+# en: Tine copies your notes when you open a graph and once a day. When there are more, the oldest go, but the last one of each day stays longer.
+setting.backups.about = Tine 在打开图谱时和每天自动备份笔记。超出数量时删除最早的，但每日最后一份会保留更久。
+# en: 5
+setting.backups.5 = 5
+# en: 10
+setting.backups.10 = 10
+# en: 30
+setting.backups.30 = 30
+# en: 100
+setting.backups.100 = 100
+# en: A space after a picked link
+setting.blank = 选定链接后自动加空格
+# en: After you have chosen a page or a block from the list you can write on at once.
+setting.blank.about = 从列表选择页面或块链接后可直接继续输入。
+# en: Seconds in time records
+setting.clockSeconds = 计时精确到秒
+# en: A task's time is recorded to the second, else to the minute.
+setting.clockSeconds.about = 任务用时记录到秒；关闭则记录到分钟。
+# en: Unfinished tasks are fetched from the last
+setting.carriesFrom = 带入未完成任务的范围
+# en: When you fetch them to today, from its title or its menu.
+setting.carriesFrom.about = 从今天标题旁或菜单带入未完成任务时的回溯天数。
+# en: day with notes
+setting.carriesFrom.0 = 最近有笔记的一天
+# en: 2 days
+setting.carriesFrom.2 = 2 天
+# en: 3 days
+setting.carriesFrom.3 = 3 天
+# en: 7 days
+setting.carriesFrom.7 = 7 天
+# en: 14 days
+setting.carriesFrom.14 = 14 天
+# en: 31 days
+setting.carriesFrom.31 = 31 天
+# en: Carried tasks get a heading
+setting.carriesHeading = 为带入的任务添加标题
+# en: "Carried over", at the end of today.
+setting.carriesHeading.about = 在今天末尾以“Carried over”标题归类。
+# en: Carried tasks bring their outline along
+setting.carriesOutline = 带入任务时保留上级大纲
+# en: The blocks a task stands under. Without them it comes alone, with what stands under it.
+setting.carriesOutline.about = 连同任务所在的上级块一并带入；关闭则只带入任务及其子块。
+# en: How days are called
+setting.dayTitle = 日期的写法
+# en: In titles and in new links; no file is changed. Links to days that you wrote like [[Dec 31st, 2026]] or [[2026-12-31]] always find their day, others only while days are called that way.
+setting.dayTitle.about = 用于标题和新链接，不会更改任何文件。写成 [[Dec 31st, 2026]] 或 [[2026-12-31]] 的链接始终指向对应日期；其他写法只在日期采用该写法时有效。
+# en: Each day begins with
+setting.dayTemplate = 每日默认模板
+# en: A template that today gets once: a block that you made a template by the command of that name.
+setting.dayTemplate.about = 每天自动插入一次的模板（通过“设为模板”命令创建的块）。
+# en: Enter makes new blocks in document mode too
+setting.documentEnter = 文档模式下按 Enter 也新建块
+# en: Otherwise it makes a new line there, and Shift+Enter a new block.
+setting.documentEnter.about = 关闭时按 Enter 换行，按 Shift+Enter 新建块。
+# en: Document mode
+setting.documentMode = 文档模式
+# en: Without bullets, for writing a longer text.
+setting.documentMode.about = 隐藏项目符号，适合撰写较长文本。
+# en: Undo only on the page I am on
+setting.undoesHere = 仅撤销当前页面的操作
+# en: Undo and Redo pass over what you did on other pages. Otherwise they take your changes in the order you made them, wherever that was.
+setting.undoesHere.about = 撤销和重做会跳过你在其他页面上的操作。关闭时，无论操作在哪里进行，都按先后顺序撤销。
+# en: For a half-typed name Enter takes
+setting.enter = 补全未输完的名称时按 Enter 选用
+# en: While the list of pages is open under what you type.
+setting.enter.about = 在输入时弹出的页面补全列表中生效。
+# en: What you have typed
+setting.enter.own = 当前输入的文字
+# en: The best page there is
+setting.enter.page = 最匹配的已有页面
+# en: New files are called
+setting.fileNames = 新附件命名方式
+# en: Files you add to your notes keep their name: <name>. With <date> and <time> in it, a new one is called by when it came.
+setting.fileNames.about = 加入笔记的文件默认保留原名：<name>。加入 <date> 和 <time> 可按加入时间命名。
+# en: What you choose often comes first
+setting.habits = 优先显示常用页面
+# en: Among page names that fit equally well. Switching it off also forgets what you chose.
+setting.habits.about = 在匹配度相同时将常选页面排在前面。关闭后同时清除记录。
+# en: Home page
+setting.home = 首页
+# en: Tine opens with this page instead of the journals.
+setting.home.about = 打开 Tine 时显示此页面，而非日志。
+# en: New pages are written in
+setting.kind = 新建页面格式
+# en: Pages that are there stay as they are.
+setting.kind.about = 已有页面保持原有格式不变。
+# en: Markdown
+setting.kind.Markdown = Markdown
+# en: Org
+setting.kind.Org = Org
+# en: Language
+setting.language = 语言
+# en: Menus, settings, commands and messages in English, Simplified Chinese or Persian. Your files stay as they are.
+setting.language.about = 菜单、设置、命令和提示的语言。笔记文件中的内容保持不变。
+# en: As the system
+setting.language.AsTheSystem = 跟随系统
+# en: English
+setting.language.English = English
+# en: 简体中文
+setting.language.Chinese = 简体中文
+# en: فارسی
+setting.language.Persian = فارسی
+# en: Bullets and indentation
+setting.outlineSide = 项目符号和缩进
+# en: The side of the notes on which they stand.
+setting.outlineSide.about = 它们位于笔记的哪一侧。
+# en: As the language
+setting.outlineSide.language = 跟随语言
+# en: Left
+setting.outlineSide.left = 左侧
+# en: Right
+setting.outlineSide.right = 右侧
+# en: Light or dark
+setting.look = 浅色或深色
+# en: Light or dark colours, or whichever the system has.
+setting.look.about = 使用浅色、深色，或跟随系统外观。
+# en: As the system
+setting.look.AsTheSystem = 跟随系统
+# en: Dark
+setting.look.Dark = 深色
+# en: Light
+setting.look.Light = 浅色
+# en: Interface size
+setting.size = 界面大小
+# en: Makes everything larger or smaller in all windows, from 50% to 300%. A PDF zooms on its own.
+setting.size.about = 在所有窗口中统一放大或缩小整个界面（50% 至 300%）。PDF 仍单独缩放。
+# en: Buttons beside the titles of days
+setting.offersToCarry = 在日志标题旁显示带入按钮
+# en: They carry unfinished tasks to today. The menu of a day has that in any case.
+setting.offersToCarry.about = 快捷带入未完成任务。日志菜单中始终提供此项。
+# en: Outdent only the block itself
+setting.outdenting = 取消缩进时仅移动当前块
+# en: The blocks after it keep their place, instead of going under it.
+setting.outdenting.about = 其后的同级块留在原位，而非变成它的子块。
+# en: Brackets and quotes close themselves
+setting.pairs = 自动闭合括号和引号
+# en: [[ is always closed.
+setting.pairs.about = [[ 始终自动闭合。
+# en: Find Chinese names by Pinyin
+setting.pinyin = 通过拼音查找中文页面名称
+# en: "zgls" or "zhongguo" finds 中国历史. What has the letters themselves comes first.
+setting.pinyin.about = 输入 "zgls" 或 "zhongguo" 可找到“中国历史”。直接包含原字的结果排在前面。
+# en: A click on a reference shows only that block
+setting.referenceZooms = 点击引用时仅显示该块
+# en: With what is under it. Otherwise the page opens where the block stands.
+setting.referenceZooms.about = 显示该块及其子块；关闭则打开该块所在的页面。
+# en: Links show only the end of a long name
+setting.shortNames = 链接只显示长名称的末段
+# en: [[Work/Plans/Spring]] reads "Spring", or as much of the end as tells it from other pages. The whole name shows when you point at it. Files stay as they are.
+setting.shortNames.about = [[Work/Plans/Spring]] 显示为“Spring”，或显示足以与其他页面区分的末段。指向链接时显示完整名称。文件保持不变。
+# en: Record the time of tasks
+setting.timeTracking = 记录任务用时
+# en: Tine writes down when you begin and stop doing a task.
+setting.timeTracking.about = 自动记录开始和停止任务的时间。
+# en: Weeks begin on
+setting.weekday = 每周起始日
+# en: In calendars.
+setting.weekday.about = 用于日历弹窗。
+# en: A new task goes through
+setting.workflow = 新任务的默认状态流转
+# en: The words that the key for tasks sets one after the other.
+setting.workflow.about = 使用任务快捷键时依次切换的状态关键词。
+# en: LATER, NOW, DONE
+setting.workflow.now = LATER, NOW, DONE
+# en: TODO, DOING, DONE
+setting.workflow.todo = TODO, DOING, DONE
+
+# en: Find commands, record keys and check for clashes.
+settings.shortcuts = 查找命令、录制按键并检查冲突。
+# en: Show the help button
+setting.helpButton = 显示帮助按钮
+# en: The small "?" button at the bottom corner of the window. F1 and the command list still open Help when it is hidden.
+setting.helpButton.about = 窗口下角的“?”小按钮。隐藏后仍可用 F1 和命令列表打开帮助。
+# en: Keep the blocks above in sight
+setting.pinsParents = 保持上级块可见
+# en: While you scroll, the blocks that the topmost row stands under stay at the top of the page.
+setting.pinsParents.about = 滚动时，最上面一行所属的各级父块会留在页面顶部。
+# en: Break long lines of code
+setting.wrapsCode = 长代码行自动换行
+# en: Otherwise they go on to the right, and code scrolls sideways.
+setting.wrapsCode.about = 否则长行向右延伸，代码可横向滚动。
+# en: Tasks with a date show with today
+setting.datedWithToday = 有日期的任务随今日显示
+# en: Under today's page: what is open and due, or overdue.
+setting.datedWithToday.about = 在今天的页面下方：未完成且到期或逾期的任务。
+# en: Of the days to come
+setting.daysAhead = 提前显示的天数
+# en: So far ahead a scheduled day or a deadline shows with today.
+setting.daysAhead.about = 计划日期或截止日期在此范围内的任务随今日显示。
+# en: none, only today and what is late
+setting.daysAhead.0 = 不提前，只显示今天和逾期的
+# en: 3 days
+setting.daysAhead.3 = 3 天
+# en: 7 days
+setting.daysAhead.7 = 7 天
+# en: 14 days
+setting.daysAhead.14 = 14 天
+# en: 31 days
+setting.daysAhead.31 = 31 天
+
+# en: Video players on paste
+setting.videoPaste = 粘贴时创建视频播放器
+# en: Turn a pasted video address into a player. The site loads only when you press it.
+setting.videoPaste.about = 将粘贴的视频地址转换为播放器。点击后才会加载网站。
+
+# en: Appearance
+settings.group.looks = 外观
+# en: Editor
+settings.group.writing = 编辑器
+# en: Journals
+settings.group.tasks = 日志
+# en: Files
+settings.group.files = 文件
+# en: Backups & recovery
+settings.group.safety = 备份与恢复
+# en: Graph
+settings.group.finding = 图谱
+# en: Help & diagnostics
+settings.group.help = 帮助与诊断
+# en: Keyboard shortcuts
+settings.group.keys = 键盘快捷键
+# en: About
+settings.group.about = 关于
+# en: Search settings…
+settings.search = 搜索设置…
+# en: Maximize settings
+settings.large = 最大化设置窗口
+# en: Restore settings size
+settings.restore = 还原设置窗口大小
+
+# en: PDF page colour
+setting.pdfTone = PDF 页面颜色
+# en: Light, warm or dark pages in the PDF reader.
+setting.pdfTone.about = PDF 阅读器中的页面用浅色、暖色或深色。
+# en: Dark
+setting.pdfTone.Dark = 深色
+# en: Light
+setting.pdfTone.Light = 浅色
+# en: Warm
+setting.pdfTone.Warm = 暖色
+# en: Use workspaces
+setting.workspaces = 使用工作区
+# en: Named arrangements of tabs, splits and sidebars, at the top of the left sidebar. Switched off, nothing is seen of them, and those you have wait.
+setting.workspaces.about = 左侧边栏顶部，已命名的标签页、分栏和侧边栏布局。关闭后不再显示，已有的会保留。
+# en: Themes
+settings.group.themes = 主题
+# en: Accent colour
+setting.accent = 强调色
+# en: For links, and for what is chosen or can be pressed. How light it is follows from the theme, so that it can be read.
+setting.accent.about = 用于链接，以及已选中或可点击的内容。明暗由主题决定，始终清晰可读。
+# en: Blue
+setting.accent.blue = 蓝色
+# en: Green
+setting.accent.green = 绿色
+# en: Orange
+setting.accent.orange = 橙色
+# en: Pink
+setting.accent.pink = 粉色
+# en: Purple
+setting.accent.purple = 紫色
+# en: Red
+setting.accent.red = 红色
+# en: Teal
+setting.accent.teal = 青色
+# en: As the theme has it
+setting.accent.theme = 跟随主题
+# en: Yellow
+setting.accent.yellow = 黄色
+# en: Colours
+setting.colours = 配色
+# en: Each is there in light and in dark.
+setting.colours.about = 每种配色都有浅色和深色。
+# en: Gruvbox
+setting.colours.Gruvbox = Gruvbox
+# en: Nord
+setting.colours.Nord = Nord
+# en: Soft
+setting.colours.Soft = 柔和
+# en: Solarized
+setting.colours.Solarized = Solarized
+# en: Tine
+setting.colours.Tine = Tine
+# en: Fonts
+settings.ofFonts = 字体
+# en: Code
+setting.codeFont = 代码
+# en: Each letter as wide as the next.
+setting.codeFont.about = 每个字符等宽。
+# en: Not on this device; what stands there without it is used.
+setting.font.missing = 此设备上没有；改用默认字体。
+# en: As the style has it
+setting.font.style = 跟随样式
+# en: Style
+setting.style = 样式
+# en: How titles, headings and days stand out, in whatever colours.
+setting.style.about = 标题、小标题和日期的呈现方式，与配色无关。
+# en: Book
+setting.style.Book = 书籍
+# en: Dense
+setting.style.Dense = 紧凑
+# en: Tine
+setting.style.Tine = Tine
+# en: Text
+setting.textFont = 正文
+# en: What you write, and its answers.
+setting.textFont.about = 你写的内容及查询结果。
+# en: Titles and headings
+setting.titleFont = 标题
+# en: Of pages, days and headings in the text.
+setting.titleFont.about = 页面、日期和正文中的标题。
+# en: Wide mode
+setting.wide = 宽屏模式
+# en: Gives the text its other width.
+setting.wide.about = 让正文使用另一种宽度。
+# en: Width in wide mode
+setting.wideWidth = 宽屏模式的宽度
+# en: For wide tables and boards.
+setting.wideWidth.about = 适合较宽的表格和看板。
+# en: All the room there is
+setting.wideWidth.all = 全部可用空间
+# en: Width of the text
+setting.width = 正文宽度
+# en: A line that is not too long is easier to read.
+setting.width.about = 行不太长更易读。
+# en: {n} px
+setting.width.pixels = {n} px
+# en: Small things
+settings.ofSmall = 细节
+# en: Put back as it was at first
+settings.putBack = 恢复初始设置
+# en: Blocks that others wrote
+setting.authors = 他人撰写的块
+# en: How they are marked. The author stays in the file either way.
+setting.authors.about = 如何标记。无论如何，作者信息都保留在文件中。
+# en: Faint ground
+setting.authors.Ground = 淡色底纹
+# en: Not marked
+setting.authors.Hidden = 不标记
+# en: Thin line
+setting.authors.Line = 细线
+# en: Say where an embedded block is from
+setting.embedSources = 标明嵌入块的来源
+# en: The name of its page, beside its first line.
+setting.embedSources.about = 在首行旁显示其所在页面的名称。
+# en: Shade what is embedded
+setting.embedsShaded = 为嵌入内容加底色
+# en: Otherwise only the line beside it marks it.
+setting.embedsShaded.about = 否则仅以旁边的线标示。
+# en: Each level its own colour
+setting.guideColours = 每一级用各自的颜色
+# en: Of the lines under blocks. Otherwise they are all the same quiet grey.
+setting.guideColours.about = 指块下方的引导线。否则都用同一种淡灰色。
+# en: Links to pages that don’t exist yet
+setting.missingLinks = 指向尚不存在页面的链接
+# en: A click still opens the empty page.
+setting.missingLinks.about = 点击仍会打开空白页面。
+# en: Like others
+setting.missingLinks.Alike = 与其他链接相同
+# en: Dashed line
+setting.missingLinks.Dashed = 虚线
+# en: Weaker
+setting.missingLinks.Weaker = 较淡
+# en: Follow the lines
+setting.thread = 沿线追踪
+# en: From the block you are in up to the top, or along every open branch.
+setting.thread.about = 从当前块一直到顶层，或沿每个展开的分支。
+# en: Every branch
+setting.thread.Branches = 每个分支
+# en: No
+setting.thread.No = 否
+# en: Path to the top
+setting.thread.Path = 到顶层的路径
+# en: Colour of that line
+setting.threadColour = 该线的颜色
+# en: Where the lines are followed.
+setting.threadColour.about = 用于沿线追踪时。
+# en: Accent
+setting.threadColour.Accent = 强调色
+# en: By level
+setting.threadColour.Guides = 按层级
+# en: Grey
+setting.threadColour.Quiet = 灰色
+# en: Width of that line
+setting.threadWidth = 该线的粗细
+# en: Where the lines are followed.
+setting.threadWidth.about = 用于沿线追踪时。
+# en: Links to the web
+setting.webLinks = 网页链接
+# en: What tells them from links to pages.
+setting.webLinks.about = 用什么区别于页面链接。
+# en: Dotted line
+setting.webLinks.Dotted = 点线
+# en: Only the colour
+setting.webLinks.Plain = 仅颜色
+# en: Underlined
+setting.webLinks.Underlined = 下划线
+# en: theme color scheme palette
+setting.colours.also = 主题 配色 颜色
+# en: theme color highlight
+setting.accent.also = 主题色 颜色
+# en: typeface letters
+setting.textFont.also = 字体
+# en: typeface letters headings
+setting.titleFont.also = 字体 标题
+# en: typeface letters monospace
+setting.codeFont.also = 字体 等宽
+# en: indent guides rainbow color
+setting.guideColours.also = 缩进 参考线 颜色
+# en: thread threading indent guides path active
+setting.thread.also = 缩进 参考线 路径 当前
+# en: missing empty pages color
+setting.missingLinks.also = 缺少 空白 页面

@@ -1,0 +1,4 @@
+.dialog form:has(.diagnostics) { width: 36em; }
+.diagnostics .buttons { flex-wrap: wrap; }
+.diagnostics pre, .recent-errors { max-height: 40vh; overflow: auto; overflow-wrap: anywhere; user-select: text; }
+.diagnostics pre { white-space: pre-wrap; padding: 0.8em; background: var(--back); border: 1px solid var(--line); border-radius: var(--round); }

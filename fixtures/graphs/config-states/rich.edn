@@ -1,0 +1,20 @@
+;; settings kept for years
+{:meta/version 1
+
+ :preferred-format "Org"   ; a trailing comment
+ :preferred-workflow :todo
+ :journal/page-title-format "dd.MM.yyyy"
+ :journal/file-name-format "yyyy-MM-dd"
+ :file/name-format :triple-lowbar
+ :pages-directory "./notes/"
+ :journals-directory "days//"
+ :start-of-week 6
+ :favorites ["Projects" "A page with \"quotes\"" "brace } and ; in a string"]
+ :hidden ["/secret" "notes/drafts"]
+ #_ :discarded-key
+ #_ {:this "whole form is discarded"}
+ :feature/enable-journals? true
+ :plugin/some-setting {:nested [1 2 {:deeper #{:a :b}}]}
+ :another #uuid "6a3f0c1e-0001-4c2b-9d5a-7e10b2c40001"
+ :ref/default-open-blocks-level 3
+ :shortcuts {:go/search ["mod+k" "mod+shift+k"] :editor/bold false}}

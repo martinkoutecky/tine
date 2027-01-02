@@ -1,0 +1,27 @@
+[package]
+name = "conformance"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+serde_json = "1"
+
+[dev-dependencies]
+sim-signs.workspace = true
+acts.workspace = true
+doors.workspace = true
+facts.workspace = true
+page.workspace = true
+queries.workspace = true
+rules.workspace = true
+store.workspace = true
+
+# These two report "skipped" themselves and never count a skipped case as passed.
+[[test]]
+name = "cli"
+harness = false
+
+[[test]]
+name = "abilities"
+harness = false

@@ -1,0 +1,41 @@
+# 行内非文本区块与计算器提示（W9）。
+
+# en: not allowed here…
+slot.notAllowed = 尚未允许…
+# en: The attachments lie outside your graph, in {folder}, and you have not allowed that on this device.
+slot.whyNotAllowed = 附件位于图谱之外的 {folder}，本设备尚未允许访问。
+# en: {file} isn't there or can't be shown.
+slot.missing = {file} 不存在或无法显示。
+# en: This formula can't be typeset: {why}
+slot.formula = 无法排版此公式：{why}
+
+# en: Click to copy
+calculated.copy = 点击复制
+# en: Copied
+calculated.copied = 已复制
+# en: This line is no sum
+calculated.notRead = 这一行不是算式
+# en: A comma only parts thousands
+calculated.comma = 逗号仅用于千位分隔
+# en: {number}; a comma only parts thousands
+calculated.commaFor = {number}；逗号仅用于千位分隔
+# en: A name here has no value from a line above
+calculated.noName = 此处变量名在上方未定义值
+# en: PI and E can't be given another value
+calculated.fixed = PI 和 E 的值不可修改
+# en: No number comes out of this
+calculated.noNumber = 计算结果不是数字
+# en: Too large to work out
+calculated.tooLarge = 数值过大，无法计算
+# en: {name} has no value, see line {line}
+calculated.inVain = {name} 没有值，见第 {line} 行
+# en: Copied
+code.copied = 已复制
+# en: Copy the code
+code.copy = 复制代码
+# en: Copy
+code.copyShort = 复制
+# en: The language of the code
+code.language = 代码语言
+# en: Language
+code.languageShort = 语言

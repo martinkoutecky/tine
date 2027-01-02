@@ -1,0 +1,178 @@
+# دلیل انجام نشدن کار بر پایهٔ نام‌های Reason و دلیل فقط‌خواندنی بودن صفحه بر پایهٔ ReadOnly.
+
+# en: Tine {version} breaks down over that, by a fault of its own. Nothing was done.
+refused.BreaksTine = Tine {version} به‌دلیل خطای درونی خود روی این مورد از کار افتاد. چیزی تغییر نکرد.
+# en: It was still waiting and was called off. Nothing was changed.
+refused.CalledOff = هنوز در صف انتظار بود و لغو شد. چیزی تغییر نکرد.
+# en: No property can be called so: the line would say something else. Nothing was renamed.
+refused.Column.CannotBe = هیچ ویژگی‌ای نمی‌تواند این نام را داشته باشد: معنای آن خط عوض می‌شد. نام چیزی تغییر نکرد.
+# en: This table has a column or a formula of this name already. Nothing was renamed.
+refused.Column.IsNamed = این جدول پیش‌تر ستون یا فرمولی با این نام دارد. نام چیزی تغییر نکرد.
+# en: A row on “{page}” has this property already. Nothing was renamed.
+refused.Column.IsUsed = ردیفی در «{page}» پیش‌تر این ویژگی را دارد. نام چیزی تغییر نکرد.
+# en: A formula or the filter of this table uses the column, and this name can't stand there. Nothing was renamed.
+refused.Column.NotInFormula = فرمول یا فیلتر این جدول از این ستون استفاده می‌کند و این نام نمی‌تواند آنجا بیاید. نام چیزی تغییر نکرد.
+# en: The query of this table uses the column, and this name can't stand there. Nothing was renamed.
+refused.Column.NotInQuery = پرس‌وجوی این جدول از این ستون استفاده می‌کند و این نام نمی‌تواند آنجا بیاید. نام چیزی تغییر نکرد.
+# en: Logseq or Tine gives this name a meaning of its own. Nothing was renamed.
+refused.Column.OfPrograms = Logseq یا Tine برای این نام معنای ویژه‌ای دارد. نام چیزی تغییر نکرد.
+# en: The block can't go there.
+refused.CannotGoThere = بلوک نمی‌تواند به آنجا برود.
+# en: Links lead to both blocks, so they can't be joined.
+refused.CannotJoin.LinksToBoth = هر دو بلوک پیوند ورودی دارند، پس نمی‌توان آن‌ها را به هم پیوست.
+# en: One of them is a query, an embed, a grid or a highlight, so they can't be joined.
+refused.CannotJoin.NotOnlyWords = یکی از آن‌ها پرس‌وجو، جاسازی، جدول یا برجسته‌سازی است، پس نمی‌توان آن‌ها را به هم پیوست.
+# en: Select several blocks to join them.
+refused.CannotJoin.OnlyOne = برای پیوستن، چند بلوک را انتخاب کنید.
+# en: Both blocks have {property}, so they can't be joined.
+refused.CannotJoin.Property = هر دو بلوک ویژگی {property} را دارند، پس نمی‌توان آن‌ها را به هم پیوست.
+# en: Both blocks have a state, so they can't be joined.
+refused.CannotJoin.State = هر دو بلوک وضعیت وظیفه دارند، پس نمی‌توان آن‌ها را به هم پیوست.
+# en: It could not be saved, so it was not done.
+refused.CannotLog = امکان ذخیره نبود، پس انجام نشد.
+# en: The backup can't be used: {why} Nothing was changed.
+refused.CannotReadBackup = نمی‌توان از این پشتیبان استفاده کرد: {why} چیزی تغییر نکرد.
+# en: The file of {page} can't be read: {why}
+refused.CannotRead = فایل {page} خوانده نمی‌شود: {why}
+# en: The file {file} can't be written, so nothing was changed. See that it is not write-protected and that its drive has room, then do it again.
+refused.CannotWrite = فایل {file} قابل نوشتن نیست، پس چیزی تغییر نکرد. مطمئن شوید که در برابر نوشتن محافظت نشده و درایو آن جا دارد، سپس دوباره انجام دهید.
+# en: Others have changed that since, so it can't be undone.
+refused.ChangedByOthers = پس از آن تغییر دیگری روی این بخش اعمال شده است، پس قابل واگرد نیست.
+# en: It was changed since you saw it. Nothing was done.
+refused.ChangedSince = از آخرین باری که آن را دیدید تغییر کرده است. کاری انجام نشد.
+# en: A day is called by its date, and no other page can be.
+refused.DaysKeepTheirNames = هر روز با تاریخ خود نام‌گذاری می‌شود و هیچ صفحهٔ دیگری نمی‌تواند این نام را داشته باشد.
+# en: A quote or a bracket of the query is not closed, so it can't stand on a page. Nothing was done.
+refused.NotWhole = یک گیومه یا پرانتز در پرس‌وجو بسته نشده است، پس نمی‌تواند روی صفحه بماند. کاری انجام نشد.
+# en: A code block is not closed, so the file would not say the same. Nothing was done.
+refused.DoesNotReadBack = یک بلوک کد بسته نشده است و فایل دیگر همان معنا را نخواهد داشت. کاری انجام نشد.
+# en: The other page is written in another format, and there “{words}” would become other blocks or lose lines from sight. Nothing was done.
+refused.SaysOtherwiseThere = صفحهٔ دیگر با قالب دیگری نوشته شده و «{words}» در آنجا به بلوک‌های دیگری تبدیل می‌شد یا خط‌هایی از آن دیده نمی‌شد. کاری انجام نشد.
+# en: Nothing stands under the template {name}, and only that would be inserted.
+refused.EmptyTemplate = زیر الگوی {name} چیزی نیست و فقط زیرمجموعهٔ آن درج می‌شود.
+# en: Links lead to this block by its id, so the id stays.
+refused.IsReferredTo = پیوندهایی با شناسه به این بلوک اشاره دارند، پس شناسه باقی می‌ماند.
+# en: The block that this reference leads to is gone.
+refused.LeadsNowhere = بلوکی که این ارجاع به آن اشاره دارد دیگر وجود ندارد.
+# en: Another page has that name as an alias. Nothing was changed.
+refused.NameIsAlias = صفحهٔ دیگری این نام را به‌عنوان نام مستعار دارد. چیزی تغییر نکرد.
+# en: 1 link uses that name already and would lead to this page then. Nothing was changed yet.
+refused.NameIsLinked.one = ۱ پیوند از پیش از این نام استفاده می‌کند و پس از تغییر به این صفحه می‌رود. هنوز چیزی تغییر نکرده است.
+# en: {n} links use that name already and would lead to this page then. Nothing was changed yet.
+refused.NameIsLinked.other = {n} پیوند از پیش از این نام استفاده می‌کنند و پس از تغییر به این صفحه می‌روند. هنوز چیزی تغییر نکرده است.
+# en: There is a page with that name already. Nothing was changed.
+refused.NameIsTaken = از پیش صفحه‌ای با این نام وجود دارد. چیزی تغییر نکرد.
+# en: Tine leaves out files of that name: the settings of the graph hide them, or sync programs call their copies so. Nothing was changed.
+refused.NameLeftOut = Tine پرونده‌هایی با این نام را کنار می‌گذارد: تنظیمات گراف آن‌ها را پنهان می‌کند، یا برنامه‌های همگام‌سازی رونوشت‌های خود را چنین می‌نامند. چیزی تغییر نکرد.
+# en: That step reaches {page}, where something newer was done. Undo that first.
+refused.NewerStep = آن مرحله به «{page}» هم مربوط است و پس از آن در آنجا کار تازه‌تری انجام شده است. اول آن را واگرد کنید.
+# en: That step reaches {page}, where something else was undone after it. Redo that first.
+refused.UndoneLater = آن مرحله به «{page}» هم مربوط است و پس از آن در آنجا چیز دیگری واگرد شده است. اول آن را بازانجام کنید.
+# en: The file does not answer. Nothing was changed.
+refused.NoAnswer = فایل پاسخ نمی‌دهد. چیزی تغییر نکرد.
+# en: No backup could be made before it ({why}). Nothing was changed.
+refused.NoBackup = پیش از آن نتوانستیم پشتیبان بگیریم ({why}). چیزی تغییر نکرد.
+# en: That is no date, such as 2026-12-10, 2026-12-10 14:00 or 2026-12-10 +1w. Nothing was changed.
+refused.NoDate = این تاریخ معتبر نیست؛ مانند 2026-12-10، 2026-12-10 14:00 یا 2026-12-10 +1w. چیزی تغییر نکرد.
+# en: This page is no day of the journal.
+refused.NoDay = این صفحه یکی از روزهای روزنگار نیست.
+# en: The page has no file any more. Nothing was done.
+refused.NoFile = این صفحه دیگر فایلی ندارد. کاری انجام نشد.
+# en: That can not be the id of a block, or another block has it. Nothing was changed.
+refused.NoFreeId = این مقدار نمی‌تواند شناسهٔ بلوک باشد یا بلوک دیگری آن را دارد. چیزی تغییر نکرد.
+# en: What begins with code, a table or a quote can't be a heading. Nothing was changed.
+refused.NoHeading = آنچه با کد، جدول یا نقل‌قول آغاز می‌شود نمی‌تواند سرتیتر باشد. چیزی تغییر نکرد.
+# en: It needs a name.
+refused.NoName = نیاز به نام دارد.
+# en: The date of this task repeats, but the next one would lie beyond the year 9999. Nothing was changed: change its date or its repetition first.
+refused.NoNextTime = تاریخ این کار تکرار می‌شود، اما نوبت بعدی پس از سال 9999 است. چیزی تغییر نکرد: نخست تاریخ یا تکرار آن را تغییر دهید.
+# en: That backup has no text for this page that could be written back as it was. Nothing was changed.
+refused.NoOldText = این پشتیبان متنی برای این صفحه ندارد که بتوان آن را همان‌گونه برگرداند. چیزی تغییر نکرد.
+# en: There is no template named {name}, or none any more. Nothing was inserted.
+refused.NoTemplate = الگویی با نام {name} وجود ندارد یا حذف شده است. چیزی درج نشد.
+# en: That text is no longer kept: it was put back or forgotten.
+refused.NotKept = این متن دیگر نگهداری نمی‌شود: یا برگردانده شده یا کنار گذاشته شده است.
+# en: The page is called otherwise by now, or a second file has its name, too. Nothing was deleted.
+refused.NotAsAsked = نام صفحه اکنون تغییر کرده است، یا پرونده دیگری نیز همین نام را دارد. چیزی حذف نشد.
+# en: Tine no longer knows whether that was done. Please look.
+refused.NotKnown = Tine دیگر مطمئن نیست که این کار انجام شده است یا نه. لطفاً بررسی کنید.
+# en: Tine can't do that yet.
+refused.NotYet = Tine هنوز این کار را پشتیبانی نمی‌کند.
+# en: There is nothing above it.
+refused.NothingAbove = چیزی بالای آن وجود ندارد.
+# en: There is nothing more to undo. What a page said before may stand in its older versions.
+refused.NothingToUndo = چیز دیگری برای واگرد نمانده است. متن قبلی صفحه شاید در نسخه‌های قبلی آن باشد.
+# en: There is nothing to redo.
+refused.NothingToRedo = چیزی برای بازانجام وجود ندارد.
+# en: There is nothing more to undo on this page. What it said before may stand in its older versions.
+refused.NothingToUndoHere = در این صفحه چیز دیگری برای واگرد نمانده است. متن قبلی آن شاید در نسخه‌های قبلی باشد.
+# en: There is nothing to redo on this page.
+refused.NothingToRedoHere = در این صفحه چیزی برای بازانجام وجود ندارد.
+# en: That can't be undone any more.
+refused.StepIsGone = این کار دیگر قابل واگرد نیست.
+# en: What this plugin was asked for has been taken back, so it changed nothing more.
+refused.TakenBack = آنچه از این افزونه خواسته شده بود پس گرفته شد، پس چیز دیگری را تغییر نداد.
+# en: This plugin may not change that. Nothing was changed.
+refused.NotAllowed = این افزونه اجازهٔ تغییر آن را ندارد. چیزی تغییر نکرد.
+# en: Tine can't change only the capitals or accents of a name yet. Nothing was changed.
+refused.OnlyCapitalsDiffer = Tine هنوز نمی‌تواند نامی را فقط در بزرگی/کوچکی حروف یا نشانه‌های تلفظ تغییر دهد. چیزی تغییر نکرد.
+# en: One of the two pages is in Markdown and the other in Org, so they can't be merged. Nothing was changed.
+refused.OtherSyntax = یکی از دو صفحه Markdown و دیگری Org است، پس نمی‌توان آن‌ها را ادغام کرد. چیزی تغییر نکرد.
+# en: The properties of the page stay at its head, with nothing above or under them.
+refused.OverProperties = ویژگی‌های صفحه در بالای آن می‌مانند و چیزی بالا یا زیر آن‌ها قرار نمی‌گیرد.
+# en: The page was changed since you saw it. Nothing was done.
+refused.PageChangedSince = این صفحه از آخرین باری که دیدید تغییر کرده است. کاری انجام نشد.
+# en: The place you put a file into has gone from your notes meanwhile. The file is in {files}, and nothing links to it.
+refused.PlaceIsGone = جایی که فایل را در آن گذاشتید دیگر در یادداشت‌ها نیست. فایل در {files} است و پیوندی به آن نیست.
+# en: The page can only be read: {why}.
+refused.ReadOnly = این صفحه فقط خواندنی است: {why}.
+# en: That would give the page another name, and its links would not follow. Rename the page instead.
+refused.RenamesPage = این کار نام صفحه را عوض می‌کند بی‌آنکه پیوندهایش همراه شوند. به‌جای آن نام صفحه را تغییر دهید.
+# en: The settings of the graph (logseq/config.edn) can't be read just now. Nothing was changed.
+refused.SettingsBroken = تنظیمات گراف (logseq/config.edn) اکنون خوانده نمی‌شود. چیزی تغییر نکرد.
+# en: There is a template named {name} already, on the page “{page}”. Nothing was changed.
+refused.TemplateIsTaken = الگویی با نام {name} از پیش در صفحهٔ «{page}» هست. چیزی تغییر نکرد.
+# en: Another page is called “{name}” already. Links, the file and the pages under it keep the name “{old}” until this page has a title of its own.
+refused.TitleIsTaken = صفحهٔ دیگری از پیش «{name}» نام دارد. پیوندها، فایل و زیرصفحه‌ها تا زمانی که این صفحه عنوان مستقل داشته باشد، نام «{old}» را نگه می‌دارند.
+# en: That is too large, or nested too deeply. Nothing was inserted.
+refused.TooLarge = بیش از حد بزرگ یا بسیار عمیق تودرتو است. چیزی درج نشد.
+# en: The block would become the properties of the page, so it was not done.
+refused.WouldBeOfPage = این بلوک به ویژگی‌های صفحه تبدیل می‌شد، پس انجام نشد.
+
+# en: Tine {version} breaks down over its file, by a fault of its own
+readOnly.BreaksTine = Tine {version} به‌دلیل خطای درونی خود روی فایل آن از کار افتاد
+# en: its file can't be read ({why}). Tine tries again every few seconds
+readOnly.CannotRead = فایل آن خوانده نمی‌شود ({why}). Tine هر چند ثانیه دوباره تلاش می‌کند
+# en: its file belongs to {page}
+readOnly.FileOf = فایل آن متعلق به {page} است
+# en: its file would be left out of the graph: the settings (:hidden) hide such a file, or sync programs call their copies so
+readOnly.LeftOut = فایل آن از گراف کنار گذاشته می‌شود: تنظیمات (:hidden) چنین فایلی را پنهان می‌کند، یا برنامه‌های همگام‌سازی رونوشت‌های خود را چنین می‌نامند
+# en: its file holds the marks of a merge
+readOnly.MergeMarkers = فایل آن نشانه‌های تداخل ادغام (merge) دارد
+# en: the settings of the graph (logseq/config.edn) could not be read
+readOnly.NoSettings = تنظیمات گراف (logseq/config.edn) خوانده نشد
+# en: its file is no text
+readOnly.NoText = فایل آن متنی نیست
+# en: its file could not be written back as it is
+readOnly.NotWritableBack = فایل آن را نمی‌توان همان‌گونه دوباره نوشت
+# en: A window of Tine does not say what was typed there last. Nothing was changed.
+refused.WindowOwes = یکی از پنجره‌های Tine آخرین چیزی را که آنجا نوشته شده گزارش نمی‌دهد. چیزی تغییر نکرد.
+# en: The socket path is too long. Set XDG_RUNTIME_DIR to a shorter private directory path.
+refused.SocketPath = مسیر سوکت بیش از حد طولانی است. برای XDG_RUNTIME_DIR مسیر کوتاه‌تری به یک پوشهٔ خصوصی تعیین کنید.
+
+# en: Somebody has changed this value meanwhile. Nothing was written.
+refused.Cell.Changed = در این میان کسی این مقدار را تغییر داده است. چیزی نوشته نشد.
+# en: The block of this row is gone. Nothing was written.
+refused.Cell.Gone = بلوک این سطر دیگر نیست. چیزی نوشته نشد.
+# en: One of the tags stands inside a sentence. Change it there. Nothing was written.
+refused.Cell.InSentence = یکی از برچسب‌ها درون جمله است. همان‌جا تغییرش دهید. چیزی نوشته نشد.
+# en: A priority is A, B or C. Nothing was written.
+refused.Cell.NoPriority = اولویت A، B یا C است. چیزی نوشته نشد.
+# en: That is no state of a task, such as TODO or DONE. Nothing was written.
+refused.Cell.NoState = این وضعیت وظیفه‌ای مانند TODO یا DONE نیست. چیزی نوشته نشد.
+# en: This is only shown here and can't be written. Nothing was written.
+refused.Cell.OnlyShown = این فقط نمایش داده می‌شود و نمی‌توان در آن نوشت. چیزی نوشته نشد.
+# en: The file would say something else then. Nothing was written.
+refused.Cell.ReadsOtherwise = در آن صورت فایل چیز دیگری می‌گفت. چیزی نوشته نشد.
+# en: One block stands there twice and was to say two things. Nothing was written.
+refused.Cell.TwoValues = یک بلوک دو بار آنجا آمده و قرار بود دو چیز متفاوت بگوید. چیزی نوشته نشد.

@@ -1,0 +1,62 @@
+{
+ "pages": [
+  {
+   "file": "notes/Area%2FHealth.md",
+   "name": "Area/Health",
+   "kind": "page",
+   "format": "md"
+  },
+  {
+   "file": "notes/Area.Finance.md",
+   "name": "Area/Finance",
+   "kind": "page",
+   "format": "md"
+  },
+  {
+   "file": "notes/What%3F.md",
+   "name": "What?",
+   "kind": "page",
+   "format": "md"
+  },
+  {
+   "file": "notes/100% sure.md",
+   "name": "100% sure",
+   "kind": "page",
+   "format": "md"
+  },
+  {
+   "file": "notes/Meeting minutes.org",
+   "name": "Meeting minutes",
+   "kind": "page",
+   "format": "org"
+  },
+  {
+   "file": "notes/07-12-2026.md",
+   "name": "07-12-2026",
+   "kind": "journal",
+   "format": "md",
+   "day": "2026-12-07"
+  },
+  {
+   "file": "daily/2026-12-08.md",
+   "name": "08-12-2026",
+   "kind": "journal",
+   "format": "md",
+   "day": "2026-12-08"
+  },
+  {
+   "file": "daily/2026-12-09.org",
+   "name": "09-12-2026",
+   "kind": "journal",
+   "format": "org",
+   "day": "2026-12-09"
+  },
+  {
+   "file": "Readme at the top.md",
+   "name": "Readme at the top",
+   "kind": "page",
+   "format": "md"
+  }
+ ],
+ "not_pages": []
+}

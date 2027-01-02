@@ -1,0 +1,36 @@
+{
+ "pages": [
+  {
+   "file": "pages/Kitchen.org",
+   "name": "Kitchen",
+   "kind": "page",
+   "format": "org",
+   "aliases": [
+    "Cooking"
+   ]
+  },
+  {
+   "file": "pages/Recipes___Soup.org",
+   "name": "Recipes/Soup",
+   "kind": "page",
+   "format": "org"
+  },
+  {
+   "file": "pages/Reading.org",
+   "name": "Reading",
+   "kind": "page",
+   "format": "org"
+  },
+  {
+   "file": "journals/2026_12_09.org",
+   "name": "2026-12-09 Wednesday",
+   "kind": "journal",
+   "format": "org",
+   "day": "2026-12-09"
+  }
+ ],
+ "not_pages": [],
+ "block_ids": {
+  "6a3f0c1e-0003-4c2b-9d5a-7e10b2c40003": "pages/Kitchen.org"
+ }
+}

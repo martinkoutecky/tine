@@ -1,0 +1,173 @@
+{
+ "today": "2026-12-10",
+ "cases": [
+  {
+   "query": "{{tine-query @block and task = 'TODO'}}",
+   "blocks": [
+    {
+     "page": "Dec 14th, 2026",
+     "block": "TODO Future journal task"
+    },
+    {
+     "page": "Dec 8th, 2026",
+     "block": "TODO Journal task eight [[Garden]]"
+    },
+    {
+     "page": "Garden",
+     "block": "TODO [#A] Order compost"
+    },
+    {
+     "page": "Kitchen",
+     "block": "TODO Fix the shelf"
+    },
+    {
+     "page": "Notes",
+     "block": "TODO [#C] task under the link"
+    }
+   ]
+  },
+  {
+   "query": "{{tine-query @block and task = 'TODO' and priority = 'A'}}",
+   "blocks": [
+    {
+     "page": "Garden",
+     "block": "TODO [#A] Order compost"
+    }
+   ]
+  },
+  {
+   "query": "{{tine-query @block and [[Garden]] and task in ('TODO', 'DOING')}}",
+   "blocks": [
+    {
+     "page": "Dec 8th, 2026",
+     "block": "TODO Journal task eight [[Garden]]"
+    },
+    {
+     "page": "Garden",
+     "block": "TODO [#A] Order compost"
+    },
+    {
+     "page": "Garden",
+     "block": "DOING Sketch beds [[Ada]]"
+    },
+    {
+     "page": "Notes",
+     "block": "TODO [#C] task under the link"
+    }
+   ]
+  },
+  {
+   "query": "{{tine-query @block and prop('rating') >= 4}}",
+   "blocks": [
+    {
+     "page": "Dec 8th, 2026",
+     "block": "Mood was fine"
+    },
+    {
+     "page": "Garden",
+     "block": "Soil notes"
+    }
+   ]
+  },
+  {
+   "query": "{{tine-query @block and deadline < today}}",
+   "blocks": [
+    {
+     "page": "Kitchen",
+     "block": "TODO Fix the shelf"
+    }
+   ]
+  },
+  {
+   "query": "{{tine-query @block and page.name = 'Garden' and not task = 'DONE'}}",
+   "blocks": [
+    {
+     "page": "Garden",
+     "block": "TODO [#A] Order compost"
+    },
+    {
+     "page": "Garden",
+     "block": "DOING Sketch beds [[Ada]]"
+    },
+    {
+     "page": "Garden",
+     "block": "Soil notes",
+     "inside": [
+      "LATER Test the soil #lab",
+      "clay here"
+     ]
+    },
+    {
+     "page": "Garden",
+     "block": "Café corner"
+    }
+   ]
+  },
+  {
+   "query": "{{tine-query @block and content match 'shelf' and task is not null}}",
+   "blocks": [
+    {
+     "page": "Kitchen",
+     "block": "TODO Fix the shelf"
+    }
+   ]
+  },
+  {
+   "query": "{{tine-query @block and any(children, task = 'LATER')}}",
+   "blocks": [
+    {
+     "page": "Garden",
+     "block": "Soil notes"
+    }
+   ]
+  },
+  {
+   "query": "{{tine-query @page and namespace = 'Shed'}}",
+   "pages": [
+    "Shed/Paint",
+    "Shed/Tools"
+   ]
+  },
+  {
+   "query": "{{tine-query @page and journal and day >= '2026-12-09'}}",
+   "pages": [
+    "Dec 9th, 2026",
+    "Dec 10th, 2026",
+    "Dec 14th, 2026"
+   ]
+  },
+  {
+   "query": "{{tine-query @block and task = 'TODO' and off(priority = 'A')}}",
+   "blocks": [
+    {
+     "page": "Dec 14th, 2026",
+     "block": "TODO Future journal task"
+    },
+    {
+     "page": "Dec 8th, 2026",
+     "block": "TODO Journal task eight [[Garden]]"
+    },
+    {
+     "page": "Garden",
+     "block": "TODO [#A] Order compost"
+    },
+    {
+     "page": "Kitchen",
+     "block": "TODO Fix the shelf"
+    },
+    {
+     "page": "Notes",
+     "block": "TODO [#C] task under the link"
+    }
+   ],
+   "ignored": [
+    "priority = 'A'"
+   ]
+  },
+  {
+   "query": "{{tine-query @block and task = 'TODO' and nonsense = 1}}",
+   "blocks": [],
+   "refused_naming": "nonsense"
+  }
+ ]
+}

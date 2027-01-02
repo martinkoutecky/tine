@@ -1,0 +1,120 @@
+# en: PDF
+view.pdf = PDF
+# en: PDF controls
+pdf.toolbar = ابزارهای PDF
+# en: Outline
+pdf.outline = ساختار
+# en: ☰
+pdf.outlineShort = ☰
+# en: Show or hide the outline
+pdf.outlineShow = نمایش یا پنهان کردن ساختار
+# en: This PDF has no outline.
+pdf.noOutline = این PDF ساختاری ندارد.
+# en: Page number
+pdf.page = شمارهٔ صفحه
+# en: / {n}
+pdf.ofPages = / {n}
+# en: Previous page
+pdf.prevPage = صفحهٔ قبل
+# en: Next page
+pdf.nextPage = صفحهٔ بعد
+# en: Zoom out
+pdf.zoomOut = کوچک‌نمایی
+# en: Zoom in
+pdf.zoomIn = بزرگ‌نمایی
+# en: Zoom
+pdf.zoomLevel = بزرگ‌نمایی
+# en: Fit width
+pdf.fitWidth = هم‌اندازهٔ پهنا
+# en: Width
+pdf.fitWidthShort = پهنا
+# en: Fit page
+pdf.fitPage = هم‌اندازهٔ صفحه
+# en: Page
+pdf.fitPageShort = صفحه
+# en: Rotate clockwise
+pdf.rotate = چرخاندن ساعت‌گرد
+# en: Find in this PDF
+pdf.search = یافتن در این PDF
+# en: Find
+pdf.searchShort = یافتن
+# en: Find in PDF…
+pdf.searchPlaceholder = یافتن در PDF…
+# en: Close search
+pdf.searchClose = بستن جستجو
+# en: Previous match
+pdf.searchPrev = مورد قبلی
+# en: Next match
+pdf.searchNext = مورد بعدی
+# en: {at} of {n}
+pdf.searchCount = {at} از {n}
+# en: Searching… ({n})
+pdf.searchSeeking = در حال جستجو… ({n})
+# en: No matches
+pdf.noMatches = موردی یافت نشد
+# en: Page colour
+pdf.tone = رنگ صفحه
+# en: Light
+pdf.tone.Light = روشن
+# en: Warm
+pdf.tone.Warm = گرم
+# en: Dark
+pdf.tone.Dark = تیره
+# en: Open a second view
+pdf.secondView = باز کردن نمای دوم
+# en: 2nd
+pdf.secondViewShort = دوم
+# en: Copy
+pdf.copy = کپی
+# en: Reload
+pdf.reload = بارگذاری دوباره
+# en: Open this PDF
+pdf.openOutside = باز کردن این PDF
+# en: Open in another program
+pdf.elsewhere = باز کردن در برنامهٔ دیگر
+# en: A picture on this page can’t be shown here.
+pdf.missingPicture = یکی از تصویرهای این صفحه را نمی‌توان اینجا نشان داد.
+# en: This page can’t be shown here.
+pdf.missingPage = این صفحه را نمی‌توان اینجا نشان داد.
+# en: This PDF has {n} pages. The first {limit} are shown here.
+pdf.morePages = این PDF دارای {n} صفحه است. اینجا {limit} صفحهٔ نخست نشان داده می‌شود.
+# en: The outline goes on. Only its beginning is shown here.
+pdf.moreOutline = ساختار ادامه دارد. اینجا فقط آغاز آن نشان داده می‌شود.
+# en: Password
+pdf.password = گذرواژه
+# en: Unlock
+pdf.unlock = گشودن قفل
+# en: Read only — this PDF lives outside your graph.
+pdf.outsideNote = فقط خواندنی — این PDF بیرون از گراف شماست.
+# en: This PDF changed on disk.
+pdf.changedBanner = این PDF روی دیسک تغییر کرده است.
+# en: This PDF is no longer on disk.
+pdf.removedBanner = این PDF دیگر روی دیسک نیست.
+# en: Open this PDF outside your graph?
+pdf.outsideAsk = این PDF بیرون از گراف باز شود؟
+# en: Tine will read this file on your computer (read-only, no highlights): {address}
+pdf.outsideText = Tine این فایل را روی رایانهٔ شما می‌خواند (فقط خواندنی، بدون برجسته‌سازی): {address}
+# en: Open PDF
+pdf.outsideYes = باز کردن PDF
+# en: This PDF file could not be found.
+pdf.reason.missing = این فایل PDF پیدا نشد.
+# en: This PDF lives outside your graph and is not opened automatically after a restart.
+pdf.reason.outsideNotAllowed = این PDF بیرون از گراف است و پس از راه‌اندازی دوباره خودبه‌خود باز نمی‌شود.
+# en: The graph's attachments folder lies outside the graph and must be allowed first.
+pdf.reason.attachmentsNotAllowed = پوشهٔ پیوست‌های گراف بیرون از گراف است و نخست باید اجازه داده شود.
+# en: This PDF is protected by a password.
+pdf.reason.locked = این PDF با گذرواژه محافظت شده است.
+# en: That password did not unlock this PDF.
+pdf.reason.wrongPassword = آن گذرواژه قفل این PDF را نگشود.
+# en: This PDF file is damaged or cut off and cannot be read.
+pdf.reason.damaged = این فایل PDF آسیب دیده یا ناقص است و خوانده نمی‌شود.
+# en: This PDF has no pages.
+pdf.reason.empty = این PDF صفحه‌ای ندارد.
+# en: This PDF changed or was removed while it was open.
+pdf.reason.changed = این PDF هنگامی که باز بود تغییر کرد یا برداشته شد.
+# en: This PDF cannot be read by this system's web view.
+pdf.reason.unsupported = نمایشگر وب این سیستم نمی‌تواند این PDF را بخواند.
+# en: The PDF reader stopped unexpectedly.
+pdf.reason.crashed = خوانندهٔ PDF ناگهان از کار ایستاد.
+# en: This PDF is larger than Tine can safely open.
+pdf.reason.tooLarge = این PDF بزرگ‌تر از آن است که Tine بتواند با اطمینان بازش کند.

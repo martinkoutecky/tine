@@ -1,0 +1,33 @@
+# 未能写回页面的暂存文本（第 12 章）。
+
+# en: 1 kept text
+kept.count.one = 1 条暂存文本
+# en: {n} kept texts
+kept.count.other = {n} 条暂存文本
+# en: Put back
+kept.putBack = 放回原处
+# en: Throw away
+kept.throwAway = 丢弃
+# en: This may be the only copy.
+kept.onlyCopy = 这可能是唯一的副本。
+# en: Throw it away
+kept.reallyThrowAway = 确认丢弃
+# en: Keep it
+kept.keep = 保留
+# en: Look at them
+kept.look = 查看
+
+# en: 1 day ago
+ago.day.one = 1 天前
+# en: {n} days ago
+ago.day.other = {n} 天前
+# en: 1 hour ago
+ago.hour.one = 1 小时前
+# en: {n} hours ago
+ago.hour.other = {n} 小时前
+# en: 1 minute ago
+ago.minute.one = 1 分钟前
+# en: {n} minutes ago
+ago.minute.other = {n} 分钟前
+# en: just now
+ago.now = 刚刚

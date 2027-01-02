@@ -1,0 +1,59 @@
+{
+ "rows": [
+  {
+   "item": "Compost",
+   "cost": "120",
+   "done": "true"
+  },
+  {
+   "item": "Wood",
+   "cost": "900",
+   "done": "false"
+  },
+  {
+   "item": "Seeds",
+   "cost": "45",
+   "done": "false"
+  }
+ ],
+ "cases": [
+  {
+   "filter": "cost > 100",
+   "kept": [
+    "Compost",
+    "Wood"
+   ]
+  },
+  {
+   "filter": "!done && cost < 100",
+   "kept": [
+    "Seeds"
+   ]
+  },
+  {
+   "filter": "item.lower().contains('o')",
+   "kept": [
+    "Compost",
+    "Wood"
+   ]
+  },
+  {
+   "filter": "cost + 1",
+   "kept": [
+    "Compost",
+    "Wood",
+    "Seeds"
+   ],
+   "why": "not true or false for every row, so the filter is off"
+  },
+  {
+   "filter": "missing > 1",
+   "kept": [
+    "Compost",
+    "Wood",
+    "Seeds"
+   ],
+   "why": "an error for every row, so the filter is off"
+  }
+ ]
+}

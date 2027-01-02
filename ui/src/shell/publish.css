@@ -1,0 +1,2 @@
+.to-publish { max-height: 20vh; overflow: auto; margin: 0 0 10px; padding-inline-start: 1.4em; font-size: var(--small); }
+.publish .counted { margin-bottom: 4px; font-size: var(--small); }

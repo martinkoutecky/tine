@@ -1,0 +1,148 @@
+{
+ "today": "2026-12-10",
+ "cases": [
+  {
+   "query": "#+BEGIN_QUERY\n{:title \"NOW\"\n :query [:find (pull ?h [*])\n         :in $ ?start ?today\n         :where\n         [?h :block/marker ?marker]\n         [(contains? #{\"NOW\" \"DOING\"} ?marker)]\n         [?h :block/page ?p]\n         [?p :block/journal? true]\n         [?p :block/journal-day ?d]\n         [(>= ?d ?start)]\n         [(<= ?d ?today)]]\n :inputs [:14d :today]}\n#+END_QUERY",
+   "blocks": [
+    {
+     "page": "Dec 9th, 2026",
+     "block": "NOW Journal doing nine"
+    }
+   ]
+  },
+  {
+   "query": "#+BEGIN_QUERY\n{:title \"NEXT\"\n :query [:find (pull ?h [*])\n         :in $ ?start ?next\n         :where\n         [?h :block/marker ?marker]\n         [(contains? #{\"NOW\" \"LATER\" \"TODO\"} ?marker)]\n         [?h :block/page ?p]\n         [?p :block/journal? true]\n         [?p :block/journal-day ?d]\n         [(> ?d ?start)]\n         [(< ?d ?next)]]\n :inputs [:today :7d-after]}\n#+END_QUERY",
+   "blocks": [
+    {
+     "page": "Dec 14th, 2026",
+     "block": "TODO Future journal task"
+    }
+   ]
+  },
+  {
+   "query": "#+BEGIN_QUERY\n{:query [:find (pull ?b [*])\n         :where\n         [?b :block/marker ?m]\n         [(contains? #{\"WAITING\" \"CANCELED\"} ?m)]]}\n#+END_QUERY",
+   "blocks": [
+    {
+     "page": "Kitchen",
+     "block": "CANCELED Paint ceiling"
+    },
+    {
+     "page": "Kitchen",
+     "block": "WAITING Parcel [[Garden]]"
+    }
+   ]
+  },
+  {
+   "query": "#+BEGIN_QUERY\n{:query [:find (pull ?b [*])\n         :where (task ?b #{\"DONE\"})]}\n#+END_QUERY",
+   "blocks": [
+    {
+     "page": "Garden",
+     "block": "DONE Return the saw"
+    }
+   ]
+  },
+  {
+   "query": "#+BEGIN_QUERY\n{:query [:find (pull ?b [*])\n         :where (priority ?b #{\"A\"})]}\n#+END_QUERY",
+   "blocks": [
+    {
+     "page": "Garden",
+     "block": "TODO [#A] Order compost"
+    }
+   ]
+  },
+  {
+   "query": "#+BEGIN_QUERY\n{:query [:find (pull ?b [*])\n         :in $ ?today\n         :where\n         [?b :block/deadline ?d]\n         [(< ?d ?today)]]\n :inputs [:today]}\n#+END_QUERY",
+   "blocks": [
+    {
+     "page": "Kitchen",
+     "block": "TODO Fix the shelf"
+    }
+   ]
+  },
+  {
+   "query": "#+BEGIN_QUERY\n{:query [:find (pull ?b [*])\n         :where (page-ref ?b \"garden\")]}\n#+END_QUERY",
+   "blocks": [
+    {
+     "page": "Dec 8th, 2026",
+     "block": "TODO Journal task eight [[Garden]]"
+    },
+    {
+     "page": "Garden",
+     "block": "TODO [#A] Order compost"
+    },
+    {
+     "page": "Garden",
+     "block": "DOING Sketch beds [[Ada]]"
+    },
+    {
+     "page": "Garden",
+     "block": "DONE Return the saw"
+    },
+    {
+     "page": "Garden",
+     "block": "Soil notes",
+     "inside": [
+      "LATER Test the soil #lab",
+      "clay here"
+     ]
+    },
+    {
+     "page": "Garden",
+     "block": "Café corner"
+    },
+    {
+     "page": "Kitchen",
+     "block": "WAITING Parcel [[Garden]]"
+    },
+    {
+     "page": "Notes",
+     "block": "Links [[Garden]]",
+     "inside": [
+      "child under the link",
+      "TODO [#C] task under the link"
+     ]
+    }
+   ]
+  },
+  {
+   "query": "#+BEGIN_QUERY\n{:query (and [[Garden]] (task TODO))}\n#+END_QUERY",
+   "blocks": [
+    {
+     "page": "Dec 8th, 2026",
+     "block": "TODO Journal task eight [[Garden]]"
+    },
+    {
+     "page": "Garden",
+     "block": "TODO [#A] Order compost"
+    },
+    {
+     "page": "Notes",
+     "block": "TODO [#C] task under the link"
+    }
+   ]
+  },
+  {
+   "query": "#+BEGIN_QUERY\n{:query [:find (pull ?b [*])\n         :in $ ?page\n         :where\n         (page-ref ?b ?page)\n         [?b :block/marker \"TODO\"]]\n :inputs [:current-page]}\n#+END_QUERY",
+   "blocks": [
+    {
+     "page": "Dec 8th, 2026",
+     "block": "TODO Journal task eight [[Garden]]"
+    },
+    {
+     "page": "Garden",
+     "block": "TODO [#A] Order compost"
+    },
+    {
+     "page": "Notes",
+     "block": "TODO [#C] task under the link"
+    }
+   ],
+   "current_page": "Garden"
+  },
+  {
+   "query": "#+BEGIN_QUERY\n{:query [:find (count ?b)\n         :where [?b :block/marker _]]}\n#+END_QUERY",
+   "blocks": [],
+   "refused_naming": "count"
+  }
+ ]
+}

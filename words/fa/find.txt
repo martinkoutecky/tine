@@ -1,0 +1,57 @@
+# جستجو و جایگزینی در صفحه.
+
+# en: Find on the page
+find.name = جستجو در صفحه
+# en: Find in what is open
+find.words = جستجو در صفحه‌های باز
+# en: Replace with
+find.with = جایگزینی با
+# en: {at} of {n}
+find.count = {at} از {n}
+# en: Not found
+find.none = پیدا نشد
+# en: Next match
+find.next = مورد بعدی
+# en: Previous match
+find.previous = مورد قبلی
+# en: Close
+find.close = بستن
+# en: Replace
+find.replace = جایگزین
+# en: Replace all {n} on this page
+find.all = جایگزینی همه ({n}) در این صفحه
+# en: Remove all {n} on this page
+find.removeAll = حذف همه ({n}) از این صفحه
+# en: Case and accents count
+find.exactly = حساس به بزرگی حروف و اعراب
+# en: Replace…
+find.showReplace = جایگزینی…
+# en: Signs of the text that are not shown stand in this match. Tine leaves it as it is.
+find.cannot = این مورد نشانه‌های پنهان دارد؛ Tine آن را تغییر نداد.
+# en: This match stands in the text of another page. Tine changes only the page on which you began.
+find.elsewhere = این مورد در متن صفحهٔ دیگری است. Tine فقط صفحه‌ای را که از آن آغاز کردید تغییر می‌دهد.
+
+# en: 1 match was left as it is: signs that are not shown stand in it.
+find.leftOut.one = ۱ مورد بدون تغییر ماند: نشانه‌های پنهان در آن هست.
+# en: {n} matches were left as they are: signs that are not shown stand in them.
+find.leftOut.other = {n} مورد بدون تغییر ماند: نشانه‌های پنهان در آن‌ها هست.
+
+# بخش‌هایی که جستجو نشدند.
+# en: Not searched: {parts}.
+find.left = جستجو نشده: {parts}.
+# en: 1 embed that is not shown
+find.left.embeds.one = ۱ جاسازی نمایش‌داده‌نشده
+# en: {n} embeds that are not shown
+find.left.embeds.other = {n} جاسازی نمایش‌داده‌نشده
+# en: the answer of 1 query
+find.left.answers.one = پاسخ ۱ پرس‌وجو
+# en: the answers of {n} queries
+find.left.answers.other = پاسخ {n} پرس‌وجو
+# en: the lists of links under the page
+find.left.lists = فهرست‌های پیوند زیر صفحه
+# en: older days of the journal
+find.left.days = روزهای قدیمی‌تر روزنگار
+# en: Show and search them
+find.open = نمایش و جستجو
+# en: Search all pages
+find.everywhere = جستجو در همهٔ صفحه‌ها

@@ -1,0 +1,638 @@
+{
+ "today": "2026-12-10",
+ "cases": [
+  {
+   "query": "{{query [[Garden]]}}",
+   "blocks": [
+    {
+     "page": "Dec 8th, 2026",
+     "block": "TODO Journal task eight [[Garden]]"
+    },
+    {
+     "page": "Garden",
+     "block": "TODO [#A] Order compost"
+    },
+    {
+     "page": "Garden",
+     "block": "DOING Sketch beds [[Ada]]"
+    },
+    {
+     "page": "Garden",
+     "block": "DONE Return the saw"
+    },
+    {
+     "page": "Garden",
+     "block": "Soil notes",
+     "inside": [
+      "LATER Test the soil #lab",
+      "clay here"
+     ]
+    },
+    {
+     "page": "Garden",
+     "block": "Café corner"
+    },
+    {
+     "page": "Kitchen",
+     "block": "WAITING Parcel [[Garden]]"
+    },
+    {
+     "page": "Notes",
+     "block": "Links [[Garden]]",
+     "inside": [
+      "child under the link",
+      "TODO [#C] task under the link"
+     ]
+    }
+   ]
+  },
+  {
+   "query": "{{query #Garden}}",
+   "blocks": [
+    {
+     "page": "Dec 8th, 2026",
+     "block": "TODO Journal task eight [[Garden]]"
+    },
+    {
+     "page": "Garden",
+     "block": "TODO [#A] Order compost"
+    },
+    {
+     "page": "Garden",
+     "block": "DOING Sketch beds [[Ada]]"
+    },
+    {
+     "page": "Garden",
+     "block": "DONE Return the saw"
+    },
+    {
+     "page": "Garden",
+     "block": "Soil notes",
+     "inside": [
+      "LATER Test the soil #lab",
+      "clay here"
+     ]
+    },
+    {
+     "page": "Garden",
+     "block": "Café corner"
+    },
+    {
+     "page": "Kitchen",
+     "block": "WAITING Parcel [[Garden]]"
+    },
+    {
+     "page": "Notes",
+     "block": "Links [[Garden]]",
+     "inside": [
+      "child under the link",
+      "TODO [#C] task under the link"
+     ]
+    }
+   ]
+  },
+  {
+   "query": "{{query (page-ref Garden)}}",
+   "blocks": [
+    {
+     "page": "Dec 8th, 2026",
+     "block": "TODO Journal task eight [[Garden]]"
+    },
+    {
+     "page": "Garden",
+     "block": "TODO [#A] Order compost"
+    },
+    {
+     "page": "Garden",
+     "block": "DOING Sketch beds [[Ada]]"
+    },
+    {
+     "page": "Garden",
+     "block": "DONE Return the saw"
+    },
+    {
+     "page": "Garden",
+     "block": "Soil notes",
+     "inside": [
+      "LATER Test the soil #lab",
+      "clay here"
+     ]
+    },
+    {
+     "page": "Garden",
+     "block": "Café corner"
+    },
+    {
+     "page": "Kitchen",
+     "block": "WAITING Parcel [[Garden]]"
+    },
+    {
+     "page": "Notes",
+     "block": "Links [[Garden]]",
+     "inside": [
+      "child under the link",
+      "TODO [#C] task under the link"
+     ]
+    }
+   ]
+  },
+  {
+   "query": "{{query (task TODO DOING)}}",
+   "blocks": [
+    {
+     "page": "Dec 14th, 2026",
+     "block": "TODO Future journal task"
+    },
+    {
+     "page": "Dec 8th, 2026",
+     "block": "TODO Journal task eight [[Garden]]"
+    },
+    {
+     "page": "Garden",
+     "block": "TODO [#A] Order compost"
+    },
+    {
+     "page": "Garden",
+     "block": "DOING Sketch beds [[Ada]]"
+    },
+    {
+     "page": "Kitchen",
+     "block": "TODO Fix the shelf"
+    },
+    {
+     "page": "Notes",
+     "block": "TODO [#C] task under the link"
+    }
+   ]
+  },
+  {
+   "query": "{{query (todo todo doing)}}",
+   "blocks": [
+    {
+     "page": "Dec 14th, 2026",
+     "block": "TODO Future journal task"
+    },
+    {
+     "page": "Dec 8th, 2026",
+     "block": "TODO Journal task eight [[Garden]]"
+    },
+    {
+     "page": "Garden",
+     "block": "TODO [#A] Order compost"
+    },
+    {
+     "page": "Garden",
+     "block": "DOING Sketch beds [[Ada]]"
+    },
+    {
+     "page": "Kitchen",
+     "block": "TODO Fix the shelf"
+    },
+    {
+     "page": "Notes",
+     "block": "TODO [#C] task under the link"
+    }
+   ]
+  },
+  {
+   "query": "{{query (and [[Garden]] (task TODO DOING))}}",
+   "blocks": [
+    {
+     "page": "Dec 8th, 2026",
+     "block": "TODO Journal task eight [[Garden]]"
+    },
+    {
+     "page": "Garden",
+     "block": "TODO [#A] Order compost"
+    },
+    {
+     "page": "Garden",
+     "block": "DOING Sketch beds [[Ada]]"
+    },
+    {
+     "page": "Notes",
+     "block": "TODO [#C] task under the link"
+    }
+   ]
+  },
+  {
+   "query": "{{query (and (task TODO) (not [[Garden]]))}}",
+   "blocks": [
+    {
+     "page": "Dec 14th, 2026",
+     "block": "TODO Future journal task"
+    },
+    {
+     "page": "Kitchen",
+     "block": "TODO Fix the shelf"
+    }
+   ]
+  },
+  {
+   "query": "{{query (or (task DONE) (priority C))}}",
+   "blocks": [
+    {
+     "page": "Garden",
+     "block": "DONE Return the saw"
+    },
+    {
+     "page": "Notes",
+     "block": "TODO [#C] task under the link"
+    }
+   ]
+  },
+  {
+   "query": "{{query (priority A B)}}",
+   "blocks": [
+    {
+     "page": "Garden",
+     "block": "TODO [#A] Order compost"
+    },
+    {
+     "page": "Shed/Tools",
+     "block": "NOW [#B] Sort seeds"
+    }
+   ]
+  },
+  {
+   "query": "{{query (and (task TODO DOING) (not [[Ada Lovelace]]))}}",
+   "blocks": [
+    {
+     "page": "Dec 14th, 2026",
+     "block": "TODO Future journal task"
+    },
+    {
+     "page": "Dec 8th, 2026",
+     "block": "TODO Journal task eight [[Garden]]"
+    },
+    {
+     "page": "Garden",
+     "block": "TODO [#A] Order compost"
+    },
+    {
+     "page": "Kitchen",
+     "block": "TODO Fix the shelf"
+    },
+    {
+     "page": "Notes",
+     "block": "TODO [#C] task under the link"
+    }
+   ]
+  },
+  {
+   "query": "{{query (and [[Ada]] (task DOING))}}",
+   "blocks": [
+    {
+     "page": "Garden",
+     "block": "DOING Sketch beds [[Ada]]"
+    }
+   ]
+  },
+  {
+   "query": "{{query (and (page \"Kitchen\") (not (task TODO CANCELED WAITING)))}}",
+   "blocks": [
+    {
+     "page": "Kitchen",
+     "block": "tags:: indoors"
+    },
+    {
+     "page": "Kitchen",
+     "block": "Colour samples"
+    }
+   ]
+  },
+  {
+   "query": "{{query (page \"kitchen\")}}",
+   "blocks": [
+    {
+     "page": "Kitchen",
+     "block": "tags:: indoors"
+    },
+    {
+     "page": "Kitchen",
+     "block": "TODO Fix the shelf"
+    },
+    {
+     "page": "Kitchen",
+     "block": "CANCELED Paint ceiling"
+    },
+    {
+     "page": "Kitchen",
+     "block": "WAITING Parcel [[Garden]]"
+    },
+    {
+     "page": "Kitchen",
+     "block": "Colour samples"
+    }
+   ]
+  },
+  {
+   "query": "{{query (property rating 5)}}",
+   "blocks": [
+    {
+     "page": "Garden",
+     "block": "Soil notes"
+    }
+   ]
+  },
+  {
+   "query": "{{query (property RATING 4)}}",
+   "blocks": [
+    {
+     "page": "Dec 8th, 2026",
+     "block": "Mood was fine"
+    }
+   ]
+  },
+  {
+   "query": "{{query (property rating)}}",
+   "blocks": [
+    {
+     "page": "Dec 8th, 2026",
+     "block": "Mood was fine"
+    },
+    {
+     "page": "Garden",
+     "block": "Soil notes"
+    },
+    {
+     "page": "Shed/Tools",
+     "block": "Tomato"
+    }
+   ]
+  },
+  {
+   "query": "{{query (property variety brandywine)}}",
+   "blocks": [
+    {
+     "page": "Shed/Tools",
+     "block": "Tomato"
+    }
+   ]
+  },
+  {
+   "query": "{{query \"clay\"}}",
+   "blocks": [
+    {
+     "page": "Garden",
+     "block": "clay here"
+    }
+   ]
+  },
+  {
+   "query": "{{query \"Clay\"}}",
+   "blocks": []
+  },
+  {
+   "query": "{{query \"Cafe\"}}",
+   "blocks": []
+  },
+  {
+   "query": "{{query \"Café\"}}",
+   "blocks": [
+    {
+     "page": "Garden",
+     "block": "Café corner"
+    }
+   ]
+  },
+  {
+   "query": "{{query \"variety::\"}}",
+   "blocks": [
+    {
+     "page": "Shed/Tools",
+     "block": "Tomato"
+    }
+   ]
+  },
+  {
+   "query": "{{query (page-property status active)}}",
+   "pages": [
+    "Shed"
+   ]
+  },
+  {
+   "query": "{{query (page-tags indoors)}}",
+   "pages": [
+    "Kitchen"
+   ]
+  },
+  {
+   "query": "{{query (tags outdoors)}}",
+   "pages": [
+    "Shed"
+   ]
+  },
+  {
+   "query": "{{query (all-page-tags)}}",
+   "pages": [
+    "indoors",
+    "outdoors",
+    "storage"
+   ]
+  },
+  {
+   "query": "{{query (namespace Shed)}}",
+   "pages": [
+    "Shed/Paint",
+    "Shed/Tools"
+   ]
+  },
+  {
+   "query": "{{query (between -7d today)}}",
+   "blocks": [
+    {
+     "page": "Dec 10th, 2026",
+     "block": "LATER Journal later ten"
+    },
+    {
+     "page": "Dec 10th, 2026",
+     "block": "Met [[Ada Lovelace]]"
+    },
+    {
+     "page": "Dec 9th, 2026",
+     "block": "NOW Journal doing nine"
+    },
+    {
+     "page": "Dec 8th, 2026",
+     "block": "TODO Journal task eight [[Garden]]"
+    },
+    {
+     "page": "Dec 8th, 2026",
+     "block": "Mood was fine"
+    }
+   ]
+  },
+  {
+   "query": "{{query (between today -7d)}}",
+   "blocks": [
+    {
+     "page": "Dec 10th, 2026",
+     "block": "LATER Journal later ten"
+    },
+    {
+     "page": "Dec 10th, 2026",
+     "block": "Met [[Ada Lovelace]]"
+    },
+    {
+     "page": "Dec 9th, 2026",
+     "block": "NOW Journal doing nine"
+    },
+    {
+     "page": "Dec 8th, 2026",
+     "block": "TODO Journal task eight [[Garden]]"
+    },
+    {
+     "page": "Dec 8th, 2026",
+     "block": "Mood was fine"
+    }
+   ]
+  },
+  {
+   "query": "{{query (between tomorrow +1w)}}",
+   "blocks": [
+    {
+     "page": "Dec 14th, 2026",
+     "block": "TODO Future journal task"
+    }
+   ]
+  },
+  {
+   "query": "{{query (between [[Dec 8th, 2026]] 2026-12-09)}}",
+   "blocks": [
+    {
+     "page": "Dec 9th, 2026",
+     "block": "NOW Journal doing nine"
+    },
+    {
+     "page": "Dec 8th, 2026",
+     "block": "TODO Journal task eight [[Garden]]"
+    },
+    {
+     "page": "Dec 8th, 2026",
+     "block": "Mood was fine"
+    }
+   ]
+  },
+  {
+   "query": "{{query (and (task NOW) (between -30d today))}}",
+   "blocks": [
+    {
+     "page": "Dec 9th, 2026",
+     "block": "NOW Journal doing nine"
+    },
+    {
+     "page": "Nov 20th, 2026",
+     "block": "NOW Old doing"
+    }
+   ]
+  },
+  {
+   "query": "{{query (task)}}",
+   "blocks": [],
+   "note": "a task condition with nothing listed adds nothing; the query is left with no condition"
+  },
+  {
+   "query": "{{query (priority)}}",
+   "blocks": []
+  },
+  {
+   "query": "{{query (sort-by priority)}}",
+   "blocks": []
+  },
+  {
+   "query": "{{query (and (page \"Kitchen\") (task))}}",
+   "blocks": [
+    {
+     "page": "Kitchen",
+     "block": "tags:: indoors"
+    },
+    {
+     "page": "Kitchen",
+     "block": "TODO Fix the shelf"
+    },
+    {
+     "page": "Kitchen",
+     "block": "CANCELED Paint ceiling"
+    },
+    {
+     "page": "Kitchen",
+     "block": "WAITING Parcel [[Garden]]"
+    },
+    {
+     "page": "Kitchen",
+     "block": "Colour samples"
+    }
+   ]
+  },
+  {
+   "query": "{{query (and <% current page %> (task WAITING))}}",
+   "blocks": [
+    {
+     "page": "Kitchen",
+     "block": "WAITING Parcel [[Garden]]"
+    }
+   ],
+   "current_page": "Kitchen"
+  },
+  {
+   "query": "{{query (and (task TODO) (between scheduled today +7d))}}",
+   "blocks": [
+    {
+     "page": "Dec 14th, 2026",
+     "block": "TODO Future journal task"
+    },
+    {
+     "page": "Dec 8th, 2026",
+     "block": "TODO Journal task eight [[Garden]]"
+    },
+    {
+     "page": "Garden",
+     "block": "TODO [#A] Order compost"
+    },
+    {
+     "page": "Kitchen",
+     "block": "TODO Fix the shelf"
+    },
+    {
+     "page": "Notes",
+     "block": "TODO [#C] task under the link"
+    }
+   ],
+   "ignored": [
+    "(between scheduled today +7d)"
+   ]
+  },
+  {
+   "query": "{{query (and (sample 2) (task TODO))}}",
+   "any_of": [
+    {
+     "page": "Dec 14th, 2026",
+     "block": "TODO Future journal task"
+    },
+    {
+     "page": "Dec 8th, 2026",
+     "block": "TODO Journal task eight [[Garden]]"
+    },
+    {
+     "page": "Garden",
+     "block": "TODO [#A] Order compost"
+    },
+    {
+     "page": "Kitchen",
+     "block": "TODO Fix the shelf"
+    },
+    {
+     "page": "Notes",
+     "block": "TODO [#C] task under the link"
+    }
+   ],
+   "how_many": 2
+  },
+  {
+   "query": "{{query (and (task TODO) (taks DOING))}}",
+   "blocks": [],
+   "refused_naming": "taks"
+  }
+ ]
+}

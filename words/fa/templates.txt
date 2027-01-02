@@ -1,0 +1,18 @@
+# پنجرهٔ کوچک برای تبدیل بلوک به الگو.
+
+# en: A template to insert again
+template.title = الگویی برای درج دوباره
+# en: Its name
+template.name = نام الگو
+# en: What is inserted
+template.what = چه چیزی درج شود
+# en: The block with all under it
+template.whole = این بلوک همراه با همهٔ زیرمجموعه‌اش
+# en: Only what stands under it
+template.children = فقط زیرمجموعهٔ این بلوک
+# en: Filled in when it is inserted: <% today %>, <% tomorrow %>, <% yesterday %>, <% time %>, <% current page %>, and days in words, such as <% next Monday %> or <% in three days %>.
+template.blanks = هنگام درج پر می‌شوند: ⁦<% today %>⁩، ⁦<% tomorrow %>⁩، ⁦<% yesterday %>⁩، ⁦<% time %>⁩، ⁦<% current page %>⁩ و روزها به حروف مانند ⁦<% next Monday %>⁩ یا ⁦<% in three days %>⁩.
+# en: Make it a template
+template.make = تبدیل به الگو
+# en: It is no template any more
+template.none = دیگر الگو نباشد

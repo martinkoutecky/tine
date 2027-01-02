@@ -1,0 +1,276 @@
+# 查询未运行或部分忽略的原因，以及查询标题栏、字段、统计和保持搜索标签页。
+
+# en: Open tasks
+query.OpenTasks = 未完成的任务
+# en: Any task
+query.AnyTask = 所有任务
+# en: A, B or C
+query.Priorities = A、B 或 C
+# en: Convert to Tine query
+query.Dates = 转换为 Tine 查询
+# en: Run without its sort
+query.WithoutTransform = 忽略转换并运行
+# en: It runs without the sort that Tine can't do.
+query.isWithoutTransform = 已忽略转换。
+# en: As it is written
+query.withTransform = 按原文运行
+# en: 1 value is of another kind and did not fit
+query.mismatched.one = 1 个值的类型不符
+# en: {n} values are of another kind and did not fit
+query.mismatched.other = {n} 个值的类型不符
+
+# en: Not run, as in Logseq: {part}
+queries.LeftOut.AsInLogseq = 未运行（与 Logseq 一致）：{part}
+# en: Nothing is chosen here, so it asks for nothing: {part}
+queries.LeftOut.AsksNothing = 此处未选定任何条件，不匹配内容：{part}
+# en: Switched off: {part}
+queries.LeftOut.SwitchedOff = 已关闭：{part}
+# en: The groups are left out here, and each result stands once: {part}
+queries.LeftOut.InGroups = 此处忽略分组，每条结果只显示一次：{part}
+# en: Tine can't show this yet; the results are the same: {part}
+queries.LeftOut.NotBuilt = Tine 暂不支持显示此项，结果不受影响：{part}
+# en: The query is not run, because this can't stand there: {part}
+queries.NotRun.DoesNotFit = 查询未运行，此处语法位置不合法：{part}
+# en: The query is not run, because Tine can't read this kind yet: {part}
+queries.NotRun.NotBuilt = 查询未运行，Tine 暂不支持读取此类查询：{part}
+# en: The query is not run, because Tine does not know this: {part}
+queries.NotRun.NotKnown = 查询未运行，Tine 不认识此语法：{part}
+# en: The query is not run, because something is missing or not closed here: {part}
+queries.NotRun.NotWhole = 查询未运行，此处缺少内容或括号未闭合：{part}
+# en: The query is not run, because it is nested too deeply here: {part}
+queries.NotRun.TooDeep = 查询未运行，此处嵌套层级过深：{part}
+
+# 查询标题栏。
+# en: Query
+query.title = 查询
+# en: 1 result
+query.count.one = 1 条结果
+# en: {n} results
+query.count.other = {n} 条结果
+# en: Add a condition with “Build query” or write one with “Edit”.
+query.empty = 请用“构建查询”添加条件，或用“编辑”写下条件。
+# en: Edit
+query.edit = 编辑
+# en: Collapse the results
+query.fold = 折叠结果
+# en: Change the title
+query.rename = 修改标题
+# en: {n} of {of} results, by chance
+query.sampled = 随机抽样 {n} / {of} 条结果
+# en: How the answer looks
+query.look = 结果外观
+# en: 1 more result inside
+query.inside.one = 内部还有 1 条结果
+# en: {n} more results inside
+query.inside.other = 内部还有 {n} 条结果
+# en: Without: {field}
+query.nothing = 无：{field}
+# en: Collapse {group}
+query.foldGroup = 折叠 {group}
+# en: {n}
+query.results = {n}
+# en: Go to it
+query.show = 前往此处
+# en: Go to where it is answered
+query.answered = 前往原页面查看结果
+# en: isn't answered in a list
+query.notHere = 不在列表中运行
+# en: Sort by {field}, only while you look
+query.sortHere = 按 {field} 临时排序
+# en: Sorted only here: {field}, {way}
+query.sortedHere = 仅在此临时排序：{field}，{way}
+# en: As before
+query.notSorted = 恢复原排序
+
+# 字段名称。
+# en: Text
+field.Title = 文本
+# en: State
+field.State = 状态
+# en: Priority
+field.Priority = 优先级
+# en: Scheduled
+field.Scheduled = 计划日期
+# en: Deadline
+field.Deadline = 截止日期
+# en: Tags
+field.Tags = 标签
+# en: Page
+field.Page = 页面
+
+# 统计信息。
+# en: {how} of {field}: {value}
+total.of = {field}的{how}：{value}
+# en: nothing to count
+total.none = 无可统计的值
+# en: Results: {n}
+total.count = 结果数：{n}
+# en: 1 value not counted
+total.leftOut.one = 1 个值未计入
+# en: {n} values not counted
+total.leftOut.other = {n} 个值未计入
+# en: Sum
+total.Sum = 总和
+# en: Average
+total.Average = 平均值
+# en: Median
+total.Median = 中位数
+# en: Smallest
+total.Min = 最小值
+# en: Largest
+total.Max = 最大值
+# en: Range
+total.Range = 极差
+# en: Standard deviation
+total.Stddev = 标准差
+# en: Earliest
+total.Earliest = 最早
+# en: Latest
+total.Latest = 最晚
+# en: Empty
+total.Empty = 为空
+# en: Filled
+total.Filled = 非空
+# en: Different
+total.Unique = 去重数
+# en: Checked
+total.Checked = 已勾选
+# en: Unchecked
+total.Unchecked = 未勾选
+
+# 查询菜单弹窗。
+# en: Which field?
+look.field = 选择字段
+# en: Type the name of a property.
+look.noField = 输入属性名称。
+# en: Add…
+look.add = 添加…
+# en: Up
+look.up = 上移
+# en: Down
+look.down = 下移
+# en: Take away
+look.remove = 移除
+# en: Sort the results
+look.sort = 结果排序
+# en: Sort
+look.sortYes = 排序
+# en: Not sorted: the results stand by page.
+look.sortNone = 未排序：按页面顺序显示。
+# en: ascending
+look.ascending = 升序
+# en: descending
+look.descending = 降序
+# en: highest first
+look.highestFirst = 优先级从高到低
+# en: lowest first
+look.lowestFirst = 优先级从低到高
+# en: Columns of the table
+look.columns = 表格列
+# en: Show these columns
+look.columnsYes = 显示这些列
+# en: None is chosen: only what a result is called is shown.
+look.columnsNone = 未选择列：仅显示结果名称。
+# en: All that the results have
+look.allColumns = 显示全部可用列
+# en: Totals
+look.totals = 统计
+# en: Show these totals
+look.totalsYes = 显示这些统计
+# en: There are none.
+look.totalsNone = 暂无统计。
+# en: Number of results
+look.count = 结果数量
+# en: Group by which field?
+look.group = 按哪个字段分组？
+# en: No groups
+look.noGroups = 不分组
+# en: Pages beside the blocks
+look.pages = 同时查找页面
+# en: Only what the query asks for
+look.onlyBlocks = 仅按查询条件查找
+# en: Pages too, by their names
+look.pagesByName = 同时按名称查找页面
+# en: Pages too, by their text
+look.pagesByText = 同时按内容查找页面
+# en: Pages too, by name or text
+look.pagesByEither = 同时按名称或内容查找页面
+# en: A handful by chance
+look.sample = 随机抽样
+# en: So many results are drawn anew each time the page is opened. Empty: all are shown.
+look.sampleText = 每次打开页面时随机抽取这么多条结果。留空则显示全部。
+# en: How many
+look.sampleSize = 数量
+# en: Show so many
+look.sampleYes = 应用数量
+
+# 搜索标签页。
+# en: Search: {words}
+seek.title = 搜索：{words}
+# en: All of these words
+seek.all = 包含全部这些词
+# en: Any of these words
+seek.any = 包含任意这些词
+# en: Exactly this phrase
+seek.phrase = 精确匹配短语
+# en: None of these words
+seek.none = 不包含这些词
+# en: Query
+seek.query = 查询
+# en: Refine
+seek.refine = 筛选条件
+# en: Go on as a query
+seek.asQuery = 转为查询
+# en: Back to words
+seek.asWords = 返回关键词
+# en: Save as a page…
+seek.save = 保存为页面…
+# en: Save this search as a page
+seek.saveAsk = 将此搜索保存为页面
+# en: The page holds the search as a query and stays up to date.
+seek.saveText = 该页面将以查询形式保存此搜索并自动保持更新。
+# en: Save
+seek.saveYes = 保存
+# en: Name of the page
+seek.name = 页面名称
+# en: There is a page {page} already, and it stays as it is. Take another name.
+seek.taken = 已有页面 {page}，不会覆盖它。请换一个名称。
+# en: {name} is another name of {page} already. Take another one.
+seek.takenAlias = {name} 已是 {page} 的别名。请换一个名称。
+# en: Pages
+seek.pagesBy = 页面
+# en: by name
+seek.byName = 按名称
+# en: by text
+seek.byText = 按内容
+# en: by either
+seek.byEither = 名称或内容
+# en: none
+seek.noPages = 不含页面
+# en: Pages
+seek.ofPages = 页面
+# en: Blocks
+seek.ofBlocks = 块
+# en: 1 page
+seek.pages.one = 1 个页面
+# en: {n} pages
+seek.pages.other = {n} 个页面
+# en: 1 block
+seek.blocks.one = 1 个块
+# en: {n} blocks
+seek.blocks.other = {n} 个块
+# en: Enter opens in a new tab, Alt+Enter in this one, Ctrl+Enter in a tab behind.
+seek.keys = Enter 在新标签页打开，Alt+Enter 在当前页打开，Ctrl+Enter 在后台打开。
+# en: Due
+field.Due = 到期
+
+# en: 1 row
+query.rows.one = 1 行
+# en: {n} rows
+query.rows.other = {n} 行
+# en: As an outline
+query.asOutline = 大纲视图
+# en: How the table looks
+query.lookOfTable = 表格外观
+# en: Remove all
+look.removeAll = 全部移除

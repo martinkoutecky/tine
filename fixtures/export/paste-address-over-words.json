@@ -1,0 +1,14 @@
+[
+ {
+  "format": "md",
+  "selected": "the guide",
+  "pasted": "https://example.org/guide?a=1&b=2",
+  "result": "[the guide](https://example.org/guide?a=1&b=2)"
+ },
+ {
+  "format": "org",
+  "selected": "the guide",
+  "pasted": "https://example.org/guide?a=1&b=2",
+  "result": "[[https://example.org/guide?a=1&b=2][the guide]]"
+ }
+]

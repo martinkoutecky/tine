@@ -1,0 +1,26 @@
+/* the head of a query, in the place of its words or under them */
+.query { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; line-height: 20px; font-size: var(--less); }
+.query-name { padding: 0; font-weight: 600; }
+.query > .bare { padding: 0 5px; font-size: 0; }
+.query > .bare::before { content: attr(data-number); font-size: var(--tiny); color: var(--faint); }
+.query > .none { padding: 0; }
+.query > .elsewhere { color: var(--link); }
+.query > .written-line:of(parts/written) { flex: 0 1 20em; min-width: 0; padding: 0 4px; border: 1px solid var(--line); border-radius: var(--round-chip); background: var(--back); }
+.query > .fold { order: -1; width: 12px; color: var(--faint); }
+@media (hover: hover) { .query:not(:hover, :focus-within) > :is(.edit, .build, .picture:of(parts/icon)) { opacity: 0; } }
+.query > .picture:of(parts/icon) { align-self: center; height: 24px; }
+.query > .totals:of(answer-table) { flex-basis: 100%; }
+.query > :is(.totals:of(answer-table), .here) { margin: 0; font-size: var(--small); }
+/* it comes and goes in the line of the head, which stays as high as it is */
+.query > .here { margin-block: -4px; line-height: 20px; }
+.query > .here > button { padding-block: 0; line-height: inherit; }
+.excerpt { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.5em; margin-top: 0.5em; font-size: var(--small); }
+.excerpt .page:of(entries) { color: var(--link); }
+.query > .problem { flex-basis: 100%; margin: 2px 0; font-size: var(--small); }
+.query > .ways-out > button { margin-inline-end: 6px; padding: 0 8px; border: 1px solid var(--line); border-radius: var(--round-chip); }
+.query > .ways-out > button:hover { color: var(--accent); }
+.pages { margin: 0; padding: 0; list-style: none; }
+.pages .page:of(entries) { padding: 2px 0; color: var(--link); }
+/* there is more room in one under a block than in one under a page */
+.in-row .query:not(.half) { padding-top: 8px; }
+.query.half > .count { padding: 0; }

@@ -1,0 +1,6 @@
+* Measure
+SCHEDULED: <2026-12-12 Sat>
+:PROPERTIES:
+:status: open
+:END:
+with the long tape

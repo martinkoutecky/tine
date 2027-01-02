@@ -1,0 +1,8 @@
+.border { flex: none; width: 1px; background: var(--line); position: relative; cursor: col-resize; touch-action: none; }
+.border::after { content: ""; position: absolute; inset: 0 -4px; z-index: 1; }
+.border.flat { width: auto; height: 1px; cursor: row-resize; }
+.border.flat::after { inset: -4px 0; }
+main > .border { position: absolute; z-index: 1; }
+.border.chosen { background: var(--accent); outline: 2px solid var(--accent); }
+.border:hover, .border:focus-visible { background: var(--accent); }
+.narrow:of(shell) .border { display: none; }

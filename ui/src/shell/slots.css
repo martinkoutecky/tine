@@ -1,0 +1,10 @@
+.slot :is(img, video) { display: block; max-width: 100%; max-height: 80vh; border-radius: var(--round-least); }
+/* as wide as the box, which has the width that the text says; of a high one all can be reached */
+.slot :is(img, video).sized:of(slots, media, text) { width: 100%; max-height: none; object-fit: contain; }
+.slot :is(img, video).sized:of(slots, media, text)[style] { width: auto; }
+/* seen when the mouse is on the picture, so that nothing stands in the way of who looks at it */
+.slot { position: relative; }
+.slot .grip { position: absolute; inset-inline-end: 0; bottom: 0; width: 18px; height: 18px; cursor: nwse-resize; opacity: 0; border-radius: var(--round-least) 0 var(--round-least) 0; background: linear-gradient(135deg, transparent 50%, var(--accent) 50%); }
+.slot:hover .grip, .pulling:of(text) .slot .grip { opacity: 1; }
+.slot img { cursor: zoom-in; }
+.pulling:of(text), .pulling:of(text) * { cursor: nwse-resize !important; user-select: none; }

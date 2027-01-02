@@ -1,0 +1,26 @@
+# 任务用时与各时段编辑弹窗。
+
+# en: Time spent
+worked.title = 用时
+# en: Time spent; click to see when
+worked.spans = 任务用时，点击查看时段
+# en: Time spent, still running; click to see when
+worked.runs = 任务计时中，点击查看时段
+# en: {n} h
+worked.hours = {n} 小时
+# en: {n} min
+worked.minutes = {n} 分钟
+# en: From
+worked.from = 开始
+# en: To
+worked.to = 结束
+# en: still running
+worked.still = 计时中
+# en: Write a time like 2026-07-07 14:30; the end can't be before the start.
+worked.noTime = 请按 2026-07-07 14:30 格式填写时间，且结束时间不能早于开始时间。
+# en: Mark done
+task.finish = 标记为完成
+# en: Mark undone
+task.open = 标记为未完成
+# en: It has no end, so it doesn't count. Write one like 2026-07-07 14:30.
+worked.noEnd = 没有结束时间，因此不计入。请写入，例如 2026-07-07 14:30。

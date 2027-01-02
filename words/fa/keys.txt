@@ -1,0 +1,58 @@
+# en: Search commands or keys
+keys.find = جستجوی دستور یا کلید
+# en: Fixed keys
+keys.fixedTitle = کلیدهای ثابت
+# en: Escape closes the top layer. Arrows move or select. At a block edge, Backspace and Delete join blocks.
+keys.basics = Escape بالاترین لایه را می‌بندد. کلیدهای جهت‌نما جابه‌جا یا انتخاب می‌کنند. در لبهٔ بلوک، Backspace و Delete بلوک‌ها را به هم می‌پیوندند.
+# en: In a menu use ↑ and ↓ to choose and Enter to confirm. Tab moves between fields or table cells.
+keys.menus = در فهرست با ↑ و ↓ برگزینید و با Enter تأیید کنید. Tab میان کادرها یا خانه‌های جدول جابه‌جا می‌شود.
+# en: {paste} pastes from the clipboard. {menu} opens the context menu. {start} and {end} move to the beginning and end.
+keys.paste = {paste} از بریده‌دان می‌چسباند. {menu} فهرست زمینه را باز می‌کند. {start} و {end} به آغاز و پایان می‌برند.
+# en: Record
+keys.record = ثبت
+# en: Record a shortcut for {command}
+keys.for = ثبت میانبر برای «{command}»
+# en: Press one key combination or several in order. Enter finishes recording. Escape cancels.
+keys.instructions = یک ترکیب کلید یا چند ترکیب پشت سر هم بزنید. Enter ثبت را تمام می‌کند. Escape لغو می‌کند.
+# en: Plain letters and spaces always type text while you write.
+keys.text = هنگام نوشتن، حرف‌های تنها و فاصله همیشه متن می‌نویسند.
+# en: If nothing appears when you press a shortcut, your system or another program uses it.
+keys.system = اگر با زدن میانبری چیزی نمایش داده نمی‌شود، سیستم یا برنامهٔ دیگری از آن استفاده می‌کند.
+# en: Add shortcut
+keys.add = افزودن میانبر
+# en: Start over
+keys.again = از نو
+# en: Remove {key}
+keys.remove = برداشتن {key}
+# en: Record another in its place
+keys.instead = ثبت کلید دیگری به جای آن
+# en: Restore defaults
+keys.defaults = بازگرداندن پیش‌فرض
+# en: Fixed key
+keys.fixed = کلید ثابت
+# en: With Option, this key types a character. Try another combination.
+keys.types = این کلید با Option نویسه می‌نویسد. ترکیب دیگری را امتحان کنید.
+# en: Invalid shortcut
+keys.invalid = میانبر نامعتبر
+# en: Repeated command
+keys.duplicate = دستور تکراری
+# en: Also in the file, for Logseq or a plugin, and left as it is: {ids}
+keys.unknown = در فایل این‌ها هم هست، برای Logseq یا یک افزونه، و دست‌نخورده می‌ماند: {ids}
+# en: Close
+keys.close = بستن
+# en: {key} belongs to {command}.
+keys.taken = {key} از آنِ «{command}» است.
+# en: Overrides {key} for {command}.
+keys.wins = {key} را از «{command}» می‌گیرد.
+# en: This command already has that shortcut.
+keys.same = این دستور همین میانبر را دارد.
+# en: Tine can’t read :shortcuts in this graph’s logseq/config.edn. The default shortcuts apply until you fix the file.
+keys.unreadable = Tine نمی‌تواند ⁦:shortcuts⁩ را در ⁦logseq/config.edn⁩ این گراف بخواند. تا فایل درست نشود میانبرهای پیش‌فرض به کار می‌روند.
+# en: Some shortcuts in logseq/config.edn don’t work here. They stay in the file until you change them.
+keys.unread = برخی میانبرهای ⁦logseq/config.edn⁩ اینجا کار نمی‌کنند. تا تغییرشان ندهید در فایل می‌مانند.
+# en: AltGr is for typing characters. Try another combination.
+keys.altgr = AltGr برای نوشتن نویسه‌هاست. ترکیب دیگری را امتحان کنید.
+# en: The shortcuts changed while you were recording. Start again.
+keys.changed = هنگام ثبت، میانبرها تغییر کردند. دوباره آغاز کنید.
+# en: {key} waits for another key.
+keys.more = {key} منتظر کلید بعدی است.

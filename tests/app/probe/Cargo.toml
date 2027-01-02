@@ -1,0 +1,12 @@
+# A small app that exists only to test the driver (tests/app). It knows nothing of Tine.
+[package]
+name = "probe"
+version = "0.0.1"
+edition = "2021"
+[build-dependencies]
+tauri-build = "2"
+[dependencies]
+tauri = { version = "2", features = [] }
+[features]
+custom-protocol = ["tauri/custom-protocol"]
+[workspace]

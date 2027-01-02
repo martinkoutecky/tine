@@ -1,0 +1,31 @@
+# پیرامون صفحه: نام‌های دیگر، صفحه‌های بالا و زیر آن، و صفحه‌های دارای این برچسب.
+
+# en: The pages above this one
+around.above = صفحه‌های بالاتر
+# en: Also called:
+around.aliases = نام‌های مستعار:
+# en: Pages that share a name with it:
+around.others = صفحه‌هایی که نام مشترک دارند:
+# en: One of these pages has the name of another in its alias property. Links to any of them count as links to all.
+around.othersWhy = یکی از این صفحه‌ها نام دیگری را در ویژگی نام مستعار خود دارد. پیوند به هر یک، پیوند به همهٔ آن‌ها شمرده می‌شود.
+# en: Another file has the same name:
+around.sameName = فایل دیگری همین نام را دارد:
+# en: Links lead to only one of these files. Rename one of them, so that each has a name of its own, or merge them.
+around.sameNameWhy = پیوندها تنها به یکی از این فایل‌ها می‌رسند. یکی را تغییر نام دهید تا هر کدام نام خود را داشته باشد، یا آن‌ها را ادغام کنید.
+# en: 1 page under {page}
+around.below.one = ۱ صفحه زیر {page}
+# en: {n} pages under {page}
+around.below.other = {n} صفحه زیر {page}
+# en: 1 page tagged with {page}
+around.tagged.one = ۱ صفحه با برچسب {page}
+# en: Pages tagged with {page}: {n}
+around.tagged.other = صفحه‌های دارای برچسب {page}: {n}
+
+# en: There are no pages under this name.
+tree.none = هیچ صفحه‌ای زیر این نام نیست.
+# en: 1 more isn't shown.
+tree.more.one = ۱ مورد دیگر نمایش داده نشده است.
+# en: {n} more aren't shown.
+tree.more.other = {n} مورد دیگر نمایش داده نشده است.
+# en: Merge…
+around.merge = ادغام …

@@ -1,0 +1,24 @@
+# علاقه‌مندی‌ها و صفحهٔ مدیریت آن‌ها (فصل ۰۷).
+
+# en: Arrange them on a page
+command.favourites/arrange = مدیریت در یک صفحه
+# en: The page "{page}" arranges your favorites now. Logseq's own list of favorites no longer follows.
+favourites.arranged = اکنون صفحهٔ «{page}» علاقه‌مندی‌های شما را مدیریت می‌کند. فهرست خود Logseq دیگر همراهی نمی‌کند.
+# en: Give Logseq the list…
+command.favourites/hand-over = انتقال فهرست به Logseq…
+# en: Give Logseq these favorites?
+favourites.handOverAsk = این علاقه‌مندی‌ها به Logseq داده شوند؟
+# en: Logseq's own list is replaced by your favorite pages in this order, without the groups. The page here stays as it is.
+favourites.handOverText = فهرست خود Logseq با صفحه‌های علاقه‌مند شما به همین ترتیب (بدون گروه‌ها) جایگزین می‌شود. این صفحه دست‌نخورده می‌ماند.
+# en: Replace its list
+favourites.handOverYes = جایگزینی فهرست
+# en: Name of the group
+favourites.heading = نام گروه
+# en: New group
+command.favourites/new-heading = گروه جدید
+# en: Open their page
+command.favourites/open-page = باز کردن صفحهٔ آن
+# en: Favorites
+favourites.pageName = علاقه‌مندی‌ها
+# en: Remove the group, keep what is in it
+favourites.removeHeading = حذف گروه و نگه داشتن محتوای آن

@@ -1,0 +1,30 @@
+[package]
+name = "authority"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+rules.workspace = true
+page.workspace = true
+acts.workspace = true
+foreign.workspace = true
+store.workspace = true
+jiff.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+sim-signs.workspace = true
+facts.workspace = true
+near.workspace = true
+sim-costs.workspace = true
+sim-world.workspace = true
+
+# it takes in the hand of the acts' law, whose own tests are not to run twice
+[[test]]
+name = "whole_take"
+harness = false
+
+[lints]
+workspace = true

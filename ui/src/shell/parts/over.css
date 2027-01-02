@@ -1,0 +1,8 @@
+/* What lies over the window, from below to above (over.ts). What stands within it has less than 9. */
+[data-over="beside"] { z-index: 9; }
+.narrow:of(shell) .side:of(left, right) { z-index: 10; }
+[data-over="find"] { z-index: 11; }
+[data-over="bar"], [data-over="completing"] { z-index: 12; }
+[data-over="writing"] { z-index: 13; }
+[data-over="layer"] { z-index: 20; }
+[data-over="notices"] { z-index: 25; }

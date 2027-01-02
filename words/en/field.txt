@@ -1,0 +1,8 @@
+# The place in which one was writing is gone (another program took its row, its query or its page), and the window holds the words.
+# {label} is what that place was called, as “Cell of the table” or “Search”.
+field.gone = The page changed while you were writing in “{label}”, and that place is gone. Your words stay here; Escape closes this and offers them for copying.
+field.goneKnown = The page changed while you were writing in “{label}”. Enter, or a click elsewhere, puts your words there; Escape closes this and offers them for copying.
+field.goneBlock = The page changed while you were writing in “{label}”. Your words go into their block as you type; press Enter when you are done.
+field.after = Your words have gone to “{label}”. What you write now has no place yet; Escape closes this and offers it for copying.
+field.hasGone = The place in which it was written is gone.
+field.close = Close

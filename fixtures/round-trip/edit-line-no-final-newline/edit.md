@@ -1,0 +1,1 @@
+`one` becomes `1`.

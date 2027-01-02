@@ -1,0 +1,411 @@
+# چارچوب پنجره: نوارهای کناری، زبانه‌ها و بخش‌ها.
+
+# en: More
+bar.more = بیشتر
+# en: How the selected words look
+bar.name = قالب‌بندی متن انتخاب‌شده
+# en: Colour of the words
+bar.colour = رنگ متن
+
+# en: Blocks to link to
+completing.blocks = بلوک‌ها برای پیوند
+# en: Boxes
+completing.boxes = کادرها
+# en: What to insert or do
+completing.commands = درج یا اجرای دستور
+# en: Languages of code
+completing.languages = زبان‌های کد
+# en: Pages to link to
+completing.pages = صفحه‌ها برای پیوند
+# en: Filled in when the template is used
+completing.placeholders = هنگام استفاده از الگو پر می‌شوند
+# en: Plain code
+completing.plainCode = کد ساده
+# en: Names of properties
+completing.properties = نام ویژگی‌ها
+# en: Tags
+completing.tags = برچسب‌ها
+# en: What this property has elsewhere
+completing.values = مقدارهای قبلی این ویژگی
+
+# en: Caution
+box.caution = احتیاط
+# en: Centered
+box.center = وسط‌چین
+# en: Example
+box.example = مثال
+# en: Important
+box.important = مهم
+# en: Note
+box.note = یادداشت
+# en: Pinned
+box.pinned = سنجاق‌شده
+# en: Quote
+box.quote = نقل‌قول
+# en: Tip
+box.tip = نکته
+# en: Verse
+box.verse = شعر
+# en: Warning
+box.warning = هشدار
+
+# en: The page it is used on
+placeholder.currentPage = صفحهٔ فعلی
+# en: The time
+placeholder.time = ساعت فعلی
+# en: Today
+placeholder.today = امروز
+# en: Tomorrow
+placeholder.tomorrow = فردا
+# en: Yesterday
+placeholder.yesterday = دیروز
+
+# en: Journals
+place.journals = روزنگار
+# en: All pages
+view.all-pages = همهٔ صفحه‌ها
+# en: Search
+view.search = جستجو
+# en: This version of Tine cannot show “{view}”. It is kept as it was, for one that can.
+place.unknown = این نسخهٔ Tine نمی‌تواند «{view}» را نمایش دهد. همان‌طور نگه داشته شد تا نسخهٔ سازگار آن را باز کند.
+# en: Filter page names
+all.filter = پالایش نام صفحه‌ها
+# en: Page
+all.byName = صفحه
+# en: Updated
+all.byChange = به‌روزرسانی
+# en: Backlinks
+all.byLinks = پیوندهای ورودی
+# en: Order
+all.order = ترتیب
+# en: Show journals
+all.days = نمایش روزنگارها
+# en: As a tree
+all.tree = درختی
+# en: Collapse all
+all.foldAll = جمع کردن همه
+# en: Expand all
+all.unfoldAll = گستردن همه
+# en: 1 page
+all.number.one = ۱ صفحه
+# en: {n} pages
+all.number.other = {n} صفحه
+# en: No page has that in its name.
+all.none = هیچ صفحه‌ای این عبارت را در نامش ندارد.
+# en: pages under it
+all.under = صفحه‌های زیرمجموعه
+
+# en: (empty)
+block.empty = (خالی)
+# en: This block is gone.
+block.gone = این بلوک دیگر وجود ندارد.
+# en: Block
+block.menu = بلوک
+# en: Reference
+block.reference = ارجاع
+# en: Move to the end of {page}
+block.toPage = انتقال به پایان {page}
+# en: Text
+text.menu = متن
+# en: Above this block
+block.way = مسیر بالای این بلوک
+# en: No block has the id {id} any more.
+reference.gone = دیگر هیچ بلوکی با شناسهٔ {id} وجود ندارد.
+# en: this block is gone
+reference.isGone = این بلوک دیگر وجود ندارد
+# en: What refers to this block
+reference.list = ارجاع‌ها به این بلوک
+# en: Open to write in
+reference.write = باز کردن برای نوشتن
+# en: Shows the block by itself, with all these places under it to write in
+reference.write.how = این بلوک را جداگانه نشان می‌دهد و همهٔ این جاها را زیر آن برای نوشتن
+# en: 1 place refers to this block
+reference.places.one = ۱ جا به این بلوک ارجاع داده است
+# en: {n} places refer to this block
+reference.places.other = {n} جا به این بلوک ارجاع داده است
+# en: Done
+reference.tick = انجام‌شده
+# en: Collapse or expand…
+menu.folding = جمع کردن و گستردن…
+# en: Heading
+menu.heading = سرتیتر
+# en: Colour
+menu.colour = رنگ
+# en: Move or sort…
+menu.moving = جابه‌جایی یا مرتب‌سازی…
+# en: Task…
+menu.task = کار…
+# en: Zoom into block
+menu.zoom = تمرکز روی این بلوک
+# en: Copy / export as…
+menu.export = کپی / برون‌بری به‌شکل…
+# en: Copy block
+menu.copyBlock = کپی بلوک
+# en: Cut block
+menu.cutBlock = برش بلوک
+# en: Copy link
+menu.copyLink = کپی پیوند
+# en: Copy embed
+menu.copyEmbed = کپی جاسازی
+# en: Auto
+menu.auto = خودکار
+
+# en: Tine Next
+left.program = Tine Next
+# en: New page
+left.newPage = صفحهٔ جدید
+# en: The graph {graph}
+left.graph = گراف {graph}
+# en: Left sidebar
+left.name = نوار کناری راست
+# en: Recent
+left.recent = اخیر
+# en: Width of the left sidebar
+left.width = عرض نوار کناری راست
+# en: More for {part}
+left.menu = گزینه‌های بیشتر برای {part}
+# en: Favorites
+left.favourites = علاقه‌مندی‌ها
+# en: Pages you add to your favorites from their menu are listed here.
+left.noFavourites = صفحه‌هایی که از منو به علاقه‌مندی‌ها می‌افزایید اینجا می‌آیند.
+
+# en: Open this outside Tine?
+outside.ask = بیرون از Tine باز شود؟
+# en: Your computer opens it in the program it has for it: {address}
+outside.text = رایانه آن را با برنامهٔ خودش باز می‌کند: {address}
+# en: Open
+outside.yes = باز کردن
+
+# en: Carry unfinished tasks to today
+page.carryTasks = انتقال وظیفه‌های ناتمام به امروز
+# en: Delete {page}?
+page.deleteAsk = حذف {page}؟
+# en: Its file goes to the trash folder of the graph. Undo brings the page back. Links to it and the pages under its name stay.
+page.deleteText = فایل آن به پوشهٔ سطل بازیافت گراف می‌رود و با واگرد برمی‌گردد. پیوندها و صفحه‌های زیر آن باقی می‌مانند.
+# en: What you wrote on it last is not in its file yet; that goes too.
+page.deleteUnsaved = آخرین نوشته‌های شما هنوز در فایل ذخیره نشده‌اند و همراه آن حذف می‌شوند.
+# en: Delete the page
+page.deleteYes = حذف صفحه
+# en: Add to favorites
+page.favourite = افزودن به علاقه‌مندی‌ها
+# en: Fetch unfinished tasks
+page.fetchTasks = آوردن وظیفه‌های ناتمام
+# en: Icon
+page.icon = آیکون
+# en: Icon of {page}
+page.iconAsk = آیکون {page}
+# en: Take the icon away
+page.iconNone = حذف آیکون
+# en: Some icons
+page.iconSome = چند آیکون
+# en: An emoji, up to four letters, or a picture of the graph, written as ../assets/leaf.png.
+page.iconText = یک ایموجی، حداکثر چهار حرف، یا مسیر تصویری در گراف مانند ⁦../assets/leaf.png⁩.
+# en: Use this icon
+page.iconYes = اعمال آیکون
+# en: New name
+page.newName = نام جدید
+# en: Remove from favorites
+page.notFavourite = حذف از علاقه‌مندی‌ها
+# en: Remove from favorites
+command.favourite/remove = حذف از علاقه‌مندی‌ها
+# en: Use the journals as home page
+page.notHome = استفاده از روزنگار به‌عنوان صفحهٔ خانه
+# en: {name} is another name of {page}
+page.aliasAsk = {name} نام مستعار {page} است
+# en: Take the name from it
+page.aliasTake = گرفتن این نام برای این صفحه
+# en: Merge this page into that one, or take the name for this page? Then the other isn't called so any more.
+page.aliasText = این صفحه با آن یکی ادغام شود یا این نام به این صفحه اختصاص یابد؟ در حالت دوم، صفحهٔ دیگر دیگر این نام مستعار را نخواهد داشت.
+# en: There is a page {pages} already
+page.mergeAsk.one = صفحهٔ {pages} از قبل وجود دارد
+# en: There are pages of these names already: {pages}
+page.mergeAsk.other = صفحه‌هایی با این نام‌ها از قبل وجود دارند: {pages}
+# en: Merge the two? The notes of this page will follow those that are there, and links lead to the one page. Undo takes it all back.
+page.mergeText = هر دو صفحه ادغام شوند؟ یادداشت‌های این صفحه زیر یادداشت‌های آن صفحه قرار می‌گیرند و پیوندها به صفحهٔ واحد می‌روند. واگرد همه را برمی‌گرداند.
+# en: Merge
+page.mergeYes = ادغام
+# en: Menu of the page
+page.menu = منوی صفحه
+# en: A day keeps its date, but its notes can go to another page, there or new, under what stands on it. A link to that page stays here.
+page.moveNotes = روزنگار تاریخ خود را نگه می‌دارد، اما یادداشت‌هایش را می‌توان به صفحهٔ دیگری (موجود یا جدید) منتقل کرد. پیوندی به آن صفحه اینجا می‌ماند.
+# en: Move the notes of {page} to
+page.moveNotesAsk = انتقال یادداشت‌های {page} به
+# en: Move
+page.moveNotesYes = انتقال
+# en: This is another name of {page}. Links that use it follow; the page and its file keep their name.
+page.renameAlias = این نام مستعار {page} است. پیوندهایی که از آن استفاده می‌کنند به‌روز می‌شوند؛ نام اصلی صفحه و فایلش ثابت می‌ماند.
+# en: Rename {page}
+page.renameAsk = تغییر نام {page}
+# en: {name} is linked to already
+page.renameLinked = پیوندهایی به {name} وجود دارد
+# en: 1 link uses that name, on {pages}. It will lead to this page.
+page.renameLinks.one = ۱ پیوند در {pages} از این نام استفاده می‌کند و پس از تغییر نام به این صفحه می‌رود.
+# en: {n} links use that name, on {pages}. They will lead to this page.
+page.renameLinks.other = {n} پیوند در {pages} از این نام استفاده می‌کند و پس از تغییر نام به این صفحه می‌رود.
+# en: Links to it, its file and the pages under its name follow. Undo takes it all back.
+page.renameText = پیوندها، فایل و صفحه‌های زیرمجموعهٔ آن نیز به‌روز می‌شوند. واگرد همه را برمی‌گرداند.
+# en: Rename
+page.renameYes = تغییر نام
+# en: Another file has the name of this page, and links and favorites lead to that one. Rename one of them first.
+page.sharesName = فایل دیگری نام این صفحه را دارد و پیوندها و علاقه‌مندی‌ها به آن می‌روند. ابتدا نام یکی را تغییر دهید.
+
+# en: All that is open here
+right.all = همهٔ آنچه اینجا باز است
+# en: Close all
+command.right/close-all = بستن همه
+# en: Collapse all
+command.right/fold-all = جمع کردن همه
+# en: Nothing open. Shift-click a page or block to open it here.
+right.none = چیزی باز نیست. برای باز کردن صفحه یا بلوک در اینجا، با Shift روی آن کلیک کنید.
+# en: Close the right sidebar
+right.shut = بستن نوار کناری چپ
+# en: Sidebar
+right.title = نوار کناری
+# en: Expand all
+right.unfoldAll = گستردن همه
+# en: Right sidebar
+right.name = نوار کناری چپ
+# en: What can be done with it
+right.menu = کارهایی که می‌توان با آن کرد
+# en: Close
+right.close = بستن
+# en: Width of the right sidebar
+right.width = عرض نوار کناری چپ
+
+# en: {page}
+split.name = {page}
+# en: Border between the splits
+split.width = مرز میان بخش‌ها
+
+# en: Tabs
+tab.all = زبانه‌ها
+# en: Close {page}
+tab.closeNamed = بستن {page}
+# en: {page} is pinned.
+tab.closePinned = {page} سنجاق شده است.
+# en: Collapse the tabs under {page}
+tab.fold = جمع کردن زبانه‌های زیر {page}
+# en: Tab
+tab.menu = زبانه
+# en: No open tab has this name.
+tab.none = هیچ زبانهٔ بازی با این نام نیست.
+# en: Close a pinned tab?
+tab.pinned = بستن زبانهٔ سنجاق‌شده؟
+# en: Double-click to pin
+tab.pins = برای سنجاق کردن دوبار کلیک کنید
+# en: Pinned: links open in a new tab. Double-click to unpin
+tab.unpins = سنجاق‌شده: پیوندها در زبانهٔ تازه باز می‌شوند. برای برداشتن سنجاق دوبار کلیک کنید
+
+# en: of {page}
+name.alias = نام مستعار {page}
+# en: no page yet
+name.missing = هنوز صفحه‌ای نیست
+
+# en: Look among
+search.among = جستجو در
+# en: Everything
+search.among.all = همه چیز
+# en: Words in blocks
+search.among.blocks = متن بلوک‌ها
+# en: Names of pages
+search.among.names = نام صفحه‌ها
+# en: On {page}
+search.among.page = در {page}
+# en: All
+search.short.all = همه
+# en: Pages
+search.short.names = صفحه‌ها
+# en: Blocks
+search.short.blocks = بلوک‌ها
+# en: This page
+search.short.page = این صفحه
+# en: Nothing found.
+search.none = چیزی پیدا نشد.
+# en: There is no such template. A block becomes one by the command "Make it a template".
+search.noTemplate = چنین الگویی وجود ندارد. هر بلوک با دستور «تبدیل به الگو» به الگو تبدیل می‌شود.
+# en: Name of a page
+search.page = نام صفحه
+# en: Name of a template
+search.template = نام الگو
+# en: Keep as a search tab: {words}
+search.keep = نگه داشتن در زبانهٔ جستجو: {words}
+# en: Create page: {name}
+search.create = ساختن صفحه: {name}
+# en: move
+search.keys.move = جابه‌جایی
+# en: open
+search.keys.open = باز کردن
+# en: commands
+search.keys.commands = فرمان‌ها
+# en: Pages
+search.part.pages = صفحه‌ها
+# en: Create
+search.part.new = ساختن
+# en: Commands
+search.part.commands = فرمان‌ها
+# en: Blocks
+search.part.blocks = بلوک‌ها
+# en: page
+search.sign.page = صفحه
+# en: new
+search.sign.new = تازه
+# en: cmd
+search.sign.command = فرمان
+# en: block
+search.sign.block = بلوک
+# en: All words must be there. "two words" as a phrase, -word without it, this OR that.
+search.forms = همهٔ واژه‌ها باید باشند. "دو واژه" عبارت دقیق، -واژه برای حذف، واژه۱ OR واژه۲ برای یکی از دو.
+# en: Show 1 more page
+search.morePages.one = نمایش ۱ صفحهٔ دیگر
+# en: Show {n} more pages
+search.morePages.other = نمایش {n} صفحهٔ دیگر
+# en: Show 1 more template
+search.moreTemplates.one = نمایش ۱ الگوی دیگر
+# en: Show {n} more templates
+search.moreTemplates.other = نمایش {n} الگوی دیگر
+# en: Show 1 more block
+search.moreBlocks.one = نمایش ۱ بلوک دیگر
+# en: Show {n} more blocks
+search.moreBlocks.other = نمایش {n} بلوک دیگر
+
+# en: No command has this name.
+palette.none = هیچ دستوری با این نام نیست.
+
+# en: {label}: {value}
+text.labelled = {label}: {value}
+# en: Merge the two files named {page}
+page.filesAsk = دو فایل با نام {page} ادغام شوند
+# en: The notes of one follow those of the other, and its file goes to the trash. Undo takes it all back.
+page.filesText = یادداشت‌های یکی پس از دیگری می‌آید و فایل آن به سطل بازیافت می‌رود. «واگرد» همه چیز را برمی‌گرداند.
+# en: Keep {file} and put {other} into it
+page.filesInto = {file} بماند و {other} در آن ریخته شود
+# en: Along the lower edge of the window
+split.along.down = در امتداد لبهٔ پایینی پنجره
+# en: Along the left edge of the window
+split.along.left = در امتداد لبهٔ چپ پنجره
+# en: Along the right edge of the window
+split.along.right = در امتداد لبهٔ راست پنجره
+# en: Along the upper edge of the window
+split.along.up = در امتداد لبهٔ بالایی پنجره
+# en: Splits
+split.choose = بخش‌ها
+# en: Lower edge of {page}
+split.edge.down = لبهٔ پایینی {page}
+# en: Left edge of {page}
+split.edge.left = لبهٔ چپ {page}
+# en: Right edge of {page}
+split.edge.right = لبهٔ راست {page}
+# en: Upper edge of {page}
+split.edge.up = لبهٔ بالایی {page}
+# en: Arrows: to a border or another split. Enter: go there. Shift+Enter: take the tab there. Space: fill the window. Delete: close the split.
+split.hint = کلیدهای جهت: به یک مرز یا بخش دیگر. Enter: رفتن به آنجا. Shift+Enter: بردن زبانه به آنجا. Space: پر کردن پنجره. Delete: بستن بخش.
+# en: Arrows: to an edge, where another split can come.
+split.hintAlone = کلیدهای جهت: به لبه‌ای که بخش دیگری می‌تواند بیاید.
+# en: Shift and arrows: move the border. Type a page's name: it opens in a new split here. Enter: the page you are on. Shift+Enter: take the tab there.
+split.hintBorder = Shift و کلیدهای جهت: جابه‌جا کردن مرز. نام یک صفحه را بنویسید: در بخشی تازه همین‌جا باز می‌شود. Enter: صفحهٔ کنونی. Shift+Enter: بردن زبانه به آنجا.
+# en: Type a page's name: it opens in a new split here. Enter: the page you are on. Shift+Enter: take the tab there.
+split.hintEdge = نام یک صفحه را بنویسید: در بخشی تازه همین‌جا باز می‌شود. Enter: صفحهٔ کنونی. Shift+Enter: بردن زبانه به آنجا.
+# en: Border of {page}
+split.isBorder = مرز {page}
+# en: Split {n} of {all}: {page}
+split.isSplit = بخش {n} از {all}: {page}

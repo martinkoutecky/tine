@@ -1,0 +1,4 @@
+# Two that are needed; one that isn't; one without a reason.
+library ui/src/shell/index.tsx | shell -> csstype | shows that an exception with a reason holds
+syntax crates/acts/src/lib.rs | "LATER" | nothing in this example is refused in these words
+only crates/facts/src/lib.rs | rules::apply in facts

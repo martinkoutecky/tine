@@ -1,0 +1,82 @@
+@import "pdfjs-dist/web/pdf_viewer.css";
+
+* { box-sizing: border-box; }
+html, body, #pdf-root { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: var(--pdf-bg); color: var(--pdf-ink); }
+#pdf-root { font: var(--less) var(--pdf-font); display: flex; flex-direction: column; }
+
+/* everything but the pages is as large as in the window round it */
+:is(.pdf-toolbar, .pdf-find-bar, .pdf-banner, .pdf-outline, .pdf-state) { zoom: var(--everything, 1); }
+.pdf-toolbar { display: flex; align-items: center; gap: 2px; padding: 3px 5px; min-height: 32px; background: var(--pdf-chrome); border-bottom: 1px solid var(--pdf-border); flex-shrink: 0; user-select: none; flex-wrap: wrap; font-size: var(--fine); }
+.pdf-toolbar button, .pdf-find-bar button, .pdf-banner button, .pdf-state button { appearance: none; border: 1px solid transparent; background: transparent; color: var(--pdf-ink); border-radius: var(--round-chip); padding: 2px 5px; font: inherit; cursor: pointer; line-height: 1.3; white-space: nowrap; flex-shrink: 0; }
+.pdf-toolbar button:hover, .pdf-find-bar button:hover { background: color-mix(in srgb, var(--pdf-ink) 8%, transparent); }
+.pdf-toolbar button[aria-pressed="true"] { background: color-mix(in srgb, var(--pdf-accent) 18%, transparent); border-color: color-mix(in srgb, var(--pdf-accent) 45%, transparent); }
+.pdf-toolbar input.pdf-page-input { width: 38px; padding: 2px 4px; border: 1px solid var(--pdf-border); border-radius: var(--round-chip); background: transparent; color: var(--pdf-ink); font: inherit; text-align: right; flex-shrink: 0; }
+.pdf-sep { width: 1px; height: 15px; background: var(--pdf-border); margin: 0 2px; flex-shrink: 0; }
+.pdf-spacer { flex: 1; min-width: 2px; }
+.pdf-muted { color: var(--pdf-muted); white-space: nowrap; flex-shrink: 0; }
+.pdf-zoom-readout { min-width: 34px; text-align: center; font-variant-numeric: tabular-nums; }
+
+.pdf-find-bar { display: flex; align-items: center; gap: 6px; padding: 5px 10px; background: var(--pdf-chrome); border-bottom: 1px solid var(--pdf-border); flex-shrink: 0; }
+.pdf-find-bar[hidden], .pdf-banner[hidden], .pdf-banner button[hidden], .pdf-outline[hidden], .pdf-state[hidden] { display: none; }
+.pdf-find-bar input { flex: 0 1 240px; min-width: 120px; padding: 3px 7px; border: 1px solid var(--pdf-border); border-radius: var(--round-chip); background: transparent; color: var(--pdf-ink); font: inherit; }
+.pdf-find-count { color: var(--pdf-muted); font-variant-numeric: tabular-nums; min-width: 72px; }
+
+.pdf-banner { display: flex; align-items: center; gap: 10px; padding: 6px 12px; background: var(--warn-back); border-bottom: 1px solid var(--warn-line); flex-shrink: 0; }
+.pdf-banner button { border-color: var(--warn-line); background: color-mix(in srgb, var(--pdf-ink) 6%, transparent); }
+
+.pdf-body { position: relative; display: flex; flex: 1; min-height: 0; overflow: hidden; }
+.pdf-outline { width: 240px; max-width: 40%; flex-shrink: 0; background: var(--pdf-chrome); border-right: 1px solid var(--pdf-border); overflow: auto; padding: 8px 6px; }
+.pdf-outline-list { list-style: none; margin: 0; padding: 0 0 0 12px; }
+.pdf-outline > .pdf-outline-list { padding-left: 0; }
+.pdf-outline-row { display: flex; align-items: flex-start; gap: 2px; }
+.pdf-outline-toggle, .pdf-outline-spacer { width: 18px; flex-shrink: 0; text-align: center; }
+.pdf-outline-toggle { appearance: none; border: 0; background: transparent; color: var(--pdf-muted); cursor: pointer; padding: 2px 0; font: inherit; }
+.pdf-outline-item { appearance: none; border: 0; background: transparent; color: var(--pdf-ink); text-align: left; cursor: pointer; padding: 2px 4px; border-radius: var(--round-least); font: inherit; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pdf-outline-item:hover { background: color-mix(in srgb, var(--pdf-ink) 8%, transparent); }
+.pdf-empty { margin: 8px; color: var(--pdf-muted); }
+
+.pdf-stage { position: relative; flex: 1; min-width: 0; height: 100%; }
+.pdf-container { position: absolute; inset: 0; overflow: auto; outline: none; }
+.pdfViewer .page { margin: 8px auto; box-shadow: 0 1px 4px var(--pdf-shadow); background: var(--pdf-paper); }
+
+/* Light / Warm / Dark page tones affect only page canvases (not UI chrome or highlights). */
+:root[data-tone="Warm"] .pdfViewer .page .canvasWrapper { filter: sepia(0.24) brightness(0.97) contrast(0.96); }
+:root[data-tone="Dark"] .pdfViewer .page .canvasWrapper { filter: invert(0.9) hue-rotate(180deg); }
+:root[data-tone="Dark"] .pdfViewer .page { background: var(--pdf-paper-dark); }
+
+/* What this page can't show. */
+.pdf-missing { position: absolute; inset: 0 0 auto; z-index: 4; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 10px; padding: 8px 12px; background: var(--warn-back); color: var(--pdf-ink); border-bottom: 1px solid var(--warn-line); }
+.pdf-missing p { margin: 0; }
+.pdf-missing button { appearance: none; border: 1px solid var(--warn-line); background: color-mix(in srgb, var(--pdf-ink) 6%, transparent); color: inherit; border-radius: var(--round-chip); padding: 2px 8px; font: inherit; cursor: pointer; }
+
+/* Row 71 highlight layer slot: sits above page canvas and below selectable text. */
+.pdfViewer .page .tine-highlights { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
+
+/* OwnTextLayer: 100 px font scaled down so WebKitGTK glyph rounding never drifts. */
+.pdfViewer .textLayer.own { z-index: 2; opacity: 1; }
+.pdfViewer .textLayer.own > span {
+  position: absolute; color: transparent; white-space: pre; cursor: text; transform-origin: 0% 0%;
+  font-size: var(--pdf-layer); line-height: 1; zoom: 1.0001;
+  transform: rotate(var(--r, 0deg)) scale(calc(var(--a) * var(--total-scale-factor)), calc(var(--b) * var(--total-scale-factor)));
+}
+.pdfViewer .textLayer.own ::selection { background: var(--pdf-chosen); }
+.pdfViewer .textLayer.own .highlight { background-color: var(--pdf-found); border-radius: var(--round-word); }
+.pdfViewer .textLayer.own .highlight.selected { background-color: var(--pdf-found-now); }
+
+/* Annotation links sit above selectable text without blocking text selection elsewhere on the page. */
+.pdfViewer .page .annotationLayer { z-index: 3; pointer-events: none; }
+.pdfViewer .page .annotationLayer section, .pdfViewer .page .annotationLayer a { pointer-events: auto; }
+
+.pdf-context-menu { position: fixed; z-index: 20; min-width: 110px; padding: 4px; background: var(--pdf-chrome); border: 1px solid var(--pdf-border); border-radius: var(--round); box-shadow: 0 4px 16px var(--pdf-shadow); font-size: calc(var(--less) * var(--everything, 1)); }
+.pdf-context-menu[hidden] { display: none; }
+.pdf-context-menu button { display: block; width: 100%; text-align: left; appearance: none; border: 0; background: transparent; color: var(--pdf-ink); border-radius: var(--round-chip); padding: 5px 10px; font: inherit; cursor: pointer; }
+.pdf-context-menu button:hover, .pdf-context-menu button:focus-visible { background: color-mix(in srgb, var(--pdf-accent) 18%, transparent); outline: none; }
+
+.pdf-state { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px; text-align: center; background: var(--pdf-bg); z-index: 5; }
+.pdf-state p { margin: 0; max-width: 420px; line-height: 1.5; }
+.pdf-state form { display: flex; gap: 8px; }
+.pdf-state input[type="password"] { padding: 5px 8px; border: 1px solid var(--pdf-border); border-radius: var(--round-chip); background: var(--pdf-chrome); color: var(--pdf-ink); font: inherit; }
+.pdf-state button { border-color: var(--pdf-border); background: var(--pdf-chrome); padding: 5px 12px; }
+
+/* The keyboard is elsewhere. */
+.elsewhere input:focus { outline: none; caret-color: transparent; }

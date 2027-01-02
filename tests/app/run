@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# tests/app/run [pytest arguments]: builds the probe app and runs the driver's tests, through the build service.
+# REPEAT=10 tests/app/run -q    runs them 10 times in a row and stops at the first failure (a run is killed after 10 minutes).
+set -eu
+cd "$(dirname "$(readlink -f "$0")")/../.."
+source "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/env.sh"
+exec bin/build --limit "${LIMIT:-600}" --wait-limit 7200 --out debug/probe \
+  --before 'cargo build --manifest-path tests/app/probe/Cargo.toml --features custom-protocol' \
+  test -- env APP_WEBKIT="${APP_WEBKIT:-}" APP_SCREEN="${APP_SCREEN:-}" bash -c '
+    export APP_PROBE="$CARGO_TARGET_DIR/debug/probe" PYTHONDONTWRITEBYTECODE=1
+    [ -x "$APP_PROBE" ] || { echo "no probe at $APP_PROBE (CARGO_TARGET_DIR=$CARGO_TARGET_DIR)"; exit 1; }
+    for i in $(seq 1 "${REPEAT:-1}"); do
+      [ "${REPEAT:-1}" = 1 ] || echo "== run $i"
+      python3 -m pytest -p no:cacheprovider tests/app/test_driver.py "$@" || exit 1
+    done' run "$@"

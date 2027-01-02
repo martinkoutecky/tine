@@ -1,0 +1,62 @@
+# en: Filtered: {n} of {of}
+computed.on = پالایش‌شده: {n} از {of}
+# en: Filter off. {reason}
+computed.off = پالایه خاموش است. {reason}
+# en: The expression is empty.
+computed.Empty = عبارت خالی است.
+# en: The expression is too long.
+computed.TooLong = عبارت بیش از حد بلند است.
+# en: A value is too large.
+computed.TooLarge = مقدار بیش از حد بزرگ است.
+# en: A quote or parenthesis is missing.
+computed.NotClosed = گیومه یا پرانتز بسته نشده است.
+# en: Check the expression for a missing or unexpected symbol.
+computed.Unexpected = نشانه‌ای در عبارت کم یا زیاد است.
+# en: Unknown column “{name}”.
+computed.NoColumn = ستون «{name}» ناشناخته است.
+# en: Unknown formula “{name}”.
+computed.NoFormula = فرمول «{name}» ناشناخته است.
+# en: Unknown function or member “{name}”.
+computed.NoFunction = تابع یا عضو «{name}» ناشناخته است.
+# en: A value for “{name}” is missing or of the wrong kind.
+computed.Kind = مقداری برای «{name}» نیست یا از نوع درست نیست.
+# en: Formula “{name}” refers back to itself.
+computed.Circle = فرمول «{name}» به خودش ارجاع می‌دهد.
+# en: Division by zero.
+computed.DividedByZero = تقسیم بر صفر.
+# en: Invalid time span “{name}”.
+computed.NoSpan = بازهٔ زمانی «{name}» معتبر نیست.
+# en: Too many nested expressions.
+computed.TooDeep = عبارت‌های تودرتو بیش از حد زیادند.
+# en: Every row must give true or false.
+computed.NotTrueOrFalse = نتیجهٔ هر ردیف باید درست یا نادرست باشد.
+# en: Edit
+computed.edit = ویرایش
+# en: Filter
+computed.filter = پالایه
+# en: New computed column
+command.field/new-computed = ستون محاسباتی جدید
+# en: Column name
+computed.name = نام ستون
+# en: Expression
+computed.source = عبارت
+# en: That column name is already in use.
+computed.used = این نام ستون قبلاً استفاده شده است.
+# en: Use a–z, 0–9 and hyphens for the column name.
+computed.invalid = در نام ستون از a–z و 0–9 و خط تیره استفاده کنید.
+# en: Save
+computed.save = ذخیره
+# en: Then
+computed.then = آنگاه
+# en: Else
+computed.else = وگرنه
+# en: If
+computed.if = اگر
+# en: End if
+computed.end = پایان شرط
+# en: Quote text
+computed.quote = نقل‌قول
+# en: After saving, this will read “{source}”.
+computed.preview = پس از ذخیره چنین خوانده می‌شود «{source}».
+# en: Value
+computed.value = مقدار

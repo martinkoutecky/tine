@@ -1,0 +1,12 @@
+{
+  "name": "composition-trials",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@codemirror/commands": "6.11.2",
+    "@codemirror/state": "6.7.6",
+    "@codemirror/view": "6.44.5",
+    "esbuild": "0.28.2",
+    "playwright-core": "1.66.1"
+  }
+}

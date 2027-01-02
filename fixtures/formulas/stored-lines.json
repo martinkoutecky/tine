@@ -1,0 +1,22 @@
+[
+ {
+  "expression": "cost * 2",
+  "stored": "cost * 2"
+ },
+ {
+  "expression": "((cost + 1) * 2)",
+  "stored": "( (cost + 1) * 2)"
+ },
+ {
+  "expression": "(((a)))",
+  "stored": "( ( (a)))"
+ },
+ {
+  "expression": "tags.contains('#x')",
+  "stored": "tags.contains('\\#x')"
+ },
+ {
+  "expression": "\"# one\" + page",
+  "stored": "\"\\# one\" + page"
+ }
+]

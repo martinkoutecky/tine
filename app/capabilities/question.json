@@ -1,0 +1,6 @@
+{
+  "identifier": "question",
+  "description": "Permissions for the windows that ask something (app/src/ask.rs).",
+  "webviews": ["asks-*"],
+  "permissions": ["question"]
+}

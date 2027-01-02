@@ -1,0 +1,2 @@
+# store may touch files: nothing of ../clippy.toml holds here but the types.
+disallowed-types = [{ path = "serde_json::Value", reason = "no bags without a type" }]

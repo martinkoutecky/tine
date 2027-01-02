@@ -1,0 +1,4 @@
+- {{embed [[Projects/Garden/Seeds]]}}
+- {{embed ((6a3f0c1e-0002-4c2b-9d5a-7e10b2c40002))}}
+- [our bean source](((6a3f0c1e-0002-4c2b-9d5a-7e10b2c40002)))
+- Unknown reference ((6a3f0c1e-0999-4c2b-9d5a-7e10b2c40999))

@@ -1,0 +1,20 @@
+# 所有对话框共用的文字。
+
+# en: Cancel
+dialog.cancel = 取消
+# en: That’s already in progress.
+dialog.busy = 此操作正在进行中。
+# en: Tine couldn’t do that. Try again.
+dialog.failed = Tine 无法完成此操作。请重试。
+# en: The name could not be checked. Try again.
+dialog.checkFailed = 无法检查名称。请重试。
+
+# 核心仍在搜索输入框中的内容。
+# en: Still looking…
+list.looking = 正在查找…
+# en: Tine broke down over this search.
+list.failed = Tine 在此搜索中出错。
+# en: Try again
+list.again = 重试
+# en: These pages can't be read and were not searched: {pages}
+list.notRead = 这些页面无法读取，未计入搜索：{pages}

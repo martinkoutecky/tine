@@ -1,0 +1,276 @@
+# علت اجرا نشدن یا نادیده گرفتن بخشی از پرس‌وجو، و ظاهر نتایج و زبانهٔ جستجو.
+
+# en: Open tasks
+query.OpenTasks = کارهای باز
+# en: Any task
+query.AnyTask = همهٔ کارها
+# en: A, B or C
+query.Priorities = A، B یا C
+# en: Convert to Tine query
+query.Dates = تبدیل به پرس‌وجوی Tine
+# en: Run without its sort
+query.WithoutTransform = اجرا بدون تبدیل
+# en: It runs without the sort that Tine can't do.
+query.isWithoutTransform = بدون تبدیل اجرا می‌شود.
+# en: As it is written
+query.withTransform = همان‌گونه که نوشته شده
+# en: 1 value is of another kind and did not fit
+query.mismatched.one = ۱ مقدار سازگار نبود
+# en: {n} values are of another kind and did not fit
+query.mismatched.other = {n} مقدار سازگار نبود
+
+# en: Not run, as in Logseq: {part}
+queries.LeftOut.AsInLogseq = اجرا نشد، همانند Logseq: {part}
+# en: Nothing is chosen here, so it asks for nothing: {part}
+queries.LeftOut.AsksNothing = شرطی انتخاب نشده، بنابراین چیزی نمی‌خواهد: {part}
+# en: Switched off: {part}
+queries.LeftOut.SwitchedOff = خاموش است: {part}
+# en: The groups are left out here, and each result stands once: {part}
+queries.LeftOut.InGroups = گروه‌ها اینجا نادیده گرفته شده‌اند و هر نتیجه یک بار می‌آید: {part}
+# en: Tine can't show this yet; the results are the same: {part}
+queries.LeftOut.NotBuilt = Tine هنوز نمی‌تواند این را نمایش دهد؛ نتایج همان‌اند: {part}
+# en: The query is not run, because this can't stand there: {part}
+queries.NotRun.DoesNotFit = پرس‌وجو اجرا نشد، چون این بخش اینجا نمی‌گنجد: {part}
+# en: The query is not run, because Tine can't read this kind yet: {part}
+queries.NotRun.NotBuilt = پرس‌وجو اجرا نشد، چون Tine هنوز این نوع را نمی‌خواند: {part}
+# en: The query is not run, because Tine does not know this: {part}
+queries.NotRun.NotKnown = پرس‌وجو اجرا نشد، چون Tine این را نمی‌شناسد: {part}
+# en: The query is not run, because something is missing or not closed here: {part}
+queries.NotRun.NotWhole = پرس‌وجو اجرا نشد، چون بخشی ناقص یا پرانتزی باز مانده است: {part}
+# en: The query is not run, because it is nested too deeply here: {part}
+queries.NotRun.TooDeep = پرس‌وجو اجرا نشد، چون تودرتویی آن بیش از حد است: {part}
+
+# سرصفحهٔ پرس‌وجو.
+# en: Query
+query.title = پرس‌وجو
+# en: 1 result
+query.count.one = ۱ نتیجه
+# en: {n} results
+query.count.other = {n} نتیجه
+# en: Add a condition with “Build query” or write one with “Edit”.
+query.empty = با «ساختن پرس‌وجو» شرطی اضافه کنید یا با «ویرایش» آن را بنویسید.
+# en: Edit
+query.edit = ویرایش
+# en: Collapse the results
+query.fold = جمع کردن نتایج
+# en: Change the title
+query.rename = تغییر عنوان
+# en: {n} of {of} results, by chance
+query.sampled = {n} از {of} نتیجه، به‌تصادف
+# en: How the answer looks
+query.look = ظاهر پاسخ
+# en: 1 more result inside
+query.inside.one = ۱ نتیجهٔ دیگر در داخل
+# en: {n} more results inside
+query.inside.other = {n} نتیجهٔ دیگر در داخل
+# en: Without: {field}
+query.nothing = بدون {field}
+# en: Collapse {group}
+query.foldGroup = جمع کردن {group}
+# en: {n}
+query.results = {n}
+# en: Go to it
+query.show = رفتن به آن
+# en: Go to where it is answered
+query.answered = رفتن به محل پاسخ
+# en: isn't answered in a list
+query.notHere = در فهرست اجرا نمی‌شود
+# en: Sort by {field}, only while you look
+query.sortHere = مرتب‌سازی بر پایهٔ {field}، فقط برای مشاهده
+# en: Sorted only here: {field}, {way}
+query.sortedHere = مرتب‌شده فقط اینجا: {field}، {way}
+# en: As before
+query.notSorted = مانند قبل
+
+# نام فیلدها.
+# en: Text
+field.Title = متن
+# en: State
+field.State = وضعیت
+# en: Priority
+field.Priority = اولویت
+# en: Scheduled
+field.Scheduled = زمان‌بندی
+# en: Deadline
+field.Deadline = مهلت
+# en: Tags
+field.Tags = برچسب‌ها
+# en: Page
+field.Page = صفحه
+
+# جمع‌بندی‌ها.
+# en: {how} of {field}: {value}
+total.of = {how}ِ {field}: {value}
+# en: nothing to count
+total.none = عددی برای شمارش نیست
+# en: Results: {n}
+total.count = نتایج: {n}
+# en: 1 value not counted
+total.leftOut.one = ۱ مقدار شمرده نشد
+# en: {n} values not counted
+total.leftOut.other = {n} مقدار شمرده نشد
+# en: Sum
+total.Sum = مجموع
+# en: Average
+total.Average = میانگین
+# en: Median
+total.Median = میانه
+# en: Smallest
+total.Min = کمترین
+# en: Largest
+total.Max = بیشترین
+# en: Range
+total.Range = بازه
+# en: Standard deviation
+total.Stddev = انحراف معیار
+# en: Earliest
+total.Earliest = زودترین
+# en: Latest
+total.Latest = دیرترین
+# en: Empty
+total.Empty = خالی
+# en: Filled
+total.Filled = پر
+# en: Different
+total.Unique = یکتا
+# en: Checked
+total.Checked = تیک‌خورده
+# en: Unchecked
+total.Unchecked = تیک‌نخورده
+
+# پنجره‌های کوچک منوی پرس‌وجو.
+# en: Which field?
+look.field = کدام فیلد؟
+# en: Type the name of a property.
+look.noField = نام یک ویژگی را بنویسید.
+# en: Add…
+look.add = افزودن…
+# en: Up
+look.up = بالا
+# en: Down
+look.down = پایین
+# en: Take away
+look.remove = حذف
+# en: Sort the results
+look.sort = مرتب‌سازی نتایج
+# en: Sort
+look.sortYes = مرتب کردن
+# en: Not sorted: the results stand by page.
+look.sortNone = مرتب نشده: نتایج بر پایهٔ صفحه می‌آیند.
+# en: ascending
+look.ascending = صعودی
+# en: descending
+look.descending = نزولی
+# en: highest first
+look.highestFirst = بالاترین اول
+# en: lowest first
+look.lowestFirst = پایین‌ترین اول
+# en: Columns of the table
+look.columns = ستون‌های جدول
+# en: Show these columns
+look.columnsYes = نمایش این ستون‌ها
+# en: None is chosen: only what a result is called is shown.
+look.columnsNone = ستونی انتخاب نشده: فقط عنوان هر نتیجه نمایش داده می‌شود.
+# en: All that the results have
+look.allColumns = همهٔ ستون‌های موجود
+# en: Totals
+look.totals = جمع‌بندی‌ها
+# en: Show these totals
+look.totalsYes = نمایش جمع‌بندی‌ها
+# en: There are none.
+look.totalsNone = جمع‌بندی‌ای نیست.
+# en: Number of results
+look.count = تعداد نتایج
+# en: Group by which field?
+look.group = گروه‌بندی بر پایهٔ کدام فیلد؟
+# en: No groups
+look.noGroups = بدون گروه
+# en: Pages beside the blocks
+look.pages = صفحه‌ها در کنار بلوک‌ها
+# en: Only what the query asks for
+look.onlyBlocks = فقط آنچه پرس‌وجو می‌خواهد
+# en: Pages too, by their names
+look.pagesByName = صفحه‌ها نیز، بر پایهٔ نام
+# en: Pages too, by their text
+look.pagesByText = صفحه‌ها نیز، بر پایهٔ متن
+# en: Pages too, by name or text
+look.pagesByEither = صفحه‌ها نیز، بر پایهٔ نام یا متن
+# en: A handful by chance
+look.sample = نمونهٔ تصادفی
+# en: So many results are drawn anew each time the page is opened. Empty: all are shown.
+look.sampleText = هر بار با باز کردن صفحه همین تعداد نتیجه به‌تصادف انتخاب می‌شود. خالی: همه نمایش داده می‌شوند.
+# en: How many
+look.sampleSize = تعداد
+# en: Show so many
+look.sampleYes = اعمال تعداد
+
+# زبانهٔ جستجو.
+# en: Search: {words}
+seek.title = جستجو: {words}
+# en: All of these words
+seek.all = همهٔ این واژه‌ها
+# en: Any of these words
+seek.any = هر یک از این واژه‌ها
+# en: Exactly this phrase
+seek.phrase = دقیقاً این عبارت
+# en: None of these words
+seek.none = هیچ‌یک از این واژه‌ها
+# en: Query
+seek.query = پرس‌وجو
+# en: Refine
+seek.refine = فیلتر
+# en: Go on as a query
+seek.asQuery = ادامه به‌صورت پرس‌وجو
+# en: Back to words
+seek.asWords = بازگشت به واژه‌ها
+# en: Save as a page…
+seek.save = ذخیره به‌عنوان صفحه…
+# en: Save this search as a page
+seek.saveAsk = ذخیرهٔ این جستجو به‌عنوان صفحه
+# en: The page holds the search as a query and stays up to date.
+seek.saveText = این صفحه جستجو را به‌صورت پرس‌وجو نگه می‌دارد و به‌روز می‌ماند.
+# en: Save
+seek.saveYes = ذخیره
+# en: Name of the page
+seek.name = نام صفحه
+# en: There is a page {page} already, and it stays as it is. Take another name.
+seek.taken = صفحهٔ {page} از قبل وجود دارد و دست‌نخورده می‌ماند. نام دیگری انتخاب کنید.
+# en: {name} is another name of {page} already. Take another one.
+seek.takenAlias = {name} از قبل نام مستعار {page} است. نام دیگری انتخاب کنید.
+# en: Pages
+seek.pagesBy = صفحه‌ها
+# en: by name
+seek.byName = با نام
+# en: by text
+seek.byText = با متن
+# en: by either
+seek.byEither = نام یا متن
+# en: none
+seek.noPages = هیچ‌کدام
+# en: Pages
+seek.ofPages = صفحه‌ها
+# en: Blocks
+seek.ofBlocks = بلوک‌ها
+# en: 1 page
+seek.pages.one = ۱ صفحه
+# en: {n} pages
+seek.pages.other = {n} صفحه
+# en: 1 block
+seek.blocks.one = ۱ بلوک
+# en: {n} blocks
+seek.blocks.other = {n} بلوک
+# en: Enter opens in a new tab, Alt+Enter in this one, Ctrl+Enter in a tab behind.
+seek.keys = Enter در زبانهٔ جدید، Alt+Enter در همین زبانه، و Ctrl+Enter در زبانهٔ پس‌زمینه باز می‌کند.
+# en: Due
+field.Due = سررسید
+
+# en: 1 row
+query.rows.one = ۱ سطر
+# en: {n} rows
+query.rows.other = {n} سطر
+# en: As an outline
+query.asOutline = به‌صورت ساختار
+# en: How the table looks
+query.lookOfTable = نمای جدول
+# en: Remove all
+look.removeAll = برداشتن همه

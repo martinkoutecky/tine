@@ -1,0 +1,15 @@
+.graph-switch { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; padding: 4px 6px; border-radius: var(--round); font-size: var(--fine); text-align: start; }
+.graph-switch > .icon:of(parts/icon) { --icon: var(--icon-small); color: var(--faint); }
+.graph-switch > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.graph-switch:hover { background: var(--raised); }
+.graph-switch::after { content: ""; flex: none; width: 12px; height: 12px; margin-inline-start: auto; background: var(--faint); -webkit-mask: var(--triangle) center / contain no-repeat; mask: var(--triangle) center / contain no-repeat; }
+.over-part { position: relative; }
+.over-part > .picture:of(parts/icon) { position: absolute; inset-inline-end: 0; top: 50%; translate: 0 -50%; opacity: 0; }
+.over-part:hover > .picture:of(parts/icon), .over-part > .picture:of(parts/icon):focus-visible { opacity: 1; }
+@media (hover: none) { .over-part > .picture:of(parts/icon) { opacity: 1; } }
+/* the heads of parts, of lists and of queries: what all have; the rest each says where it stands */
+:is(.side-head, .favourites-head:of(favourites), .list-name:of(references), .parked-name:of(right), .query-name:of(queries), .settings-head:of(settings/screen)) { overflow: hidden; text-align: start; text-overflow: ellipsis; white-space: nowrap; color: var(--quiet); }
+:is(.side-head, .list-name:of(references), .parked-name:of(right)) { display: flex; align-items: center; }
+.side-head { gap: 6px; width: 100%; height: var(--place-high); padding: 0 8px; border-radius: var(--round); }
+.side-head:hover { background: var(--raised); }
+.over-part:is(:hover, :focus-within):has(> .picture:of(parts/icon)) .number { visibility: hidden; }

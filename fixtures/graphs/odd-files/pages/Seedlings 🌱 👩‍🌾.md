@@ -1,0 +1,1 @@
+- emoji with joiners 👩‍🌾 and a flag 🇨🇿

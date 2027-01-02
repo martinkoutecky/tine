@@ -1,0 +1,11 @@
+<!doctype html><meta charset="utf-8"><title>composition trials</title>
+<style>
+body{margin:0;font:16px/24px monospace}#bar{height:40px}#bar button{height:32px;width:120px}
+#app{height:600px;position:relative;overflow:auto;contain:strict}
+.row{display:flex}.dot{flex:none;width:20px}.dot::before{content:"•"}.text{flex:1;min-width:0;white-space:break-spaces;overflow-wrap:anywhere;min-height:24px}
+.over{position:absolute;right:0}.cm-editor{outline:none!important}
+.cm-line.r{padding:0 0 0 20px;position:relative}.cm-line.r::before{content:"•";position:absolute;margin-left:-20px}
+.tag{color:#06c}.box{display:inline-block;width:14px;height:14px;border:1px solid}
+</style>
+<div id="bar"><button id="keep">keep focus</button><button id="take">take focus</button></div><div id="app"></div>
+<script src="page.js"></script>

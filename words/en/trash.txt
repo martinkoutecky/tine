@@ -1,0 +1,13 @@
+# What was deleted and can be put back (chapter 12).
+
+trash.title = Deleted pages and files
+trash.text = They lie in the folder logseq/.recycle of the graph.
+trash.empty = There is nothing.
+trash.changed = last changed {age}
+trash.putBack = Put back
+trash.byHand = Its old folder is not known; move it by hand.
+trash.close = Close
+trash.back = {name} is back.
+trash.backAs = {name} is back as {path}: there is another one by now.
+trash.notRead = The trash cannot be read: {why}
+trash.notBack = {name} was not put back: {why}

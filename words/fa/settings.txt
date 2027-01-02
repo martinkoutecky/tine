@@ -1,0 +1,482 @@
+# تنظیمات (فصل ۱۸).
+
+# en: Enter in the box for captures
+setting.captureEnter = کلید Enter در کادر یادداشت سریع
+# en: Another key and a button always file.
+setting.captureEnter.about = همیشه می‌توان با کلیدی دیگر یا یک دکمه ثبت کرد.
+# en: A new block
+setting.captureEnter.block = بلوک تازه
+# en: File at once
+setting.captureEnter.file = ثبت فوری
+# en: Key for a capture from any program
+setting.captureKey = کلید یادداشت سریع از هر برنامه‌ای
+# en: For example Ctrl+Shift+N. Your system may ask you first.
+setting.captureKey.about = برای نمونه Ctrl+Shift+N. ممکن است سیستم ابتدا از شما بپرسد.
+# en: Keep the box for captures ready
+setting.captureReady = کادر یادداشت سریع همیشه آماده باشد
+# en: It then opens at once, and Tine needs more memory.
+setting.captureReady.about = در این حالت فوراً باز می‌شود، ولی Tine حافظهٔ بیشتری مصرف می‌کند.
+# en: Settings
+settings.name = تنظیمات
+# en: Close the settings
+settings.close = بستن تنظیمات
+# en: Advanced
+settings.seldom = پیشرفته
+# en: Now the page “{page}” says it instead: open it
+settings.saidBy = اکنون صفحهٔ «{page}» آن را تعیین می‌کند: آن را باز کنید
+# en: Goes with the graph, to Logseq too.
+settings.graph = همراه گراف می‌ماند، برای Logseq هم.
+# en: Unless said otherwise, on this device only.
+settings.scope = جز آنچه گفته شود، فقط روی همین دستگاه.
+# en: Folder of this graph
+settings.folder = پوشهٔ این گراف
+# en: Show in folder
+settings.showFolder = نمایش در پوشه
+# en: Open another graph…
+settings.otherGraph = باز کردن گرافی دیگر …
+# en: Search
+settings.ofSearch = جستجو
+# en: Tine Next {version}
+settings.version = Tine Next {version}
+# en: Choose a page…
+settings.noPage = انتخاب صفحه…
+# en: Choose a template…
+settings.noTemplate = انتخاب الگو…
+# en: Use no page
+settings.takePageAway = بدون صفحه
+# en: Use no template
+settings.takeTemplateAway = بدون الگو
+# en: {sign} stands for nothing. There are <name>, <date> and <time>. Until this is put right, files are called as before.
+settings.unknownSign = ⁦{sign}⁩ معنایی ندارد. نشانه‌های معتبر ⁦<name>⁩، ⁦<date>⁩ و ⁦<time>⁩ هستند. تا اصلاح آن، فایل‌ها مانند قبل نام‌گذاری می‌شوند.
+# en: There is no template of this name.
+settings.templateMissing = الگویی با این نام وجود ندارد.
+
+
+# en: Accents count in search
+setting.accents = حساسیت به نشانه‌های تلفظ در جستجو
+# en: Looking for "resume" does not find "résumé".
+setting.accents.about = جستجوی «resume» دیگر «résumé» را پیدا نمی‌کند.
+# en: Arrows and dashes
+setting.arrows = پیکان‌ها و خط‌تیره‌ها
+# en: What becomes of -> and -- in running text.
+setting.arrows.about = با ⁦->⁩ و ⁦--⁩ در متن چه شود (در حالت نمایش، فایل ساده می‌ماند).
+# en: Left as they are typed
+setting.arrows.LeftAlone = بدون تغییر
+# en: Shown as real signs, the file keeps the plain ones
+setting.arrows.Shown = فقط نمایش نشانه
+# en: Turned into real signs as you type
+setting.arrows.Turned = تبدیل هنگام نوشتن
+# en: So many backups are kept
+setting.backups = تعداد پشتیبان‌های نگهداری‌شده
+# en: Tine copies your notes when you open a graph and once a day. When there are more, the oldest go, but the last one of each day stays longer.
+setting.backups.about = Tine هنگام باز کردن گراف و روزی یک‌بار از یادداشت‌ها نسخه می‌گیرد. اگر بیش از این شد، قدیمی‌ترها حذف می‌شوند، ولی آخرین نسخهٔ هر روز بیشتر می‌ماند.
+# en: 5
+setting.backups.5 = ۵
+# en: 10
+setting.backups.10 = ۱۰
+# en: 30
+setting.backups.30 = ۳۰
+# en: 100
+setting.backups.100 = ۱۰۰
+# en: A space after a picked link
+setting.blank = فاصله پس از انتخاب پیوند
+# en: After you have chosen a page or a block from the list you can write on at once.
+setting.blank.about = پس از انتخاب صفحه یا بلوک از فهرست، بتوانید بی‌درنگ به نوشتن ادامه دهید.
+# en: Seconds in time records
+setting.clockSeconds = ثبت ثانیه در زمان وظیفه‌ها
+# en: A task's time is recorded to the second, else to the minute.
+setting.clockSeconds.about = زمان وظیفه تا سطح ثانیه ثبت می‌شود؛ وگرنه تا دقیقه.
+# en: Unfinished tasks are fetched from the last
+setting.carriesFrom = وظیفه‌های ناتمام آورده شوند از آخرین
+# en: When you fetch them to today, from its title or its menu.
+setting.carriesFrom.about = هنگام آوردن آن‌ها به امروز از عنوان یا منوی روز.
+# en: day with notes
+setting.carriesFrom.0 = روز دارای یادداشت
+# en: 2 days
+setting.carriesFrom.2 = ۲ روز
+# en: 3 days
+setting.carriesFrom.3 = ۳ روز
+# en: 7 days
+setting.carriesFrom.7 = ۷ روز
+# en: 14 days
+setting.carriesFrom.14 = ۱۴ روز
+# en: 31 days
+setting.carriesFrom.31 = ۳۱ روز
+# en: Carried tasks get a heading
+setting.carriesHeading = سرتیتر برای وظیفه‌های منتقل‌شده
+# en: "Carried over", at the end of today.
+setting.carriesHeading.about = «Carried over» در پایان صفحهٔ امروز.
+# en: Carried tasks bring their outline along
+setting.carriesOutline = آوردن ساختار همراه وظیفه‌های منتقل‌شده
+# en: The blocks a task stands under. Without them it comes alone, with what stands under it.
+setting.carriesOutline.about = بلوک‌هایی که وظیفه زیر آن‌هاست. بدون آن، فقط خود وظیفه و زیرمجموعه‌اش می‌آید.
+# en: How days are called
+setting.dayTitle = شیوهٔ نوشتن روزها
+# en: In titles and in new links; no file is changed. Links to days that you wrote like [[Dec 31st, 2026]] or [[2026-12-31]] always find their day, others only while days are called that way.
+setting.dayTitle.about = در عنوان‌ها و پیوندهای تازه؛ هیچ پرونده‌ای تغییر نمی‌کند. پیوندهایی مانند ⁦[[Dec 31st, 2026]]⁩ یا ⁦[[2026-12-31]]⁩ همیشه روز خود را پیدا می‌کنند و شکل‌های دیگر فقط تا وقتی که روزها همان‌گونه نوشته شوند.
+# en: Each day begins with
+setting.dayTemplate = آغاز هر روز با
+# en: A template that today gets once: a block that you made a template by the command of that name.
+setting.dayTemplate.about = الگویی که امروز یک‌بار دریافت می‌کند: بلوکی که با دستور هم‌نام الگو کرده‌اید.
+# en: Enter makes new blocks in document mode too
+setting.documentEnter = کلید Enter در حالت سند هم بلوک جدید بسازد
+# en: Otherwise it makes a new line there, and Shift+Enter a new block.
+setting.documentEnter.about = وگرنه خط جدید می‌سازد و Shift+Enter بلوک جدید می‌سازد.
+# en: Document mode
+setting.documentMode = حالت سند
+# en: Without bullets, for writing a longer text.
+setting.documentMode.about = بدون نقطهٔ کنار بلوک‌ها، برای نوشتن متن‌های بلندتر.
+# en: Undo only on the page I am on
+setting.undoesHere = واگرد فقط در صفحه‌ای که در آن هستم
+# en: Undo and Redo pass over what you did on other pages. Otherwise they take your changes in the order you made them, wherever that was.
+setting.undoesHere.about = واگرد و بازانجام از کارهای شما در صفحه‌های دیگر می‌گذرند. در غیر این صورت، تغییرها به ترتیبی که انجام داده‌اید برمی‌گردند، هر جا که بوده باشند.
+# en: For a half-typed name Enter takes
+setting.enter = با Enter روی نام نیمه‌نوشته انتخاب شود
+# en: While the list of pages is open under what you type.
+setting.enter.about = هنگامی که فهرست صفحه‌ها زیر نوشته باز است.
+# en: What you have typed
+setting.enter.own = همان که نوشته‌اید
+# en: The best page there is
+setting.enter.page = بهترین صفحهٔ موجود
+# en: New files are called
+setting.fileNames = نام فایل‌های جدید
+# en: Files you add to your notes keep their name: <name>. With <date> and <time> in it, a new one is called by when it came.
+setting.fileNames.about = فایل‌هایی که می‌افزایید نام خود را نگه می‌دارند: ⁦<name>⁩. با ⁦<date>⁩ و ⁦<time>⁩، نام فایل بر پایهٔ زمان افزودن خواهد بود.
+# en: What you choose often comes first
+setting.habits = انتخاب‌های پرتکرار اول بیایند
+# en: Among page names that fit equally well. Switching it off also forgets what you chose.
+setting.habits.about = میان صفحه‌هایی که به یک اندازه با جستجو می‌خوانند. خاموش کردن آن، تاریخچهٔ انتخاب‌ها را هم پاک می‌کند.
+# en: Home page
+setting.home = صفحهٔ خانه
+# en: Tine opens with this page instead of the journals.
+setting.home.about = Tine به‌جای روزنگار با این صفحه باز می‌شود.
+# en: New pages are written in
+setting.kind = قالب صفحه‌های جدید
+# en: Pages that are there stay as they are.
+setting.kind.about = صفحه‌های موجود همان‌طور که هستند می‌مانند.
+# en: Markdown
+setting.kind.Markdown = Markdown
+# en: Org
+setting.kind.Org = Org
+# en: Language
+setting.language = زبان
+# en: Menus, settings, commands and messages in English, Simplified Chinese or Persian. Your files stay as they are.
+setting.language.about = منوها، تنظیمات، دستورها و پیام‌ها به انگلیسی، چینی ساده‌شده یا فارسی. فایل‌های شما بدون تغییر می‌مانند.
+# en: As the system
+setting.language.AsTheSystem = مطابق سیستم
+# en: English
+setting.language.English = English
+# en: 简体中文
+setting.language.Chinese = 简体中文
+# en: فارسی
+setting.language.Persian = فارسی
+# en: Bullets and indentation
+setting.outlineSide = نقطه‌ها و تورفتگی
+# en: The side of the notes on which they stand.
+setting.outlineSide.about = در کدام سمت یادداشت‌ها باشند.
+# en: As the language
+setting.outlineSide.language = مطابق زبان
+# en: Left
+setting.outlineSide.left = چپ
+# en: Right
+setting.outlineSide.right = راست
+# en: Light or dark
+setting.look = روشن یا تیره
+# en: Light or dark colours, or whichever the system has.
+setting.look.about = رنگ‌های روشن یا تیره، یا مطابق تنظیم سیستم.
+# en: As the system
+setting.look.AsTheSystem = مطابق سیستم
+# en: Dark
+setting.look.Dark = تیره
+# en: Light
+setting.look.Light = روشن
+# en: Interface size
+setting.size = اندازهٔ رابط
+# en: Makes everything larger or smaller in all windows, from 50% to 300%. A PDF zooms on its own.
+setting.size.about = همهٔ بخش‌ها را در همهٔ پنجره‌ها بزرگ‌تر یا کوچک‌تر می‌کند (۵۰٪ تا ۳۰۰٪). هر PDF بزرگ‌نمایی خودش را دارد.
+# en: Buttons beside the titles of days
+setting.offersToCarry = دکمهٔ انتقال کنار عنوان روزها
+# en: They carry unfinished tasks to today. The menu of a day has that in any case.
+setting.offersToCarry.about = دکمه‌ای برای آوردن وظیفه‌های ناتمام. منوی روز همیشه آن را دارد.
+# en: Outdent only the block itself
+setting.outdenting = برون‌رفتگی فقط برای خود بلوک
+# en: The blocks after it keep their place, instead of going under it.
+setting.outdenting.about = بلوک‌های بعدی جای خود می‌مانند و زیر این بلوک نمی‌روند.
+# en: Brackets and quotes close themselves
+setting.pairs = بستن خودکار پرانتزها و گیومه‌ها
+# en: [[ is always closed.
+setting.pairs.about = ⁦[[⁩ همیشه به‌طور خودکار بسته می‌شود.
+# en: Find Chinese names by Pinyin
+setting.pinyin = جستجوی نام‌های چینی با پینیین
+# en: "zgls" or "zhongguo" finds 中国历史. What has the letters themselves comes first.
+setting.pinyin.about = «zgls» یا «zhongguo» عبارت 中国历史 را پیدا می‌کند. مواردی که خود حروف را دارند در اولویت هستند.
+# en: A click on a reference shows only that block
+setting.referenceZooms = کلیک روی ارجاع فقط همان بلوک را نشان دهد
+# en: With what is under it. Otherwise the page opens where the block stands.
+setting.referenceZooms.about = همراه با زیرمجموعه‌اش. وگرنه صفحه در جای آن بلوک باز می‌شود.
+# en: Links show only the end of a long name
+setting.shortNames = پیوندها فقط پایان نام بلند را نشان دهند
+# en: [[Work/Plans/Spring]] reads "Spring", or as much of the end as tells it from other pages. The whole name shows when you point at it. Files stay as they are.
+setting.shortNames.about = [[Work/Plans/Spring]] به صورت «Spring» دیده می‌شود، یا آن‌قدر از پایان نام که از صفحه‌های دیگر متمایز شود. با بردن اشاره‌گر روی آن، نام کامل دیده می‌شود. فایل‌ها تغییر نمی‌کنند.
+# en: Record the time of tasks
+setting.timeTracking = ثبت زمان انجام وظیفه‌ها
+# en: Tine writes down when you begin and stop doing a task.
+setting.timeTracking.about = Tine زمان شروع و توقف هر وظیفه را ثبت می‌کند.
+# en: Weeks begin on
+setting.weekday = آغاز هفته از
+# en: In calendars.
+setting.weekday.about = در تقویم کوچک.
+# en: A new task goes through
+setting.workflow = ترتیب وضعیت‌های وظیفهٔ جدید
+# en: The words that the key for tasks sets one after the other.
+setting.workflow.about = وضعیت‌هایی که کلید وظیفه یکی پس از دیگری تغییر می‌دهد.
+# en: LATER, NOW, DONE
+setting.workflow.now = LATER, NOW, DONE
+# en: TODO, DOING, DONE
+setting.workflow.todo = TODO, DOING, DONE
+
+# en: Find commands, record keys and check for clashes.
+settings.shortcuts = یافتن دستورها، ثبت کلیدها و بررسی تداخل‌ها.
+# en: Show the help button
+setting.helpButton = نمایش دکمهٔ راهنما
+# en: The small "?" button at the bottom corner of the window. F1 and the command list still open Help when it is hidden.
+setting.helpButton.about = دکمهٔ کوچک «؟» در گوشهٔ پایین پنجره. وقتی پنهان باشد F1 و فهرست فرمان‌ها همچنان راهنما را باز می‌کنند.
+# en: Keep the blocks above in sight
+setting.pinsParents = بلوک‌های بالادست در دید بمانند
+# en: While you scroll, the blocks that the topmost row stands under stay at the top of the page.
+setting.pinsParents.about = هنگام پیمایش، بلوک‌هایی که بالاترین سطر زیر آن‌هاست در بالای صفحه می‌مانند.
+# en: Break long lines of code
+setting.wrapsCode = شکستن سطرهای بلند کد
+# en: Otherwise they go on to the right, and code scrolls sideways.
+setting.wrapsCode.about = وگرنه سطرها به راست ادامه می‌یابند و کد افقی پیمایش می‌شود.
+# en: Tasks with a date show with today
+setting.datedWithToday = وظیفه‌های تاریخ‌دار همراه امروز نمایش داده شوند
+# en: Under today's page: what is open and due, or overdue.
+setting.datedWithToday.about = زیر صفحهٔ امروز: آنچه ناتمام است و سررسیدش رسیده یا گذشته.
+# en: Of the days to come
+setting.daysAhead = از روزهای آینده
+# en: So far ahead a scheduled day or a deadline shows with today.
+setting.daysAhead.about = تا این اندازه جلوتر، روز زمان‌بندی‌شده یا مهلت همراه امروز نمایش داده می‌شود.
+# en: none, only today and what is late
+setting.daysAhead.0 = هیچ، فقط امروز و آنچه دیر شده
+# en: 3 days
+setting.daysAhead.3 = ۳ روز
+# en: 7 days
+setting.daysAhead.7 = ۷ روز
+# en: 14 days
+setting.daysAhead.14 = ۱۴ روز
+# en: 31 days
+setting.daysAhead.31 = ۳۱ روز
+
+# en: Video players on paste
+setting.videoPaste = پخش‌کننده هنگام چسباندن
+# en: Turn a pasted video address into a player. The site loads only when you press it.
+setting.videoPaste.about = نشانی ویدیوی چسبانده‌شده را به پخش‌کننده تبدیل کن. سایت فقط با کلیک شما بارگذاری می‌شود.
+
+# en: Appearance
+settings.group.looks = ظاهر
+# en: Editor
+settings.group.writing = ویرایشگر
+# en: Journals
+settings.group.tasks = روزنگار
+# en: Files
+settings.group.files = پرونده‌ها
+# en: Backups & recovery
+settings.group.safety = پشتیبان‌گیری و بازیابی
+# en: Graph
+settings.group.finding = گراف
+# en: Help & diagnostics
+settings.group.help = راهنما و عیب‌یابی
+# en: Keyboard shortcuts
+settings.group.keys = میانبرهای صفحه‌کلید
+# en: About
+settings.group.about = درباره
+# en: Search settings…
+settings.search = جستجو در تنظیمات…
+# en: Maximize settings
+settings.large = بزرگ کردن پنجرهٔ تنظیمات
+# en: Restore settings size
+settings.restore = بازگرداندن اندازهٔ پنجرهٔ تنظیمات
+
+# en: PDF page colour
+setting.pdfTone = رنگ صفحهٔ PDF
+# en: Light, warm or dark pages in the PDF reader.
+setting.pdfTone.about = صفحه‌های روشن، گرم یا تیره در خوانندهٔ PDF.
+# en: Dark
+setting.pdfTone.Dark = تیره
+# en: Light
+setting.pdfTone.Light = روشن
+# en: Warm
+setting.pdfTone.Warm = گرم
+# en: Use workspaces
+setting.workspaces = استفاده از فضاهای کار
+# en: Named arrangements of tabs, splits and sidebars, at the top of the left sidebar. Switched off, nothing is seen of them, and those you have wait.
+setting.workspaces.about = چیدمان‌های نام‌دار زبانه‌ها، بخش‌ها و نوارهای کناری، بالای نوار کناری راست. با خاموش کردن آن دیده نمی‌شوند و آن‌هایی که دارید منتظر می‌مانند.
+# en: Themes
+settings.group.themes = پوسته‌ها
+# en: Accent colour
+setting.accent = رنگ تأکید
+# en: For links, and for what is chosen or can be pressed. How light it is follows from the theme, so that it can be read.
+setting.accent.about = برای پیوندها و آنچه انتخاب شده یا می‌توان فشرد. روشنی آن از پوسته می‌آید تا خوانا بماند.
+# en: Blue
+setting.accent.blue = آبی
+# en: Green
+setting.accent.green = سبز
+# en: Orange
+setting.accent.orange = نارنجی
+# en: Pink
+setting.accent.pink = صورتی
+# en: Purple
+setting.accent.purple = بنفش
+# en: Red
+setting.accent.red = قرمز
+# en: Teal
+setting.accent.teal = سبزآبی
+# en: As the theme has it
+setting.accent.theme = مطابق پوسته
+# en: Yellow
+setting.accent.yellow = زرد
+# en: Colours
+setting.colours = رنگ‌ها
+# en: Each is there in light and in dark.
+setting.colours.about = هر کدام نسخهٔ روشن و تیره دارد.
+# en: Gruvbox
+setting.colours.Gruvbox = Gruvbox
+# en: Nord
+setting.colours.Nord = Nord
+# en: Soft
+setting.colours.Soft = ملایم
+# en: Solarized
+setting.colours.Solarized = Solarized
+# en: Tine
+setting.colours.Tine = Tine
+# en: Fonts
+settings.ofFonts = قلم‌ها
+# en: Code
+setting.codeFont = کد
+# en: Each letter as wide as the next.
+setting.codeFont.about = همهٔ حرف‌ها هم‌عرض‌اند.
+# en: Not on this device; what stands there without it is used.
+setting.font.missing = روی این دستگاه نیست؛ قلم پیش‌فرض به کار می‌رود.
+# en: As the style has it
+setting.font.style = مطابق سبک
+# en: Style
+setting.style = سبک
+# en: How titles, headings and days stand out, in whatever colours.
+setting.style.about = نمای عنوان‌ها، سرفصل‌ها و روزها، با هر رنگی.
+# en: Book
+setting.style.Book = کتاب
+# en: Dense
+setting.style.Dense = فشرده
+# en: Tine
+setting.style.Tine = Tine
+# en: Text
+setting.textFont = متن
+# en: What you write, and its answers.
+setting.textFont.about = آنچه می‌نویسید و پاسخ‌های آن.
+# en: Titles and headings
+setting.titleFont = عنوان‌ها و سرفصل‌ها
+# en: Of pages, days and headings in the text.
+setting.titleFont.about = برای صفحه‌ها، روزها و سرفصل‌های درون متن.
+# en: Wide mode
+setting.wide = حالت پهن
+# en: Gives the text its other width.
+setting.wide.about = متن پهنای دیگر خود را می‌گیرد.
+# en: Width in wide mode
+setting.wideWidth = پهنا در حالت پهن
+# en: For wide tables and boards.
+setting.wideWidth.about = برای جدول‌ها و تخته‌های پهن.
+# en: All the room there is
+setting.wideWidth.all = همهٔ فضای موجود
+# en: Width of the text
+setting.width = پهنای متن
+# en: A line that is not too long is easier to read.
+setting.width.about = سطری که زیاد بلند نباشد خواناتر است.
+# en: {n} px
+setting.width.pixels = {n} px
+# en: Small things
+settings.ofSmall = جزئیات
+# en: Put back as it was at first
+settings.putBack = بازگرداندن به حالت نخست
+# en: Blocks that others wrote
+setting.authors = بلوک‌هایی که دیگران نوشته‌اند
+# en: How they are marked. The author stays in the file either way.
+setting.authors.about = چگونه نشان‌دار شوند. نویسنده در هر حال در پرونده می‌ماند.
+# en: Faint ground
+setting.authors.Ground = زمینهٔ کم‌رنگ
+# en: Not marked
+setting.authors.Hidden = بی‌نشان
+# en: Thin line
+setting.authors.Line = خط نازک
+# en: Say where an embedded block is from
+setting.embedSources = گفتن این‌که بلوک جاسازی‌شده از کجاست
+# en: The name of its page, beside its first line.
+setting.embedSources.about = نام صفحهٔ آن، کنار سطر نخست.
+# en: Shade what is embedded
+setting.embedsShaded = زمینهٔ رنگی برای جاسازی‌شده‌ها
+# en: Otherwise only the line beside it marks it.
+setting.embedsShaded.about = وگرنه تنها خط کنارش آن را نشان می‌دهد.
+# en: Each level its own colour
+setting.guideColours = هر سطح به رنگ خودش
+# en: Of the lines under blocks. Otherwise they are all the same quiet grey.
+setting.guideColours.about = برای خط‌های زیر بلوک‌ها. وگرنه همه به یک خاکستری ملایم‌اند.
+# en: Links to pages that don’t exist yet
+setting.missingLinks = پیوند به صفحه‌هایی که هنوز نیستند
+# en: A click still opens the empty page.
+setting.missingLinks.about = با کلیک همچنان صفحهٔ خالی باز می‌شود.
+# en: Like others
+setting.missingLinks.Alike = مانند بقیه
+# en: Dashed line
+setting.missingLinks.Dashed = خط‌چین
+# en: Weaker
+setting.missingLinks.Weaker = کم‌رنگ‌تر
+# en: Follow the lines
+setting.thread = دنبال کردن خط‌ها
+# en: From the block you are in up to the top, or along every open branch.
+setting.thread.about = از بلوکی که در آنید تا بالا، یا در امتداد هر شاخهٔ باز.
+# en: Every branch
+setting.thread.Branches = همهٔ شاخه‌ها
+# en: No
+setting.thread.No = خیر
+# en: Path to the top
+setting.thread.Path = مسیر تا بالا
+# en: Colour of that line
+setting.threadColour = رنگ آن خط
+# en: Where the lines are followed.
+setting.threadColour.about = وقتی خط‌ها دنبال می‌شوند.
+# en: Accent
+setting.threadColour.Accent = رنگ تأکید
+# en: By level
+setting.threadColour.Guides = بر پایهٔ سطح
+# en: Grey
+setting.threadColour.Quiet = خاکستری
+# en: Width of that line
+setting.threadWidth = ضخامت آن خط
+# en: Where the lines are followed.
+setting.threadWidth.about = وقتی خط‌ها دنبال می‌شوند.
+# en: Links to the web
+setting.webLinks = پیوند به وب
+# en: What tells them from links to pages.
+setting.webLinks.about = آنچه آن‌ها را از پیوند صفحه‌ها جدا می‌کند.
+# en: Dotted line
+setting.webLinks.Dotted = نقطه‌چین
+# en: Only the colour
+setting.webLinks.Plain = تنها رنگ
+# en: Underlined
+setting.webLinks.Underlined = زیرخط‌دار
+# en: theme color scheme palette
+setting.colours.also = تم پوسته رنگ
+# en: theme color highlight
+setting.accent.also = رنگ اصلی
+# en: typeface letters
+setting.textFont.also = فونت قلم
+# en: typeface letters headings
+setting.titleFont.also = فونت قلم
+# en: typeface letters monospace
+setting.codeFont.also = فونت قلم
+# en: indent guides rainbow color
+setting.guideColours.also = تورفتگی راهنما رنگ
+# en: thread threading indent guides path active
+setting.thread.also = تورفتگی راهنما مسیر
+# en: missing empty pages color
+setting.missingLinks.also = گم‌شده خالی

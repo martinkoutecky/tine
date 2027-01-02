@@ -1,0 +1,77 @@
+# 页面下方的链接引用列表。
+
+# en: Linked References
+references.title = 链接引用
+# en: 1 linked reference
+references.count.one = 1 条链接引用
+# en: {n} linked references
+references.count.other = {n} 条链接引用
+# en: Collapse what is on {page}
+references.fold = 折叠 {page} 中的条目
+# en: Collapse all
+references.foldAll = 全部折叠
+# en: Expand all
+references.unfoldAll = 全部展开
+# en: Show it with all that is under it
+references.open = 展开此块及其下级内容
+# en: Show the last one
+references.more.one = 显示最后一条
+# en: Show more ({n} left)
+references.more.other = 显示更多（剩余 {n} 条）
+# en: Some pages are still being read.
+references.reading = 部分页面仍在读取中。
+# en: 1 page could not be read.
+references.notRead.one = 1 个页面无法读取。
+# en: {n} pages could not be read.
+references.notRead.other = {n} 个页面无法读取。
+# en: This list could not be made.
+references.failed = 无法生成此列表。
+# en: Try again
+references.again = 重试
+# en: Narrow
+references.narrow = 筛选
+# en: Narrowed: {by}
+references.narrowed = 已筛选：{by}
+# en: with {names}
+references.with = 包含 {names}
+# en: without {names}
+references.without = 排除 {names}
+
+# en: A page, a tag, a state or words
+filters.hint = 页面、标签、任务状态或关键词
+# en: with {name}
+filters.with = 包含 {name}
+# en: without {name}
+filters.without = 排除 {name}
+# en: with the words "{words}"
+filters.words = 包含文字“{words}”
+# en: Entries with the words "{words}"
+filters.byWords = 包含文字“{words}”的条目
+# en: in 1 entry
+filters.entries.one = 见于 1 条
+# en: in {n} entries
+filters.entries.other = 见于 {n} 条
+# en: Nothing else is named in these entries.
+filters.none = 这些条目中未提及任何其他名称。
+# en: Choose once: only entries with it. Again: only those without. Once more: all.
+filters.foot = 选一次：仅看包含该项的条目；再选一次：仅看排除该项的；第三次：恢复全部。
+# en: Unlinked References
+unlinked.title = 未链接引用
+# en: {n} before
+unlinked.before = 此前 {n} 处
+# en: So many there were when this was open last; it may be otherwise now.
+unlinked.old = 这是上次打开时的数量，现在可能已有变化。
+# en: Nobody says its name without a link.
+unlinked.none = 没有不带链接而提到其名称的地方。
+# en: Whole blocks
+unlinked.whole = 整个块
+# en: Excerpts
+unlinked.excerpts = 摘录
+# en: Go there, with these words selected
+unlinked.go = 前往该处并选中这些文字
+# en: further down ({n})
+unlinked.further = 更靠后处（{n}）
+# en: Make it a link
+unlinked.link.one = 改为链接
+# en: Make {n} links
+unlinked.link.other = 改为 {n} 个链接

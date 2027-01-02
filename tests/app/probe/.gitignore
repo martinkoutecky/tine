@@ -1,0 +1,3 @@
+# the built page is source here
+!dist/
+gen/

@@ -1,0 +1,43 @@
+#!/usr/bin/env python3
+"""Does this WebKit's JavaScriptCore still fall over near? Run it when a new WebKit comes: `tests/engine/run` (4,000 rounds, some 20 minutes).
+
+  tests/engine/run [ROUNDS] [JSC_x=y ...]      e.g. tests/engine/run 4000 JSC_useBBQJIT=0
+  LIBS=/folder:/another tests/engine/run      the libjavascriptcoregtk-4.1 in there, with all it needs and its ld-linux
+
+It starts near anew in every round, as a page that is opened, and gives it what one window gave it for 44 letters. near is kept
+here as it was built on 1 January 2027 in the quick way, which the fault of WebKitGTK 2.50.6 hits about once in 500 rounds; the
+way in which it is shipped it hits about once in 2,000. The same letters always lead to the same answers, so whatever falls, or
+answers otherwise, is the browser's. What was found: subagent-tasks/notes/webkit-bbq-fault.md. Exit 1 if there was anything.
+"""
+import collections, lzma, os, pathlib, subprocess, sys, tempfile, time
+
+HERE = pathlib.Path(__file__).resolve().parent
+EACH = 100  # rounds in one process
+MOST = 1800  # MB in use; not a limit of addresses, as that would take the browser's fast memory away
+
+rounds = next((int(a) for a in sys.argv[1:] if a.isdigit()), 4000)
+given = dict(a.split("=", 1) for a in sys.argv[1:] if "=" in a)
+work = pathlib.Path(tempfile.mkdtemp(prefix="engine-"))  # left there: some MB
+(work / "near.wasm").write_bytes(lzma.decompress((HERE / "near.wasm.xz").read_bytes()))
+flags = subprocess.run(["pkg-config", "--cflags", "--libs", "javascriptcoregtk-4.1"], capture_output=True, text=True, check=True).stdout.split()
+subprocess.run(["gcc", "-O1", "-Wno-unused-result", "-o", work / "loop", HERE / "loop.c", *flags, "-ldl"], check=True)
+libs = os.environ.get("LIBS")
+start = [next(l for f in libs.split(":") if os.path.exists(l := f"{f}/ld-linux-x86-64.so.2")), "--library-path", libs] if libs else []
+ends, said, began = collections.Counter(), collections.Counter(), time.time()
+for n in range(0, rounds, EACH):
+    with open(work / "said.txt", "w") as out:
+        p = subprocess.Popen([*start, work / "loop", HERE / "loop.js", work / "near.wasm", HERE / "calls.json", str(EACH)], env=dict(os.environ, **given), stdout=out, stderr=out)
+        while p.poll() is None:
+            status = pathlib.Path(f"/proc/{p.pid}/status").read_text()
+            if int(status.partition("VmRSS:")[2].split()[0] if "VmRSS:" in status else 0) >> 10 > MOST:
+                p.kill()
+            time.sleep(0.2)
+    ends[p.returncode] += 1
+    said.update(line[:300] for line in (work / "said.txt").read_text().splitlines() if not line.startswith("rounds") and "scheduling attributes" not in line)
+fell = sum(n for line, n in said.items() if line.startswith("FELL"))
+crashed = sum(n for code, n in ends.items() if code)
+other = sum(n for line, n in said.items() if "other answers" in line)
+print(f"{rounds} rounds in {time.time() - began:.0f} s: near fell {fell} times, the process ended {crashed} times, {other} rounds answered otherwise")
+for line, n in said.most_common(40):
+    print(f"  {n}  {line}")
+sys.exit(1 if fell or crashed or other else 0)

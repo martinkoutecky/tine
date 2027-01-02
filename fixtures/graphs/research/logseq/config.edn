@@ -1,0 +1,3 @@
+{:meta/version 1
+ :preferred-workflow :todo
+ :file/name-format :triple-lowbar}

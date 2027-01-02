@@ -1,0 +1,37 @@
+[
+ {
+  "format": "MM-dd",
+  "used_instead": "MMM do, yyyy",
+  "why": "no year"
+ },
+ {
+  "format": "yy-MM-dd",
+  "used_instead": "MMM do, yyyy",
+  "why": "the year has two digits"
+ },
+ {
+  "format": "yyyy-MM",
+  "used_instead": "MMM do, yyyy",
+  "why": "no day"
+ },
+ {
+  "format": "MMM yyyy",
+  "used_instead": "MMM do, yyyy",
+  "why": "no day"
+ },
+ {
+  "format": "do, yyyy",
+  "used_instead": "MMM do, yyyy",
+  "why": "no month"
+ },
+ {
+  "format": "dd.MM.",
+  "used_instead": "MMM do, yyyy",
+  "why": "no year"
+ },
+ {
+  "format": "",
+  "used_instead": "MMM do, yyyy",
+  "why": "empty"
+ }
+]

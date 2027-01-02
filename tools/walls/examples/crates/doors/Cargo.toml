@@ -1,0 +1,9 @@
+[package]
+name = "doors"
+version = "0.0.0"
+edition = "2024"
+
+[dependencies]
+authority = { path = "../authority" }
+store = { path = "../store" }
+serde_json = "1"

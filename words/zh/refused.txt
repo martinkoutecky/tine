@@ -1,0 +1,178 @@
+# 操作被拒绝的原因与页面只读的原因。
+
+# en: Tine {version} breaks down over that, by a fault of its own. Nothing was done.
+refused.BreaksTine = Tine {version} 在处理此操作时自身出错，未作任何更改。
+# en: It was still waiting and was called off. Nothing was changed.
+refused.CalledOff = 该操作仍在等待时已被取消，未作任何更改。
+# en: No property can be called so: the line would say something else. Nothing was renamed.
+refused.Column.CannotBe = 属性不能这样命名：该行的含义会改变。未重命名任何内容。
+# en: This table has a column or a formula of this name already. Nothing was renamed.
+refused.Column.IsNamed = 此表格已有同名的列或公式。未重命名任何内容。
+# en: A row on “{page}” has this property already. Nothing was renamed.
+refused.Column.IsUsed = “{page}”上的某一行已有此属性。未重命名任何内容。
+# en: A formula or the filter of this table uses the column, and this name can't stand there. Nothing was renamed.
+refused.Column.NotInFormula = 此表格的公式或筛选条件使用了该列，而新名称不能用在那里。未重命名任何内容。
+# en: The query of this table uses the column, and this name can't stand there. Nothing was renamed.
+refused.Column.NotInQuery = 此表格的查询使用了该列，而新名称不能用在那里。未重命名任何内容。
+# en: Logseq or Tine gives this name a meaning of its own. Nothing was renamed.
+refused.Column.OfPrograms = Logseq 或 Tine 赋予此名称特殊含义。未重命名任何内容。
+# en: The block can't go there.
+refused.CannotGoThere = 该块不能移到这里。
+# en: Links lead to both blocks, so they can't be joined.
+refused.CannotJoin.LinksToBoth = 两个块都被链接指向，因此无法合并。
+# en: One of them is a query, an embed, a grid or a highlight, so they can't be joined.
+refused.CannotJoin.NotOnlyWords = 其中包含查询、嵌入、网格或高亮块，因此无法合并。
+# en: Select several blocks to join them.
+refused.CannotJoin.OnlyOne = 请选中多个块后再合并。
+# en: Both blocks have {property}, so they can't be joined.
+refused.CannotJoin.Property = 两个块都带有 {property} 属性，因此无法合并。
+# en: Both blocks have a state, so they can't be joined.
+refused.CannotJoin.State = 两个块都带有任务状态，因此无法合并。
+# en: It could not be saved, so it was not done.
+refused.CannotLog = 无法保存更改，因此未执行。
+# en: The backup can't be used: {why} Nothing was changed.
+refused.CannotReadBackup = 无法使用此备份：{why} 未作任何更改。
+# en: The file of {page} can't be read: {why}
+refused.CannotRead = 无法读取 {page} 的文件：{why}
+# en: The file {file} can't be written, so nothing was changed. See that it is not write-protected and that its drive has room, then do it again.
+refused.CannotWrite = 文件 {file} 无法写入，因此未作任何更改。请确认它未被写保护且所在磁盘有剩余空间，然后重试。
+# en: Others have changed that since, so it can't be undone.
+refused.ChangedByOthers = 此处已被其他程序修改，无法撤销。
+# en: It was changed since you saw it. Nothing was done.
+refused.ChangedSince = 此内容在你查看后已发生变化，未执行操作。
+# en: A day is called by its date, and no other page can be.
+refused.DaysKeepTheirNames = 日志页面必须以日期命名，其他页面也不能使用日期作名称。
+# en: A quote or a bracket of the query is not closed, so it can't stand on a page. Nothing was done.
+refused.NotWhole = 查询中的引号或括号未闭合，无法写入页面，未执行操作。
+# en: A code block is not closed, so the file would not say the same. Nothing was done.
+refused.DoesNotReadBack = 代码块未闭合，写回文件后含义会改变，未执行操作。
+# en: The other page is written in another format, and there “{words}” would become other blocks or lose lines from sight. Nothing was done.
+refused.SaysOtherwiseThere = 目标页面使用另一种格式，“{words}”在那里会变成其他块，或有几行不再显示。未执行操作。
+# en: Nothing stands under the template {name}, and only that would be inserted.
+refused.EmptyTemplate = 模板 {name} 下没有任何内容，而插入时只会插入其下内容。
+# en: Links lead to this block by its id, so the id stays.
+refused.IsReferredTo = 有链接通过编号指向此块，因此编号必须保留。
+# en: The block that this reference leads to is gone.
+refused.LeadsNowhere = 此引用指向的块已不存在。
+# en: Another page has that name as an alias. Nothing was changed.
+refused.NameIsAlias = 另一个页面已将该名称用作别名，未作任何更改。
+# en: 1 link uses that name already and would lead to this page then. Nothing was changed yet.
+refused.NameIsLinked.one = 已有 1 条链接使用该名称，重命名后会指向本页。尚未更改。
+# en: {n} links use that name already and would lead to this page then. Nothing was changed yet.
+refused.NameIsLinked.other = 已有 {n} 条链接使用该名称，重命名后会指向本页。尚未更改。
+# en: There is a page with that name already. Nothing was changed.
+refused.NameIsTaken = 已有同名页面，未作任何更改。
+# en: Tine leaves out files of that name: the settings of the graph hide them, or sync programs call their copies so. Nothing was changed.
+refused.NameLeftOut = Tine 会忽略该名称的文件：图谱设置将其隐藏，或同步程序以此命名其副本。未作任何更改。
+# en: That step reaches {page}, where something newer was done. Undo that first.
+refused.NewerStep = 那一步还涉及“{page}”，而该页面之后又有新的操作。请先撤销后来的操作。
+# en: That step reaches {page}, where something else was undone after it. Redo that first.
+refused.UndoneLater = 那一步还涉及“{page}”，而该页面之后又撤销了别的操作。请先重做那一步。
+# en: The file does not answer. Nothing was changed.
+refused.NoAnswer = 文件无响应，未作任何更改。
+# en: No backup could be made before it ({why}). Nothing was changed.
+refused.NoBackup = 无法在操作前创建备份（{why}），未作任何更改。
+# en: That is no date, such as 2026-12-10, 2026-12-10 14:00 or 2026-12-10 +1w. Nothing was changed.
+refused.NoDate = 这不是有效日期（如 2026-12-10、2026-12-10 14:00 或 2026-12-10 +1w），未作任何更改。
+# en: This page is no day of the journal.
+refused.NoDay = 此页面不是日志日期。
+# en: The page has no file any more. Nothing was done.
+refused.NoFile = 此页面已无对应文件，未执行操作。
+# en: That can not be the id of a block, or another block has it. Nothing was changed.
+refused.NoFreeId = 该编号不能用作块编号，或已被其他块占用，未作任何更改。
+# en: What begins with code, a table or a quote can't be a heading. Nothing was changed.
+refused.NoHeading = 以代码、表格或引用开头的块不能设为标题，未作任何更改。
+# en: It needs a name.
+refused.NoName = 需要输入名称。
+# en: The date of this task repeats, but the next one would lie beyond the year 9999. Nothing was changed: change its date or its repetition first.
+refused.NoNextTime = 此任务的日期会重复，但下一次将晚于 9999 年。未作任何更改：请先更改日期或重复间隔。
+# en: That backup has no text for this page that could be written back as it was. Nothing was changed.
+refused.NoOldText = 该备份中没有此页面可原样写回的内容，未作任何更改。
+# en: There is no template named {name}, or none any more. Nothing was inserted.
+refused.NoTemplate = 不存在名为 {name} 的模板，未插入任何内容。
+# en: That text is no longer kept: it was put back or forgotten.
+refused.NotKept = 该文本已不再暂存（已放回或丢弃）。
+# en: The page is called otherwise by now, or a second file has its name, too. Nothing was deleted.
+refused.NotAsAsked = 该页面现已改名，或有另一个文件也使用此名称。未删除任何内容。
+# en: Tine no longer knows whether that was done. Please look.
+refused.NotKnown = Tine 已无法确认刚才的操作是否完成，请查看确认。
+# en: Tine can't do that yet.
+refused.NotYet = Tine 暂不支持此操作。
+# en: There is nothing above it.
+refused.NothingAbove = 上方已没有内容。
+# en: There is nothing more to undo. What a page said before may stand in its older versions.
+refused.NothingToUndo = 没有更多可撤销的操作。页面以前的内容可能保存在其历史版本中。
+# en: There is nothing to redo.
+refused.NothingToRedo = 没有可重做的操作。
+# en: There is nothing more to undo on this page. What it said before may stand in its older versions.
+refused.NothingToUndoHere = 此页面没有更多可撤销的操作。它以前的内容可能保存在其历史版本中。
+# en: There is nothing to redo on this page.
+refused.NothingToRedoHere = 此页面没有可重做的操作。
+# en: That can't be undone any more.
+refused.StepIsGone = 该操作已无法撤销。
+# en: What this plugin was asked for has been taken back, so it changed nothing more.
+refused.TakenBack = 对此插件的请求已被撤回，因此它没有再作更改。
+# en: This plugin may not change that. Nothing was changed.
+refused.NotAllowed = 此插件无权更改该内容。未作任何更改。
+# en: Tine can't change only the capitals or accents of a name yet. Nothing was changed.
+refused.OnlyCapitalsDiffer = Tine 暂不支持仅修改名称大小写或重音符号，未作任何更改。
+# en: One of the two pages is in Markdown and the other in Org, so they can't be merged. Nothing was changed.
+refused.OtherSyntax = 两个页面一个是 Markdown，一个是 Org，无法合并，未作任何更改。
+# en: The properties of the page stay at its head, with nothing above or under them.
+refused.OverProperties = 页面属性必须留在页面顶部，其上方和下方不可插入其他块。
+# en: The page was changed since you saw it. Nothing was done.
+refused.PageChangedSince = 此页面在你查看后已发生变化，未执行操作。
+# en: The place you put a file into has gone from your notes meanwhile. The file is in {files}, and nothing links to it.
+refused.PlaceIsGone = 你加入文件的位置已从笔记中消失。文件已保存在 {files}，目前没有链接指向它。
+# en: The page can only be read: {why}.
+refused.ReadOnly = 此页面为只读：{why}。
+# en: That would give the page another name, and its links would not follow. Rename the page instead.
+refused.RenamesPage = 这会改变页面名称且链接不会同步更新。请改用重命名页面。
+# en: The settings of the graph (logseq/config.edn) can't be read just now. Nothing was changed.
+refused.SettingsBroken = 当前无法读取图谱设置（logseq/config.edn），未作任何更改。
+# en: There is a template named {name} already, on the page “{page}”. Nothing was changed.
+refused.TemplateIsTaken = 页面“{page}”上已有名为 {name} 的模板，未作任何更改。
+# en: Another page is called “{name}” already. Links, the file and the pages under it keep the name “{old}” until this page has a title of its own.
+refused.TitleIsTaken = 已有页面名为“{name}”。在该页面使用独立标题前，链接、文件和下级页面仍保持“{old}”。
+# en: That is too large, or nested too deeply. Nothing was inserted.
+refused.TooLarge = 内容过大或嵌套过深，未插入。
+# en: The block would become the properties of the page, so it was not done.
+refused.WouldBeOfPage = 这样会使该块成为页面属性，因此未执行。
+
+# en: Tine {version} breaks down over its file, by a fault of its own
+readOnly.BreaksTine = Tine {version} 在读取其文件时自身出错
+# en: its file can't be read ({why}). Tine tries again every few seconds
+readOnly.CannotRead = 无法读取其文件（{why}）。Tine 每隔几秒会重试
+# en: its file belongs to {page}
+readOnly.FileOf = 其文件属于 {page}
+# en: its file would be left out of the graph: the settings (:hidden) hide such a file, or sync programs call their copies so
+readOnly.LeftOut = 其文件会被排除在图谱之外：设置（:hidden）隐藏了此类文件，或同步程序以此命名其副本
+# en: its file holds the marks of a merge
+readOnly.MergeMarkers = 其文件包含合并冲突标记
+# en: the settings of the graph (logseq/config.edn) could not be read
+readOnly.NoSettings = 无法读取图谱设置（logseq/config.edn）
+# en: its file is no text
+readOnly.NoText = 其文件不是文本文件
+# en: its file could not be written back as it is
+readOnly.NotWritableBack = 其文件无法原样写回
+# en: A window of Tine does not say what was typed there last. Nothing was changed.
+refused.WindowOwes = 另一个 Tine 窗口尚未回报最后输入的内容，未作任何更改。
+# en: The socket path is too long. Set XDG_RUNTIME_DIR to a shorter private directory path.
+refused.SocketPath = 套接字路径过长。请将 XDG_RUNTIME_DIR 设为路径较短的私有目录。
+
+# en: Somebody has changed this value meanwhile. Nothing was written.
+refused.Cell.Changed = 此值在此期间已被他人更改。未写入任何内容。
+# en: The block of this row is gone. Nothing was written.
+refused.Cell.Gone = 此行的块已不存在。未写入任何内容。
+# en: One of the tags stands inside a sentence. Change it there. Nothing was written.
+refused.Cell.InSentence = 其中一个标签位于句子内部。请在那里修改。未写入任何内容。
+# en: A priority is A, B or C. Nothing was written.
+refused.Cell.NoPriority = 优先级只能是 A、B 或 C。未写入任何内容。
+# en: That is no state of a task, such as TODO or DONE. Nothing was written.
+refused.Cell.NoState = 这不是任务状态（如 TODO 或 DONE）。未写入任何内容。
+# en: This is only shown here and can't be written. Nothing was written.
+refused.Cell.OnlyShown = 此处仅供显示，无法写入。未写入任何内容。
+# en: The file would say something else then. Nothing was written.
+refused.Cell.ReadsOtherwise = 那样文件表达的内容会不同。未写入任何内容。
+# en: One block stands there twice and was to say two things. Nothing was written.
+refused.Cell.TwoValues = 同一个块在这里出现两次，且要写入两个不同的值。未写入任何内容。

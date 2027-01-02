@@ -1,0 +1,16 @@
+[package]
+name = "foreign"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+rules.workspace = true
+page.workspace = true
+acts.workspace = true
+
+[dev-dependencies]
+sim-signs.workspace = true
+
+[lints]
+workspace = true

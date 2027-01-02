@@ -1,0 +1,115 @@
+//! A window has the dress of this device from its first moment, before its page is there (chapter 17): never bright in the dark.
+use doors::{Dress, Look, Theme};
+use tauri::webview::Color;
+use tauri::{AppHandle, WebviewWindowBuilder, Wry};
+
+type Builder<'a> = WebviewWindowBuilder<'a, Wry, AppHandle>;
+
+/// The one place of the colours is the window's; here they are read only to know on what ground its first picture will stand.
+const TINE: &str = include_str!("../../ui/src/shell/look.css");
+const THEMES: &str = include_str!("../../ui/src/shell/themes.css");
+
+pub(crate) fn worn<'a>(app: &AppHandle, builder: Builder<'a>, dress: &Dress) -> Builder<'a> {
+    let builder = builder.initialization_script(script(dress));
+    match ground(app, dress) {
+        Some(ground) => builder.background_color(ground),
+        None => builder,
+    }
+}
+
+/// Runs in the page before anything of it is read.
+pub(crate) fn script(dress: &Dress) -> String {
+    format!("{}wears({});", include_str!("wears.js"), dress.written())
+}
+
+/// What is seen until the page paints. `None`: how dark the system is can't be known here.
+pub(crate) fn ground(app: &AppHandle, dress: &Dress) -> Option<Color> {
+    let is_dark = match dress.look {
+        Look::Light => false,
+        Look::Dark => true,
+        Look::AsTheSystem => system_is_dark(app)?,
+    };
+    let (light, dark) = grounds(dress.colours)?;
+    Some(if is_dark { dark } else { light })
+}
+
+fn grounds(colours: Theme) -> Option<(Color, Color)> {
+    let styles = match colours {
+        Theme::Tine => TINE,
+        other => THEMES.split_once(&format!("[data-colours=\"{other:?}\"] {{"))?.1,
+    };
+    let (light, dark) = styles.split_once("--back: light-dark(")?.1.split_once(')')?.0.split_once(", ")?;
+    Some((colour(light)?, colour(dark)?))
+}
+
+/// `#1a1b1e` or `#fff`.
+fn colour(written: &str) -> Option<Color> {
+    let digits = written.strip_prefix('#')?;
+    let value = u32::from_str_radix(digits, 16).ok()?;
+    let [red, green, blue] = match digits.len() {
+        3 => [value >> 8, value >> 4 & 15, value & 15].map(|one| one * 17),
+        6 => [value >> 16, value >> 8 & 255, value & 255],
+        _ => return None,
+    };
+    Some(Color(u8::try_from(red).ok()?, u8::try_from(green).ok()?, u8::try_from(blue).ok()?, 255))
+}
+
+/// As WebKitGTK decides it for the page.
+#[cfg(target_os = "linux")]
+fn system_is_dark(app: &AppHandle) -> Option<bool> {
+    use gtk::prelude::GtkSettingsExt;
+    let (tell, told) = std::sync::mpsc::channel();
+    // GTK answers nobody else, and breaks down whoever asks it from another thread
+    app.run_on_main_thread(move || {
+        let is_dark = gtk::Settings::default().map(|settings| {
+            let theme = settings.gtk_theme_name().unwrap_or_default().to_lowercase();
+            settings.is_gtk_application_prefer_dark_theme() || theme.ends_with("-dark")
+        });
+        let _ = tell.send(is_dark);
+    })
+    .ok()?;
+    told.recv().ok()?
+}
+#[cfg(not(target_os = "linux"))]
+fn system_is_dark(_: &AppHandle) -> Option<bool> {
+    None
+}
+
+/// The fonts of this device by their names, and whether each letter of one is as wide as every other.
+#[tauri::command]
+pub(crate) async fn fonts(app: AppHandle) -> Vec<(String, bool)> {
+    let (tell, told) = std::sync::mpsc::channel();
+    let asked = app.run_on_main_thread(move || drop(tell.send(installed())));
+    tauri::async_runtime::spawn_blocking(move || asked.ok().and_then(|()| told.recv().ok()).unwrap_or_default())
+        .await
+        .unwrap_or_default()
+}
+
+#[cfg(target_os = "linux")]
+fn installed() -> Vec<(String, bool)> {
+    use gtk::pango::prelude::FontFamilyExt;
+    let Some(context) = gtk::gdk::pango_context_get() else { return vec![] };
+    let mut fonts: Vec<_> =
+        context.list_families().iter().map(|one| (one.name().to_string(), one.is_monospace())).collect();
+    fonts.sort_by_key(|(name, _)| name.to_lowercase());
+    fonts
+}
+/// Not known here: the settings then offer none.
+#[cfg(not(target_os = "linux"))]
+fn installed() -> Vec<(String, bool)> {
+    vec![]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn each_theme_has_its_two_grounds() {
+        for colours in [Theme::Tine, Theme::Nord, Theme::Solarized, Theme::Gruvbox, Theme::Soft] {
+            let found = grounds(colours);
+            assert!(found.is_some_and(|(light, dark)| light.0 > dark.0), "{colours:?}: {found:?}");
+        }
+        assert_eq!(grounds(Theme::Tine), Some((Color(255, 255, 255, 255), Color(0x1a, 0x1b, 0x1e, 255))));
+    }
+}

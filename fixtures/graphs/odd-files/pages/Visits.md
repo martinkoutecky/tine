@@ -1,0 +1,2 @@
+- [[Café]] written decomposed reaches [[Café]]
+- [[CAFÉ]] too; [[Cafe]] does not

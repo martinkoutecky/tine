@@ -1,0 +1,192 @@
+# ساختن پرس‌وجو بدون نوشتن.
+
+# en: Find
+build.find = یافتن
+# en: blocks
+build.Blocks = بلوک‌ها
+# en: pages
+build.Pages = صفحه‌ها
+# en: where
+build.where = با شرط
+# en: Find what
+build.what = چه چیزی یافته شود
+# en: Add condition
+build.add = افزودن شرط
+# en: Field
+build.field = فیلد
+# en: Value
+build.value = مقدار
+# en: New property…
+build.newKey = ویژگی جدید…
+# en: Property name
+build.key = نام ویژگی
+# en: On the page · {name}
+build.ofPage = در صفحه · {name}
+# en: Comparison
+build.compare = مقایسه
+# en: and
+build.through = تا
+# en: Why no matches?
+build.why = چرا نتیجه‌ای نیست؟
+# en: {alone} alone · {without} without this
+build.counts = {alone} به‌تنهایی · {without} بدون این
+# en: The query changed. Check the new rows before editing again.
+build.changed = پرس‌وجو تغییر کرد. پیش از ویرایش دوباره، شرط‌های جدید را ببینید.
+# en: This can’t be changed here. Edit the query as text.
+build.failed = این را نمی‌توان اینجا تغییر داد. پرس‌وجو را به‌صورت متن ویرایش کنید.
+# en: Logseq shows this query as plain text.
+build.logseq = Logseq این پرس‌وجو را به‌صورت متن ساده نشان می‌دهد.
+# en: Logseq can’t answer this
+build.leaves = Logseq نمی‌تواند به این پاسخ دهد
+# en: Logseq has no such condition. With it the whole query is written in Tine’s own words, and Logseq shows it as plain text. Undo brings the old one back.
+build.leavesText = Logseq چنین شرطی ندارد. با آن، همهٔ پرس‌وجو به زبان خود Tine نوشته می‌شود و Logseq آن را به‌صورت متن ساده نشان می‌دهد. واگرد، پرس‌وجوی قبلی را برمی‌گرداند.
+# en: Do it
+build.leavesYes = ادامه
+# en: “{part}” can’t stand beside that condition. Edit the query as text.
+build.noWords = «{part}» نمی‌تواند کنار آن شرط بیاید. پرس‌وجو را به‌صورت متن ویرایش کنید.
+# en: Tine can’t ask this: {part}
+build.mistake = Tine نمی‌تواند این را بپرسد: {part}
+# en: Edit as text
+build.text = ویرایش به‌صورت متن
+# en: Group
+command.clause/group = گروه‌بندی
+# en: Ungroup
+command.clause/ungroup = حذف گروه‌بندی
+# en: Combine conditions
+build.join = ترکیب شرط‌ها
+# en: all of
+build.All = همهٔ این‌ها
+# en: any of
+build.Any = هرکدام از این‌ها
+# en: not all of
+build.NotAll = نه همهٔ این‌ها
+# en: Switch off
+build.off = غیرفعال کردن
+# en: Switch on
+build.on = فعال کردن
+# en: Delete
+command.clause/remove = حذف
+# en: Add task condition
+command.clause/add-task = افزودن شرط وظیفه
+# en: Up
+command.clause/up = بالا
+# en: Down
+command.clause/down = پایین
+# en: Move into group {n}
+build.into = انتقال به گروه {n}
+# en: Group {n}
+build.group.number = گروه {n}
+# en: Exclude
+command.clause/exclude = مستثنا کردن
+# en: open tasks
+build.open = وظیفه‌های باز
+# en: any task
+build.anyTask = هر وظیفه‌ای
+# en: {name} · {kind}
+build.kind = {name} · {kind}
+# en: observed {kind}
+build.observed = {kind} (از روی مقدارها)
+# en: list of {kind}
+build.list = فهرست {kind}
+# en: {n} value does not fit
+build.wrong.one = {n} مقدار جور نیست
+# en: {n} values do not fit
+build.wrong.other = {n} مقدار جور نیست
+# en: no values yet
+build.Unknown = هنوز بدون مقدار
+# en: number
+build.Number = عدد
+# en: text
+build.Text = متن
+# en: date
+build.Date = تاریخ
+# en: date and time
+build.Datetime = تاریخ و زمان
+# en: page link
+build.RefKind = پیوند صفحه
+# en: yes or no
+build.Checkbox = بله یا خیر
+# en: choice
+build.Choice = گزینه
+# en: Task
+build.Task = وظیفه
+# en: Priority
+build.Priority = اولویت
+# en: Text
+build.Content = متن
+# en: Scheduled
+build.Scheduled = زمان‌بندی
+# en: Deadline
+build.Deadline = مهلت
+# en: Created
+build.Created = ایجاد
+# en: Last modified
+build.Modified = آخرین تغییر
+# en: Page name
+build.Name = نام صفحه
+# en: Journal date
+build.Day = تاریخ روزنگار
+# en: Journal page
+build.Journal = صفحهٔ روزنگار
+# en: Namespace
+build.Namespace = فضای نام
+# en: Used as a tag
+build.UsedAsTag = به‌کاررفته به‌عنوان برچسب
+# en: Links to or under
+build.Ref = پیوند به آن یا زیرمجموعه‌اش
+# en: Directly links to
+build.DirectRef = پیوند مستقیم به
+# en: Tagged
+build.Tag = برچسب
+# en: Page tagged
+build.PageTag = برچسب صفحه
+# en: is
+build.Equal = برابر است با
+# en: is different from
+build.Different = متفاوت است از
+# en: less than
+build.Less = کمتر از
+# en: more than
+build.More = بیشتر از
+# en: at least
+build.AtLeast = دست‌کم
+# en: at most
+build.AtMost = حداکثر
+# en: before
+build.before = پیش از
+# en: after
+build.after = پس از
+# en: between
+build.Between = بین
+# en: matches pattern (%)
+build.Like = مطابق الگو (%)
+# en: matches search
+build.Matches = مطابق جستجو
+# en: matches expression
+build.Regexp = مطابق عبارت منظم
+# en: contains exactly
+build.Contains = عیناً شامل
+# en: is set
+build.Set = تنظیم شده
+# en: is not set
+build.Missing = تنظیم نشده
+# en: today
+build.today = امروز
+# en: yesterday
+build.yesterday = دیروز
+# en: tomorrow
+build.tomorrow = فردا
+# en: in a week
+build.next = یک هفته بعد
+# en: a month ago
+build.past = یک ماه پیش
+# en: yes
+build.yes = بله
+# en: no
+build.no = خیر
+# en: Other…
+build.custom = دیگر…
+# en: Off
+build.disabled = غیرفعال
+# en: More options
+build.options = گزینه‌های بیشتر

@@ -1,0 +1,22 @@
+# Links for other programs, `tine://…` (chapter 16).
+
+command.editor/copy-external-link = Copy link to block
+command.graph/copy-link = Copy link to graph
+command.page/copy-external-link = Copy page link for other programs
+
+links.follow = Open
+
+link.malformed = This tine:// link can't be read, so nothing was opened.
+link.noGraph = This tine:// link is to a graph that isn't in your list of graphs.
+link.noLastGraph = There is no graph to open this tine:// link in yet.
+link.noPage = A tine:// link is to the page “{page}”, and there is no such page.
+link.noBlock = A tine:// link is to a block that isn't in any of your graphs.
+link.several = A tine:// link fits several of your graphs, as one is a copy of the other. Nothing was opened.
+link.elsewhere = The graph of this tine:// link is open in another Tine, which was asked to show it.
+link.came = Another program has sent a tine:// link: {what}
+link.today = today's journal
+link.search = search for “{text}”
+link.notForGuide = Other programs can't link to the Guide.
+link.noGraphId = This graph has no identity of its own yet, as it is kept in Git, so there is no link to it. A link to a page can be copied.
+links.oneBlock = Only a single block has a link: put the cursor into it.
+links.anyGraph = This link is copied without its graph, which is kept in Git and has no identity of its own yet: it opens the page of this name in the graph that was used last.

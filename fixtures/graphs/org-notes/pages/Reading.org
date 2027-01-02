@@ -1,0 +1,6 @@
+* #+BEGIN_QUERY
+{:title "Kitchen tasks"
+ :query (and [[Kitchen]] (task TODO))}
+#+END_QUERY
+* {{query (task DOING)}}
+* [[https://example.org/bread][A bread page]] and [[file:../assets/bread.png]]

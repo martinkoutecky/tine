@@ -1,0 +1,9 @@
+:PROPERTIES:
+:title: T
+:tags: G
+:cost: 2
+:template: form
+:tine.foo: needle
+:END:
+Intro
+* Body

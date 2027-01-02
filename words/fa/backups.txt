@@ -1,0 +1,74 @@
+# پشتیبان‌های گراف (فصل ۱۲).
+
+# en: Backups of this graph
+backups.name = پشتیبان‌های این گراف
+# en: Copies of all your notes, on this device and outside the graph. Pictures and other attachments are not in them.
+backups.about = نسخه‌هایی از همهٔ یادداشت‌های شما روی این دستگاه و بیرون از گراف. تصویرها و پیوست‌های دیگر در آن‌ها نیستند.
+# en: Looking for the backups…
+backups.looking = در حال جستجوی پشتیبان‌ها…
+# en: There is no backup yet. Tine makes one when it has read all pages.
+backups.none = هنوز پشتیبانی ساخته نشده است. Tine پس از خواندن همهٔ صفحه‌ها یکی می‌سازد.
+# en: The backups can't be listed: {why}
+backups.failed = فهرست پشتیبان‌ها خوانده نشد: {why}
+# en: 1 file
+backups.files.one = ۱ فایل
+# en: {n} files
+backups.files.other = {n} فایل
+# en: 1 file missing
+backups.missing.one = ۱ فایل گمشده
+# en: {n} files missing
+backups.missing.other = {n} فایل گمشده
+# en: Made before a restore
+backups.beforeRestoring = ساخته‌شده پیش از بازیابی
+# en: Damaged
+backups.Damaged = آسیب‌دیده
+# en: Can't be read at the moment
+backups.Unreadable = فعلاً خواندنی نیست
+# en: Made by a newer Tine
+backups.Newer = ساخته‌شده با نسخهٔ جدیدتر Tine
+# en: Show their folder
+backups.show = نمایش پوشه
+# en: Close
+backups.close = بستن
+# en: Restore…
+backups.restore = بازیابی…
+# en: Restore the backup of {from}?
+backups.ask = پشتیبان {from} بازیابی شود؟
+# en: The settings and the looks of this graph become what they were then, too. What stands now is backed up first.
+backups.askText = تنظیمات و ظاهر این گراف نیز به حالت آن زمان برمی‌گردد. از وضعیت فعلی ابتدا پشتیبان گرفته می‌شود.
+# en: Looking what would change…
+backups.weighing = در حال بررسی تغییرات…
+# en: The pages stay as they are.
+backups.doesNothing = صفحه‌ها بدون تغییر می‌مانند.
+# en: 1 page changes.
+backups.change.one = ۱ صفحه تغییر می‌کند.
+# en: {n} pages change.
+backups.change.other = {n} صفحه تغییر می‌کند.
+# en: 1 page comes back.
+backups.comeBack.one = ۱ صفحه برمی‌گردد.
+# en: {n} pages come back.
+backups.comeBack.other = {n} صفحه برمی‌گردد.
+# en: 1 page that the backup doesn't have goes to the trash.
+backups.go.one = ۱ صفحه که در پشتیبان نیست به سطل بازیافت می‌رود.
+# en: {n} pages that the backup doesn't have go to the trash.
+backups.go.other = {n} صفحه که در پشتیبان نیست به سطل بازیافت می‌رود.
+# en: This is a backup of another graph, which lay at {graph}. The open graph becomes what that one was.
+backups.askOther = این پشتیبان مربوط به گراف دیگری در {graph} است. گراف باز به وضعیت آن تبدیل می‌شود.
+# en: Restore
+backups.askYes = بازیابی
+# en: Backups of other graphs, or of this one at another place
+backups.others = پشتیبان‌های گراف‌های دیگر، یا همین گراف در مسیر دیگر
+# en: a graph whose place is not known
+backups.nowhere = گرافی با مسیر نامشخص
+# en: (no longer there)
+backups.gone = (دیگر وجود ندارد)
+# en: Delete these backups…
+backups.remove = حذف این پشتیبان‌ها…
+# en: Delete all backups of this graph?
+backups.removeAsk = همهٔ پشتیبان‌های این گراف حذف شوند؟
+# en: Its notes lay at {graph}, and are not there now. These backups may be the last copy of them. This can't be undone.
+backups.removeText = یادداشت‌های آن در {graph} بود و اکنون آنجا نیست. این پشتیبان‌ها ممکن است آخرین نسخه باشند و این کار واگرد ندارد.
+# en: Delete the backups
+backups.removeYes = حذف پشتیبان‌ها
+# en: That graph is open, so its backups were not deleted.
+backups.isOpen = این گراف باز است، بنابراین پشتیبان‌هایش حذف نشد.

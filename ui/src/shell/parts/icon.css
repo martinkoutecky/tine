@@ -1,0 +1,11 @@
+.icon { width: var(--icon); height: var(--icon); flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.picture { display: grid; place-items: center; flex: none; width: var(--button); height: var(--button); border-radius: var(--round); color: var(--quiet); }
+.picture:hover { background: var(--under); color: var(--text); }
+.picture[aria-pressed="true"] { background: var(--raised); }
+.picture[aria-disabled="true"] { color: var(--faint); opacity: 0.5; cursor: default; background: none; }
+.icon[data-of="cog"] { fill: currentColor; stroke: none; }
+.icon.inked { display: inline-block; background: currentColor; -webkit-mask: var(--drawing) center / contain no-repeat; mask: var(--drawing) center / contain no-repeat; }
+.icon[data-of="star"] { --drawing: var(--star-full); }
+.icon[data-of="more"] { --drawing: var(--more); }
+/* The window follows the language. What shows a way is turned round; keys, code, files and what one writes go by themselves, and a table of numbers of a day keeps its middle. */
+html[dir=rtl] :is(.icon:is([data-of=back], [data-of=forward], [data-of=left], [data-of=right], [data-of=block], [data-of=open]), .all-pages:of(views/all-pages) .twist:of(views/all-pages)) { scale: -1 1; }

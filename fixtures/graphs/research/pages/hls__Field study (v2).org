@@ -1,0 +1,10 @@
+#+FILE: [[../assets/Field study (v2).pdf][Field study (v2).pdf]]
+#+FILE-PATH: ../assets/Field study (v2).pdf
+
+* Soil temperature was measured at dawn.
+:PROPERTIES:
+:hl-page: 1
+:hl-color: purple
+:ls-type: annotation
+:id: 6a3f0c1e-0014-4c2b-9d5a-7e10b2c40014
+:END:

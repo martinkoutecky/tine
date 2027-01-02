@@ -1,0 +1,134 @@
+# en: Tine didn’t finish closing last time. You can check what happened.
+trouble.interrupted = 上次 Tine 没有正常关闭。你可以查看当时的情况。
+# en: Tine can’t use the requested log path. Look for debug.remembered in Tine’s data folder.
+trouble.redirected = Tine 无法使用指定的日志路径。请在 Tine 的数据文件夹中查找 debug.remembered。
+# en: Open Tine’s data folder
+trouble.folder = 打开 Tine 的数据文件夹
+# en: Draw again
+trouble.again = 重新绘制
+# en: Tine couldn’t draw this part of the window. Any unsent text in its fields may be lost.
+trouble.draw = Tine 无法绘制窗口的这一部分。其中输入框里尚未提交的文字可能会丢失。
+# en: Tine couldn’t draw a page and has drawn it again. Your notes are safe, but text not yet sent from a field on the page may be lost.
+trouble.drawnAgain = Tine 无法绘制某个页面，已重新绘制。您的笔记是安全的，但页面上输入框里尚未提交的文字可能会丢失。
+# en: No recent errors in this window.
+trouble.none = 此窗口最近没有错误。
+# en: Check for private details before sharing an error message.
+trouble.review = 分享错误信息前，请检查其中是否含有隐私内容。
+# en: Close
+trouble.close = 关闭
+# en: Only system information, counts and timings are included. Nothing is sent.
+trouble.about = 只包含系统信息、计数和耗时。不会发送任何内容。
+# en: Each entry shows milliseconds since opening, the activity and its duration in milliseconds when known.
+trouble.legend = 每一条依次为打开后经过的毫秒数、操作，以及已知时的耗时（毫秒）。
+# en: Copy report
+trouble.copy = 复制报告
+# en: Copied
+trouble.copied = 已复制
+# en: Save report
+trouble.save = 保存报告
+# en: Report saved.
+trouble.saved = 报告已保存。
+# en: Couldn’t save the report. Choose a writable folder outside your graphs or reopen the report.
+trouble.saveFailed = 无法保存报告。请选择图谱之外的可写文件夹，或重新打开报告。
+# en: Clear
+trouble.clear = 清除
+# en: Cleared the history and detailed log. Copies you saved are unchanged.
+trouble.cleared = 已清除历史记录和详细日志。你保存过的副本保持不变。
+# en: Start detailed log
+trouble.start = 开始记录详细日志
+# en: Stop detailed log
+trouble.stop = 停止记录详细日志
+# en: Review debug.remembered in Tine’s data folder before sharing it. Logging ends when Tine closes.
+trouble.log = 分享 Tine 数据文件夹中的 debug.remembered 之前，请先检查内容。关闭 Tine 时记录停止。
+# en: Tine couldn’t update the files. Try opening the report again.
+trouble.failed = Tine 无法更新这些文件。请重新打开报告。
+# en: Tine couldn’t make the report. Try again.
+trouble.busy = Tine 无法生成报告。请重试。
+# en: This run
+diagnostic.current = 本次运行
+# en: Previous run
+diagnostic.previous = 上次运行
+# en: Didn’t finish closing
+diagnostic.interrupted = 未正常关闭
+# en: Closed normally
+diagnostic.finished = 正常关闭
+# en: Pages {pages} · Blocks {blocks} · Unreadable {unread}
+diagnostic.size = 页面 {pages} · 块 {blocks} · 无法读取 {unread}
+# en: Still reading
+diagnostic.reading = 仍在读取
+# en: Letters typed {letters} · Stalls over 100 ms {stalls}
+diagnostic.typing = 输入字符 {letters} · 超过 100 毫秒的卡顿 {stalls}
+# en: Slowest key to frame {duration} ms at {at} ms
+diagnostic.slowest = 按键到画面最慢 {duration} 毫秒，发生于 {at} 毫秒处
+# en: The drive is full. Free some space so Tine can save.
+diagnostic.full = 磁盘已满。请腾出一些空间，以便 Tine 保存。
+# en: Tine can’t write here. Check the file and folder permissions.
+diagnostic.denied = Tine 无法在此写入。请检查文件和文件夹的权限。
+# en: Another program is using the file. Close it there and try again.
+diagnostic.busy = 另一个程序正在使用该文件。请在那里关闭它后重试。
+# en: The graph folder is missing. Check the drive and reopen the graph.
+diagnostic.gone = 图谱文件夹不见了。请检查磁盘，然后重新打开图谱。
+# en: Tine can’t save this file. Check the drive and the folder.
+diagnostic.unsaved = Tine 无法保存此文件。请检查磁盘和文件夹。
+# en: Cancel
+diagnostic.cancel = 取消
+# en: Save report
+diagnostic.save = 保存报告
+# en: Opening
+diagnostic.eventOpening = 打开中
+# en: Window opened
+diagnostic.eventWindow = 窗口已打开
+# en: Search
+diagnostic.eventSearch = 搜索
+# en: References
+diagnostic.eventReferences = 引用
+# en: Query
+diagnostic.eventQuery = 查询
+# en: Edit
+diagnostic.eventEdit = 编辑
+# en: Notice
+diagnostic.eventNotice = 提示
+# en: Action refused
+diagnostic.eventRefusal = 操作被拒绝
+# en: File not saved
+diagnostic.eventUnsaved = 文件未保存
+# en: Input method stalled
+diagnostic.eventInputMethod = 输入法停滞
+# en: Drawing failed
+diagnostic.eventDrawingFailed = 绘制失败
+# en: Answer failed
+diagnostic.eventAnswerFailed = 回应失败
+# en: Window lost
+diagnostic.eventWindowLost = 窗口丢失
+# en: Key to frame
+diagnostic.eventKeyToFrame = 按键到画面
+# en: Drive full
+diagnostic.eventDriveFull = 磁盘已满
+# en: No write permission
+diagnostic.eventNoRights = 没有写入权限
+# en: Changed elsewhere
+diagnostic.eventChangedElsewhere = 在别处被更改
+# en: Cannot read file
+diagnostic.eventCannotRead = 无法读取文件
+# en: File busy
+diagnostic.eventFileBusy = 文件被占用
+# en: Folder gone
+diagnostic.eventFolderGone = 文件夹不见了
+# en: Cannot write log
+diagnostic.eventCannotLog = 无法写入日志
+# en: Cannot back up
+diagnostic.eventCannotBackUp = 无法备份
+# en: Read only
+diagnostic.eventReadOnly = 只读
+# en: Template missing
+diagnostic.eventMissingTemplate = 缺少模板
+# en: Typed {count}
+diagnostic.eventTyped = 已输入 {count}
+# en: Both blocks have the same property, so they can’t be joined.
+trouble.property = 两个块带有同一个属性，因此无法合并。
+# en: The template couldn’t be found.
+trouble.noTemplate = 找不到该模板。
+# en: The template has nothing to insert.
+trouble.emptyTemplate = 该模板没有可插入的内容。
+# en: A template already has this name.
+trouble.templateIsTaken = 已有模板使用此名称。

@@ -1,0 +1,40 @@
+[
+ {
+  "options": {},
+  "journals_on": true,
+  "typed_page": null,
+  "goes_to": "today's journal"
+ },
+ {
+  "options": {
+   "default-page": "Inbox"
+  },
+  "journals_on": true,
+  "typed_page": null,
+  "goes_to": "Inbox"
+ },
+ {
+  "options": {
+   "default-page": "Inbox",
+   "insert-today?": true
+  },
+  "journals_on": true,
+  "typed_page": null,
+  "goes_to": "today's journal"
+ },
+ {
+  "options": {
+   "default-page": "Inbox",
+   "insert-today?": true
+  },
+  "journals_on": true,
+  "typed_page": "Ideas",
+  "goes_to": "Ideas"
+ },
+ {
+  "options": {},
+  "journals_on": false,
+  "typed_page": null,
+  "goes_to": "quick capture"
+ }
+]
