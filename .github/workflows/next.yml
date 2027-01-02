@@ -1,0 +1,60 @@
+# Builds and tests on the systems that we have no computer for.
+name: next
+on:
+  push:
+    branches: [next]
+permissions:
+  contents: read
+concurrency:
+  group: next-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  CARGO_TERM_COLOR: never
+  CARGO_INCREMENTAL: 0
+  CARGO_PROFILE_DEV_DEBUG: 0
+jobs:
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24 }
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: cargo-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+      - run: rustup show && rustup target add wasm32-unknown-unknown && npm ci
+      - name: the core builds
+        run: cargo build --workspace --exclude tine --keep-going
+      - name: the window builds
+        if: ${{ !cancelled() }}
+        run: |
+          set -e
+          cargo rustc -p near --profile wasm --target wasm32-unknown-unknown --crate-type cdylib
+          cargo run --quiet -p make -- wasm target/wasm32-unknown-unknown/wasm/near.wasm ui/src/surface/near
+          npx tsc -p ui && npx vite build ui --logLevel warn
+      - name: the program builds
+        if: ${{ !cancelled() }}
+        run: cargo build -p tine --keep-going
+      - name: the core's tests
+        if: ${{ !cancelled() }}
+        run: cargo test --no-fail-fast --workspace --exclude tine --exclude conformance
+      - name: the program answers
+        if: ${{ !cancelled() }}
+        run: |
+          cp -R fixtures/graphs/notebook "$RUNNER_TEMP/g" && target/debug/tine-next --version && target/debug/tine-next -g "$RUNNER_TEMP/g" pages
+  windows:
+    strategy:
+      fail-fast: false
+      matrix: { os: [windows-latest, windows-11-arm] }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v5
+      - run: rustup show
+      - name: what knows no disk
+        run: cargo test --no-fail-fast -p lsdoc -p rules -p page -p acts -p foreign -p queries -p near
