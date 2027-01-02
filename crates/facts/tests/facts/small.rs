@@ -39,7 +39,7 @@ impl Small {
     /// The file has this text now.
     pub(crate) fn write(&mut self, path: &str, text: &str) {
         let kind = Kind::of(path).unwrap();
-        let row = page::on_page(&read(text.as_bytes(), kind, &mut self.stamps).row, kind);
+        let row = page::on_page(&read(text.as_bytes(), kind, &mut self.stamps).row, kind, &self.graph.settings.quiet);
         let old = self.page(path).cloned();
         let id = old.as_ref().map_or_else(|| PageId(self.stamps.one()), |p| p.id);
         self.put(Page::of(id, self.graph.directory.name_of_file(path), path, row));
@@ -64,7 +64,8 @@ impl Small {
     pub(crate) fn types(&mut self, path: &str, text: &str) {
         let page = self.page(path).unwrap().clone();
         let mut row = page.row().to_vec();
-        row[1] = Arc::new(Block::new(row[1].id, row[1].depth, text.to_owned(), self.stamps.take(text.len()).first));
+        let now = Block::new(row[1].id, row[1].depth, text.to_owned(), self.stamps.take(text.len()).first);
+        row[1] = page::on_page(&[Arc::new(now)], page.kind(), &self.graph.settings.quiet).remove(0);
         self.put(page.with_row(row));
     }
 

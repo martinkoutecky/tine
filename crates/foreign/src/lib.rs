@@ -26,7 +26,7 @@ use crate::kept::{kept, old};
 use crate::read::{Past, Since, reading};
 use crate::steps::steps;
 use acts::Told;
-use page::{closing, opened, opening_hidden};
+use page::{Quiet, closing, opened, opening_hidden};
 use rules::{Block, BlockId, Change, Edit, Page, Pages, Stamps, apply};
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -58,6 +58,8 @@ pub struct Seen<'a> {
     pub before: Option<&'a Page>,
     /// What stood in the file longer ago than this everybody has read (D8).
     pub young: Duration,
+    /// What is hidden on the page.
+    pub quiet: &'a Quiet,
 }
 
 /// What the page is now.
@@ -82,7 +84,7 @@ pub fn take_in(seen: &Seen, stamps: &mut Stamps) -> Taken {
     let versions: Vec<_> = seen.versions.iter().map(|v| Version { row: all(&v.row), ..v.clone() }).collect();
     let new = all(seen.new);
     let before = seen.before.map(|page| shown(page, stamps).0);
-    let (edit, taken) = with_all_lines(seen.page, stamps, |page, stamps| {
+    let (edit, taken) = with_all_lines(seen.page, seen.quiet, stamps, |page, stamps| {
         let seen = Seen { page, versions: &versions, new: &new, before: before.as_ref(), ..*seen };
         let taken = take_in_lines(&seen, stamps);
         (taken.edit.clone(), taken)
@@ -93,6 +95,7 @@ pub fn take_in(seen: &Seen, stamps: &mut Stamps) -> Taken {
 /// An edit of a page whose blocks have all their lines in their texts, as one of the page as it is.
 fn with_all_lines<T>(
     page: &Page,
+    quiet: &Quiet,
     stamps: &mut Stamps,
     make: impl FnOnce(&Page, &mut Stamps) -> (Edit, T),
 ) -> (Edit, T) {
@@ -103,7 +106,7 @@ fn with_all_lines<T>(
     let is_changed = |b: &&Arc<Block>| stood.get(&b.id).is_none_or(|was| was.stretches() != b.stretches());
     let changed: Vec<&Arc<Block>> = after.row().iter().filter(is_changed).collect();
     let here = changed.iter().filter(|b| b.is_here());
-    let hides = here.filter_map(|b| closing(page.id, b, page.kind(), None));
+    let hides = here.filter_map(|b| closing(page.id, b, page.kind(), quiet, None));
     let ids: HashSet<BlockId> = changed.iter().map(|b| b.id).collect();
     let shows = shows.into_iter().filter(|(block, _)| ids.contains(block)).flat_map(|(_, edit)| edit.0);
     (Edit(shows.chain(edit.0).chain(hides).collect()), more)

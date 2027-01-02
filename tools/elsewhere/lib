@@ -1,0 +1,3 @@
+#!/bin/bash
+# stands for what puts objects together: Microsoft's lib, and ar
+for a in "$@"; do a="${a#[-/]out:}"; a="${a#[-/]OUT:}"; case "$a" in *.a|*.lib) : > "$a"; exit 0;; esac; done

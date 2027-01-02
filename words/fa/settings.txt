@@ -48,6 +48,8 @@ settings.takePageAway = بدون صفحه
 settings.takeTemplateAway = بدون الگو
 # en: {sign} stands for nothing. There are <name>, <date> and <time>. Until this is put right, files are called as before.
 settings.unknownSign = ⁦{sign}⁩ معنایی ندارد. نشانه‌های معتبر ⁦<name>⁩، ⁦<date>⁩ و ⁦<time>⁩ هستند. تا اصلاح آن، فایل‌ها مانند قبل نام‌گذاری می‌شوند.
+# en: {sign} can't stand in the name of a property here. Until this is put right, what is shown stays as before.
+settings.noNameSign = ⁦{sign}⁩ نمی‌تواند در نام ویژگی اینجا بیاید. تا اصلاح آن، آنچه نمایش داده می‌شود مانند قبل می‌ماند.
 # en: There is no template of this name.
 settings.templateMissing = الگویی با این نام وجود ندارد.
 
@@ -218,6 +220,10 @@ setting.pairs.about = ⁦[[⁩ همیشه به‌طور خودکار بسته م
 setting.pinyin = جستجوی نام‌های چینی با پینیین
 # en: "zgls" or "zhongguo" finds 中国历史. What has the letters themselves comes first.
 setting.pinyin.about = «zgls» یا «zhongguo» عبارت 中国历史 را پیدا می‌کند. مواردی که خود حروف را دارند در اولویت هستند.
+# en: Properties that are not shown
+setting.quiet = ویژگی‌هایی که نشان داده نمی‌شوند
+# en: Their names, with commas between them. The lines stay in your files, and a query for them still finds them.
+setting.quiet.about = نام‌ها، با ویرگول میانشان. خط‌ها در فایل‌های شما می‌مانند و پرس‌وجو بر پایهٔ آن‌ها همچنان پیدایشان می‌کند.
 # en: A click on a reference shows only that block
 setting.referenceZooms = کلیک روی ارجاع فقط همان بلوک را نشان دهد
 # en: With what is under it. Otherwise the page opens where the block stands.

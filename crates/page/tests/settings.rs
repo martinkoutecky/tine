@@ -124,6 +124,12 @@ fn only_that_entry_changes() {
             "{:a 1\n :tine/favorites-page \"My \\\"own\\\"\"}",
         ),
         ("{:a 1\n :tine/favorites-page \"x\"}", Setting::FavoritesPage(None), "{:a 1\n }"),
+        (
+            "{:a 1}",
+            Setting::Quiet(page::Quiet(vec!["icon".into(), "my key".into()])),
+            "{:a 1\n :block-hidden-properties #{:icon :my-key}}",
+        ),
+        ("{:a 1\n :block-hidden-properties #{:icon}}", Setting::Quiet(page::Quiet(vec![])), "{:a 1\n }"),
         ("{}", Setting::AccentsCount(true), "{:feature/enable-search-remove-accents? false}"),
     ];
     for (before, setting, after) in cases {

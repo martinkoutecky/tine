@@ -490,7 +490,7 @@ fn plain_query(graph: &Snapshot, query: &str) -> Seen {
         }
         other => panic!("what does {other} mean?"),
     };
-    let mut not_empty = |b: &Block, p: &Page| (b.id != p.head().id || !b.text().is_empty()) && fits(b, p);
+    let mut not_empty = |b: &Block, p: &Page| (b.id != p.head().id || !b.whole_text().is_empty()) && fits(b, p);
     let all = rows(graph, &mut not_empty);
     // what stands directly under one that is found is shown within it
     let mut results: Vec<Seen> = Vec::new();
@@ -579,9 +579,11 @@ fn change(graph: &mut Small, dice: &mut Dice) {
     let mut row: Vec<Arc<Block>> = page.row().to_vec();
     let at = dice.of(row.len());
     let name = *dice.pick(&NAMES);
+    let kind = page.kind();
     let with = |b: &Block, text: String, stamps: &mut Stamps| {
         let first = stamps.take(text.len()).first;
-        Arc::new(Block::new(b.id, b.depth, text, first))
+        let now = Arc::new(Block::new(b.id, b.depth, text, first));
+        page::on_page(&[now], kind, page::Quiet::USUAL).remove(0)
     };
     match dice.of(22) {
         0..=9 => {
@@ -605,7 +607,7 @@ fn change(graph: &mut Small, dice: &mut Dice) {
                 12 => format!("[[about [[{name}]]]]"),
                 _ => String::new(),
             };
-            let old = row[at].text();
+            let old = &*row[at].whole_text();
             let text = match dice.of(4) {
                 0 => format!("{} {old}", dice.pick(&["TODO", "DONE", "LATER", "## TODO"])),
                 1 => {
@@ -654,7 +656,7 @@ fn change(graph: &mut Small, dice: &mut Dice) {
         }
         // what a page says of itself, without another name or link
         _ => {
-            let old = row[0].text();
+            let old = &*row[0].whole_text();
             let text = match old.split_once(":: ") {
                 Some(("tags", said)) => format!("soil:: {said}"),
                 Some(("soil", said)) => format!("tags:: {said}"),

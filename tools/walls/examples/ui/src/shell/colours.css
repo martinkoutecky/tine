@@ -9,5 +9,6 @@
 .i { border-radius: 0 4px 4px 0; } /* ~ size */
 .j { border-top-left-radius: 6px; } /* ~ size */
 .k { font-size: 0.9em; border-radius: 50%; } .l { border-radius: 0; font-size: calc(var(--small) * 1.1); } .m { font-size: 11pt; }
+.nn { font-size: 0; } /* ~ size */
 .n { z-index: 8; } /* not z-index: 30 */
 .o { position: fixed; z-index: 9; } /* ~ over */

@@ -22,6 +22,9 @@ gtk.workspace = true
 webkit2gtk.workspace = true
 
 [target.'cfg(not(target_os = "linux"))'.dependencies]
+dark-light.workspace = true
+fontdb.workspace = true
+desk.workspace = true
 rfd.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]

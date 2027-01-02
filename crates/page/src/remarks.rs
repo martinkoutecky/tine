@@ -1,13 +1,13 @@
 //! What somebody wrote for himself into a text: comments of HTML and of Org. They are taken out before a page is published, so that
 //! nobody who draws it has to know them.
 use crate::hidden::closed;
-use crate::{MarkKind, meaning, paint, text_in_file};
+use crate::{MarkKind, Quiet, meaning, paint, text_in_file};
 use rules::{Block, Kind};
 use std::ops::Range;
 use std::sync::Arc;
 
 /// The block without them; `None`: it has none. What stands in code is no comment but what the code says.
-pub fn without_remarks(block: &Arc<Block>, kind: Kind) -> Option<Block> {
+pub fn without_remarks(block: &Arc<Block>, kind: Kind, quiet: &Quiet) -> Option<Block> {
     let all = block.whole_text();
     if !all.contains("<!--") && !all.contains('#') {
         return None;
@@ -18,7 +18,7 @@ pub fn without_remarks(block: &Arc<Block>, kind: Kind) -> Option<Block> {
     let mut code: Vec<_> = meaning(whole, kind).code.into_iter().map(|code| code.lines).collect();
     code.extend(paint(whole, kind).into_iter().filter(|m| m.kind == MarkKind::Code).map(|m| m.from..m.to));
     let without = without(text, kind, block.is_head(), &code);
-    (without != text).then(|| closed(whole.saying(without), kind))
+    (without != text).then(|| closed(whole.saying(without), kind, quiet))
 }
 
 /// Of a piece that is no block: a name, or what a macro becomes.
@@ -115,8 +115,9 @@ mod tests {
     fn of(text: &str, kind: Kind) -> String {
         let mut stamps = Stamps::of(1);
         let id = stamps.block();
-        let block = Arc::new(closed(Block::new(id, 0, text.to_owned(), stamps.take(text.len()).first), kind));
-        text_in_file(&without_remarks(&block, kind).map_or(block, Arc::new), kind)
+        let block =
+            Arc::new(closed(Block::new(id, 0, text.to_owned(), stamps.take(text.len()).first), kind, Quiet::USUAL));
+        text_in_file(&without_remarks(&block, kind, Quiet::USUAL).map_or(block, Arc::new), kind)
     }
 
     #[test]

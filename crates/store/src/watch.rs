@@ -72,14 +72,15 @@ impl Watch {
         ear.waiting.pop_front()
     }
 
-    /// Windows says too that a folder has changed when something in it has, which it names besides. Whoever heard that would go
-    /// through the whole folder after each page that is saved.
+    /// Who tells of all below may say too that a folder has changed when something in it has, which it names besides. Whoever
+    /// heard that would go through the whole folder after each page that is saved.
     fn is_of_a_folder(&self, machine: &Machine, event: &notify::Event) -> bool {
         let is_folder = |path: &PathBuf| {
             let stat = path.strip_prefix(&self.place).map(|path| machine.stat(&self.folder.join(path)));
             matches!(stat, Ok(Ok(stat)) if stat.kind == Kind::Folder)
         };
-        cfg!(windows) && event.kind == EventKind::Modify(ModifyKind::Any) && event.paths.iter().all(is_folder)
+        let is_change = matches!(event.kind, EventKind::Modify(ModifyKind::Any | ModifyKind::Data(_)));
+        TELLS_OF_ALL_BELOW && is_change && event.paths.iter().all(is_folder)
     }
 
     pub(crate) fn wake(&self) {
@@ -206,6 +207,7 @@ mod tests {
     #[test]
     fn a_change_is_noticed_but_not_a_look() {
         let (graph, machine, watch) = graph(&["pages/deep"]);
+        heard(&machine, &watch); // some systems still tell of what was made just before
         fs::read_dir(graph.join("pages")).unwrap().for_each(drop);
         assert_eq!(heard(&machine, &watch), [""; 0]);
         fs::write(graph.join("pages/deep/b.md"), "b").unwrap();

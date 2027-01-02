@@ -1,5 +1,5 @@
 //! Print and PDF, what the app does of it: a hidden window (`print-TICKET`) draws what `doors` has made ready, and the web view's own
-//! printing puts it on paper or into a file. Only Linux writes the file without the system's window.
+//! printing puts it on paper or into a file.
 use crate::graphs::{Own, graphs};
 use doors::{PrintMargins, PrintOutcome, PrintPayload, PrintRefusal, PrintRequest, PrintStart, PrintTarget, Windows};
 use std::path::PathBuf;
@@ -30,18 +30,34 @@ pub(crate) fn destroy_all(app: &AppHandle) {
 
 /// It is over, however it went; whoever comes second with the same ticket changes nothing.
 fn ends(app: &AppHandle, ticket: u32, outcome: PrintOutcome) {
-    clears(app, ticket, of(app, ticket).and_then(|windows| windows.finish_print(ticket, outcome)));
+    if let Some(windows) = of(app, ticket) {
+        windows.finish_print(ticket, outcome);
+    }
+    goes(app, ticket);
 }
 
-/// `between`: the file that the web view has written.
-fn clears(app: &AppHandle, ticket: u32, between: Option<PathBuf>) {
-    #[cfg(target_os = "linux")]
-    if let Some(path) = between {
-        use gtk::gio::{Cancellable, File, prelude::FileExt};
-        let _ = File::for_path(&path).delete(Cancellable::NONE);
+/// The web view has written its file, which now goes to its place. A large one takes its time.
+fn written(app: &AppHandle, ticket: u32) {
+    let own = app.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        if let Some(windows) = of(&own, ticket) {
+            windows.commit_pdf(ticket);
+        }
+        let on = own.clone();
+        let _ = own.run_on_main_thread(move || goes(&on, ticket));
+    });
+}
+
+/// He has closed the window in which the system asked him, or it has gone because all is done.
+pub(crate) fn is_closed(app: &AppHandle, label: &str) {
+    if let Some(ticket) = label.strip_prefix(PREFIX).and_then(|ticket| ticket.parse().ok())
+        && let Some(windows) = of(app, ticket)
+    {
+        windows.finish_print(ticket, PrintOutcome::Cancelled);
     }
-    #[cfg(not(target_os = "linux"))]
-    let _ = between;
+}
+
+fn goes(app: &AppHandle, ticket: u32) {
     if let Some(win) = app.get_window(&format!("{PREFIX}{ticket}")) {
         let _ = win.destroy();
     }
@@ -72,7 +88,7 @@ pub(crate) async fn print_start(
         Err(e) => return failed(e.to_string()),
     };
     let ticket = prepared.ticket;
-    if prepared.target == PrintTarget::Pdf && cfg!(target_os = "linux") {
+    if prepared.target == PrintTarget::Pdf {
         let (tx, rx) = std::sync::mpsc::channel();
         let (own, name) = (window.clone(), sanitize_pdf_name(&prepared.title));
         let _ = app.run_on_main_thread(move || {
@@ -148,6 +164,16 @@ pub(crate) fn print_ready(app: AppHandle, ticket: u32) {
     }
 }
 
+/// The page says that the system's window has gone in which it was to be printed. Only Windows says it in no other way.
+#[tauri::command]
+pub(crate) fn print_over(app: AppHandle, ticket: u32) {
+    let is_file =
+        of(&app, ticket).and_then(|windows| windows.print_job(ticket)).is_some_and(|(_, _, file)| file.is_some());
+    if cfg!(windows) && !is_file {
+        ends(&app, ticket, PrintOutcome::NotTold);
+    }
+}
+
 /// `between`: into this file, and no window asks; else the system's window asks for the printer.
 #[cfg(target_os = "linux")]
 fn prints(
@@ -184,12 +210,7 @@ fn prints(
             if !is_file {
                 return ends(&own, ticket, PrintOutcome::Printed);
             }
-            let own = own.clone();
-            tauri::async_runtime::spawn_blocking(move || {
-                let between = of(&own, ticket).and_then(|windows| windows.commit_pdf(ticket));
-                let on = own.clone();
-                let _ = own.run_on_main_thread(move || clears(&on, ticket, between));
-            });
+            written(&own, ticket);
         });
         if let Some(uri) = between.and_then(|path| glib::filename_to_uri(path, None).ok()) {
             let settings = PrintSettings::new();
@@ -207,16 +228,58 @@ fn prints(
     })
 }
 
-#[cfg(not(target_os = "linux"))]
+/// Edge asks for the printer within the window that is printed, so that one has to be seen.
+#[cfg(windows)]
 fn prints(
     app: &AppHandle,
     win: &Webview,
     ticket: u32,
     _: String,
-    _: PrintMargins,
-    _: Option<PathBuf>,
+    margins: PrintMargins,
+    between: Option<PathBuf>,
 ) -> tauri::Result<()> {
-    win.print()?;
-    ends(app, ticket, PrintOutcome::Printed);
-    Ok(())
+    let Some(file) = between else {
+        win.window().show()?;
+        win.window().set_focus()?;
+        return win.print(); // it ends with `print_over`
+    };
+    let app = app.clone();
+    win.with_webview(move |view| {
+        let own = app.clone();
+        let done = move |is_written| match is_written {
+            true => written(&own, ticket),
+            false => ends(&own, ticket, PrintOutcome::Failed(String::new())),
+        };
+        if let Err(e) = desk::paper::into_file(&view.controller(), &file, margins.mm(), done) {
+            ends(&app, ticket, PrintOutcome::Failed(e.message()));
+        }
+    })
+}
+
+/// The sheet comes over the window that has asked.
+#[cfg(target_os = "macos")]
+fn prints(
+    app: &AppHandle,
+    win: &Webview,
+    ticket: u32,
+    origin: String,
+    margins: PrintMargins,
+    between: Option<PathBuf>,
+) -> tauri::Result<()> {
+    let app = app.clone();
+    let title = win.window().title()?;
+    win.with_webview(move |view| {
+        let own = app.clone();
+        let is_file = between.is_some();
+        let done = move |went| match went {
+            true if is_file => written(&own, ticket),
+            true => ends(&own, ticket, PrintOutcome::Printed),
+            false if is_file => ends(&own, ticket, PrintOutcome::Failed(String::new())),
+            false => ends(&own, ticket, PrintOutcome::Cancelled),
+        };
+        let over = app.get_window(&origin).and_then(|window| window.ns_window().ok()).unwrap_or(view.ns_window());
+        if !desk::paper::prints(view.inner(), over, &title, margins.mm(), between.as_deref(), done) {
+            ends(&app, ticket, PrintOutcome::Failed(String::new()));
+        }
+    })
 }

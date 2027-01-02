@@ -5,7 +5,7 @@ use crate::words::Words;
 use memchr::memmem::Finder;
 use page::{
     DateKind, How, Kind, Meaning, Priority, Said, Settings, Snapshot, State, When, fold_into, links_in, meaning,
-    said_in, visible,
+    said_in,
 };
 use rules::{BlockId, Page};
 use std::borrow::Cow;
@@ -98,14 +98,13 @@ impl<'a> Lens<'a> {
 
     /// The folded text of a block as a user sees it: without its hidden lines.
     pub(crate) fn seen(&self, position: usize) -> Cow<'_, [u8]> {
+        let block = &self.page.row()[position];
+        if block.hides_any() {
+            return page::fold(block.text(), self.settings.accents_count).into();
+        }
         let i = self.ends.partition_point(|(_, p)| *p < position);
         let from = if i == 0 { 0 } else { self.ends[i - 1].0 + 1 };
-        let text = &self.text[from..self.ends[i].0];
-        // the parser is asked only if there may be lines that are hidden
-        if page::SIGNS_OF_HIDDEN.iter().any(|line| memchr::memmem::find(text, line.as_bytes()).is_some()) {
-            return page::fold(&visible(&self.page.row()[position], self.kind), self.settings.accents_count).into();
-        }
-        text.into()
+        (&self.text[from..self.ends[i].0]).into()
     }
 
     /// The same without the text of the queries in it: else each that is saved would be found by every later one for its words.

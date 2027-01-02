@@ -1,0 +1,10 @@
+#!/bin/bash
+# `tools/elsewhere/with cargo check --target x86_64-pc-windows-msvc --target aarch64-apple-darwin --workspace --tests`: does all compile
+# for Windows and macOS? On any system, as `cargo check` links nothing: what is written in C needs no compiler then, and `cc`, `lib`
+# and `path/llvm-rc` here make an empty file of whatever they are asked for. If a crate asks for more than that one day, leave it out.
+# How it runs there only a real one says: tests/first-minute/.
+here=$(cd "$(dirname "$0")" && pwd)
+export PATH="$here/path:$PATH" SDKROOT=/nowhere MACOSX_DEPLOYMENT_TARGET=14.4 RANLIB_aarch64_apple_darwin=true
+for t in x86_64_pc_windows_msvc aarch64_apple_darwin; do export CC_$t="$here/cc" CXX_$t="$here/cc" AR_$t="$here/lib"; done
+mkdir -p "$here/../../ui/dist"; [ -e "$here/../../ui/dist/index.html" ] || echo '<!doctype html>' > "$here/../../ui/dist/index.html"
+exec "$@"

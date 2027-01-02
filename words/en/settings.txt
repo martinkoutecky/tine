@@ -24,6 +24,7 @@ settings.noTemplate = Choose a template…
 settings.takePageAway = Use no page
 settings.takeTemplateAway = Use no template
 settings.unknownSign = {sign} stands for nothing. There are <name>, <date> and <time>. Until this is put right, files are called as before.
+settings.noNameSign = {sign} can't stand in the name of a property here. Until this is put right, what is shown stays as before.
 settings.templateMissing = There is no template of this name.
 
 settings.shortcuts = Find commands, record keys and check for clashes.
@@ -213,6 +214,8 @@ setting.pdfTone.Light = Light
 setting.pdfTone.Warm = Warm
 setting.pinyin = Find Chinese names by Pinyin
 setting.pinyin.about = "zgls" or "zhongguo" finds 中国历史. What has the letters themselves comes first.
+setting.quiet = Properties that are not shown
+setting.quiet.about = Their names, with commas between them. The lines stay in your files, and a query for them still finds them.
 setting.referenceZooms = A click on a reference shows only that block
 setting.referenceZooms.about = With what is under it. Otherwise the page opens where the block stands.
 setting.shortNames = Links show only the end of a long name

@@ -132,6 +132,13 @@ extern "C-unwind" fn passes_on(view: &NSView, _: Sel, command: Sel) {
     }
 }
 
+/// Tauri has the page begin below the title bar only together with a bar that shows the window's own ground. On the main thread.
+pub fn title_bars_look_as_usual() {
+    for window in &NSApplication::sharedApplication(main_thread()).windows() {
+        window.setTitlebarAppearsTransparent(false);
+    }
+}
+
 /// The web view takes over from the system that `--` and `"` become other signs and that words are corrected while one types. In notes,
 /// queries and code they have to stay as they are typed. Only what holds unless he has set something else for this program.
 /// Before the first web view.

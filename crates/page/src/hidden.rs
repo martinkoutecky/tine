@@ -3,22 +3,23 @@
 //! stood, or where they are read as the block's own. A page has them hidden; what `read` gives, the versions of a file and all that
 //! `foreign` compares have them standing. Whether a word is in a block *at all* asks `whole_text`.
 use crate::own_lines::{own_in_file, own_said, way_back};
-use crate::{Clock, Kind, Meaning, OwnLine, Property, meaning};
+use crate::{Clock, Kind, Meaning, OwnLine, Property, Quiet, meaning};
 use rules::{Block, Change, Edit, Fate, Letters, Page, PageId, Run, Spot, Stamp, Stamps, TYPED_BEFORE};
 use std::ops::Range;
 use std::sync::Arc;
 
-pub(crate) fn closed(block: Block, kind: Kind) -> Block {
-    let parts = meaning(&block, kind).hidden(block.text());
+pub(crate) fn closed(block: Block, kind: Kind, quiet: &Quiet) -> Block {
+    let parts = meaning(&block, kind).hidden_with(block.text(), |p| quiet.holds(&p.name));
     if parts.is_empty() { block } else { block.hiding(&parts) }
 }
 
 /// What a file says, as it is on its page; and a page as its file says it, with all its lines. Blocks that hide nothing are the same
 /// in both.
-pub fn on_page(row: &[Arc<Block>], kind: Kind) -> Vec<Arc<Block>> {
+pub fn on_page(row: &[Arc<Block>], kind: Kind, quiet: &Quiet) -> Vec<Arc<Block>> {
     // without the parser where nothing can be hidden: no property, drawer or front matter
     let may_hide = |text: &str| ["::", "\n:", "#+", "---\n"].iter().any(|sign| text.contains(sign));
-    let one = |b: &Arc<Block>| if may_hide(b.text()) { Arc::new(closed(Block::clone(b), kind)) } else { b.clone() };
+    let one =
+        |b: &Arc<Block>| if may_hide(b.text()) { Arc::new(closed(Block::clone(b), kind, quiet)) } else { b.clone() };
     row.iter().map(one).collect()
 }
 pub fn in_file(page: &Page) -> Vec<Arc<Block>> {
@@ -27,18 +28,39 @@ pub fn in_file(page: &Page) -> Vec<Arc<Block>> {
 }
 
 /// What is to be hidden of a block once an act has done with it. `writes`: where the cursor is; the line there is still being written.
-pub fn closing(page: PageId, block: &Block, kind: Kind, writes: Option<usize>) -> Option<Change> {
+pub fn closing(page: PageId, block: &Block, kind: Kind, quiet: &Quiet, writes: Option<usize>) -> Option<Change> {
     let is_written = |line: &Range<usize>| writes.is_some_and(|at| line.start <= at && at <= line.end);
     let said = meaning(block, kind);
-    let parts = said.hidden_with(block.text(), |p| p.name.is_bookkeeping() && !is_written(&p.line));
+    let parts = said.hidden_with(block.text(), |p| quiet.holds(&p.name) && !is_written(&p.line));
     let runs: Vec<Run> = parts.into_iter().flat_map(|p| block.letters(p)).collect();
     (!runs.is_empty()).then_some(Change::Hide { letters: Letters { page, block: block.id, runs } })
 }
 
 /// The same of a whole page that nobody writes in.
-pub fn closing_all(page: &Page) -> Edit {
+pub fn closing_all(page: &Page, quiet: &Quiet) -> Edit {
     let here = page.row().iter().filter(|b| b.is_here());
-    Edit(here.filter_map(|b| closing(page.id, b, page.kind(), None)).collect())
+    Edit(here.filter_map(|b| closing(page.id, b, page.kind(), quiet, None)).collect())
+}
+
+/// What makes a page on which other properties were hidden so far as it is now that these are.
+pub fn hiding_anew(page: &Page, quiet: &Quiet, stamps: &mut Stamps) -> Edit {
+    let kind = page.kind();
+    let mut all = Edit::default();
+    for block in page.row().iter().filter(|b| b.is_here()) {
+        let hides = |now: &Block| closing(page.id, now, kind, quiet, None);
+        if !block.hides_any() {
+            all.0.extend(hides(block));
+        } else if said_apart(block).iter().any(|line| says_what_is_seen(line, kind, quiet)) {
+            let (shows, now) = opening(page.id, block, kind, stamps);
+            all.0.extend(shows.0.into_iter().chain(hides(&now)));
+        } else {
+            all.0.extend(hides(block));
+        }
+    }
+    all
+}
+fn says_what_is_seen(line: &Block, kind: Kind, quiet: &Quiet) -> bool {
+    meaning(line, kind).properties.iter().any(|p| !quiet.holds(&p.name))
 }
 
 /// The block as its file says it: with all its lines in the text.

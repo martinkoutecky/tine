@@ -36,7 +36,7 @@ const UNUSED: u32 = 99;
 
 /// What comes from a file, as it is on the page.
 fn on_page(row: &[Arc<Block>]) -> Vec<Arc<Block>> {
-    page::on_page(row, Kind::Markdown)
+    page::on_page(row, Kind::Markdown, page::Quiet::USUAL)
 }
 
 impl Device {
@@ -71,7 +71,7 @@ impl Device {
         let new = read(text.as_bytes(), Kind::Markdown, &mut self.hand).row;
         let goal = |line| Goal { line, is_here: true };
         let page = self.page().clone();
-        let (edit, ()) = with_all_lines(&page, &mut self.hand, |page, _| {
+        let (edit, ()) = with_all_lines(&page, page::Quiet::USUAL, &mut self.hand, |page, _| {
             let here: Vec<_> = page.with_head().cloned().collect();
             let goals: Vec<Goal> = adopted(&here, &new).row.into_iter().map(goal).collect();
             (steps(page, &goals), ())
@@ -161,6 +161,7 @@ impl Device {
         let new = read(text_of(&row).as_bytes(), Kind::Markdown, &mut self.files).row;
         let read = Some(self.versions.len() - 1);
         let seen = Seen {
+            quiet: page::Quiet::USUAL,
             page: &page,
             versions: &self.versions,
             new: &new,
@@ -180,6 +181,7 @@ impl Device {
         let page = self.page().clone();
         let before = self.came.get(&text).map(|p| &**p);
         let seen = Seen {
+            quiet: page::Quiet::USUAL,
             page: &page,
             versions: &self.versions,
             new: &new,
@@ -200,6 +202,7 @@ impl Device {
         // the same file once more changes nothing
         let base = [Version { row: taken.base.clone(), ours: false, age: Duration::ZERO }];
         let once_more = Seen {
+            quiet: page::Quiet::USUAL,
             page: self.page(),
             versions: &base,
             new: &new,

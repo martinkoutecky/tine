@@ -137,9 +137,9 @@ fn a_block_with_its_hidden_lines_is_what_the_file_says() {
         let mut made = Made { chance: Chance(0x9e37_79b9_7f4a_7c15 ^ round), kind, count: 0, ids: vec![] };
         let text = made.page(kind);
         let row = read(text.as_bytes(), kind, &mut Stamps::of(1)).row;
-        let page = Page::of(PAGE, "a".into(), kind, on_page(&row, kind));
+        let page = Page::of(PAGE, "a".into(), kind, on_page(&row, kind, page::Quiet::USUAL));
         for (was, now) in row.iter().zip(page.row()) {
-            assert_eq!(closing(PAGE, now, kind, None), None, "round {round}: {:?}", was.text());
+            assert_eq!(closing(PAGE, now, kind, page::Quiet::USUAL, None), None, "round {round}: {:?}", was.text());
             let says = |block: &Block| -> BTreeMap<_, _> {
                 meaning(block, kind).values().map(|p| (p.name.clone(), p.value.trim().to_owned())).collect()
             };
@@ -176,8 +176,9 @@ fn enter_before_a_hidden_first_line() {
         ("pages/6.md", "- top\n- HIDDEN\n  the words\n- tail\n", "- top\n-\n- HIDDEN\n  bethe words\n- tail\n"),
     ];
     for (path, source, wanted) in sources {
-        for hidden in [ID, "created-at:: 17"] {
+        for hidden in [ID, "created-at:: 17", "my-feeling:: glad"] {
             let mut g = Graph::at(path, &source.replace("HIDDEN", hidden));
+            g.hides([page::PropertyName::of("my-feeling")].into_iter());
             let block = g.pages.get(PAGE).unwrap().row()[2].id;
             let mut spot = Spot { page: PAGE, block, behind: None };
             for step in ["Enter", "b", "e"] {
@@ -195,6 +196,56 @@ fn enter_before_a_hidden_first_line() {
                 assert!(seen.iter().all(|text| !text.contains("::")), "{step}: {seen:?}");
             }
             assert_eq!(g.text(), wanted.replace("HIDDEN", hidden));
+        }
+    }
+}
+
+/// As a window does it: it says where its cursor is, and keeps it where the act says nothing else.
+fn does_at_cursor(g: &mut Graph, what: What) {
+    let cursor = g.cursor.clone();
+    let mut wish = g.wish(what);
+    wish.given.cursor = cursor.clone();
+    g.takes(&wish);
+    if g.cursor == Cursor::Stays {
+        g.cursor = cursor;
+    }
+}
+
+/// A block of which nothing is seen becomes a task, by a key or by the menu of `/`, or gets a priority, or is a heading: what
+/// is written next are its words, and the hidden line stays whole.
+#[test]
+fn a_sign_before_a_hidden_line() {
+    let types = |g: &mut Graph, text: &str| {
+        let Cursor::At(spot) = g.cursor.clone() else { panic!("no cursor") };
+        does_at_cursor(g, What::Type(acts::Type { spot, text: text.into(), instead_of: None }));
+    };
+    type Gives = fn(Vec<BlockId>) -> What;
+    let signs: [(&str, Gives); 3] = [
+        ("TODO", |blocks| What::SetState(acts::SetState { page: PAGE, blocks, state: Some(page::State::Todo) })),
+        ("[#A]", |blocks| {
+            What::SetPriority(acts::SetPriority { page: PAGE, blocks, priority: Some(page::Priority::A) })
+        }),
+        ("##", |blocks| {
+            What::SetHeading(acts::SetHeading { page: PAGE, blocks, heading: Some(page::Heading::Level(2)) })
+        }),
+    ];
+    let lines = ["id:: 64f1c1a2-0000-4000-8000-000000000001", "created-at:: 17"];
+    for (hidden, source) in lines.iter().flat_map(|l| [(l, "- a\n-\n  HIDDEN\n- b\n"), (l, "- a\n- HIDDEN\n- b\n")]) {
+        for ((sign, gives), by_menu) in signs.iter().flat_map(|s| [(s, false), (s, true)]) {
+            let mut g = Graph::at("pages/6.md", &source.replace("HIDDEN", hidden));
+            let block = g.pages.get(PAGE).unwrap().row()[2].id;
+            g.cursor = Cursor::At(Spot { page: PAGE, block, behind: None });
+            if by_menu {
+                types(&mut g, "/sign");
+                let runs = g.pages.get(PAGE).unwrap().row()[2].letters(0.."/sign".len());
+                let letters = Letters { page: PAGE, block, runs };
+                does_at_cursor(&mut g, What::Instead(acts::Instead { letters, then: Box::new(gives(vec![block])) }));
+            } else {
+                does_at_cursor(&mut g, gives(vec![block]));
+            }
+            types(&mut g, "zz");
+            let is = format!("- a\n- {sign} zz\n  {hidden}\n- b\n");
+            assert_eq!(g.text(), is, "{source:?}, by the menu: {by_menu}");
         }
     }
 }

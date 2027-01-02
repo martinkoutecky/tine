@@ -24,8 +24,24 @@ export const linkTo = (to: LinkTo): Promise<string> => invoke<string>("link_to",
 /** The fonts of this device; `isFixed`: each letter as wide as every other. */
 export const installedFonts = (): Promise<readonly (readonly [name: string, isFixed: boolean])[]> => invoke<readonly (readonly [string, boolean])[]>("fonts").catch(() => []);
 
+const isWindows = /Win/.test(navigator.platform);
+
+/** Chromium takes a picture from the page only as a PNG, and then gives it to other programs in the ways they know. */
+async function drawnOnClipboard(file: string): Promise<boolean> {
+  const picture = new Image();
+  picture.crossOrigin = "anonymous";
+  picture.src = fileUrl(file);
+  await picture.decode();
+  const canvas = new OffscreenCanvas(picture.naturalWidth, picture.naturalHeight);
+  canvas.getContext("2d")!.drawImage(picture, 0, 0);
+  await navigator.clipboard.write([new ClipboardItem({ "image/png": await canvas.convertToBlob() })]);
+  return true;
+}
+
 export const printData = (ticket: number): Promise<PrintPayload | null> => invoke<PrintPayload | null>("print_data", { ticket });
 export const printReady = (ticket: number): Promise<void> => invoke<void>("print_ready", { ticket });
+/** The system's window for printing has gone. */
+export const printOver = (ticket: number): Promise<void> => invoke<void>("print_over", { ticket });
 export const printFailed = (ticket: number, why: string): Promise<void> => invoke<void>("print_failed", { ticket, why });
 
 type Payload<T, K extends string> = T extends Record<K, infer P> ? P : never;
@@ -86,8 +102,8 @@ export interface Core {
   bring(file: Incoming): Bringing;
   /** This has no place in the notes. */
   leave(file: Incoming): void;
-  /** What the system's clipboard has for whoever pastes now; `selected`: with the middle button. null: it can't be told. */
-  clipboard(selected: boolean): Promise<string | null>;
+  /** What the system's clipboard has for whoever pastes now; `selected`: with the middle button. Nothing, if it can't be reached. */
+  clipboard(selected: boolean): Promise<string>;
   /** Why a paste has brought nothing. */
   clipboardLacks(): Promise<Lacks>;
   /** Puts a picture of the graph onto the clipboard, by its way from the graph's folder. False: that can't be done. */
@@ -350,9 +366,13 @@ export async function connect(): Promise<Core> {
       return invoke<number>("fell", { at });
     },
     comesAgain: (hasLeft, isFurther, at, files) => invoke<boolean>("comes_again", { hasLeft, isFurther, at, files: files.map(({ offered, number }) => [offered, number]) }),
-    clipboard: (selected) => invoke<string | null>("clipboard", { selected }).catch(() => ""),
+    clipboard: async (selected) => {
+      // Chromium gives the system what was copied from another process, and later. This question goes the same way behind it.
+      if (isWindows) await navigator.clipboard.readText().catch(() => "");
+      return invoke<string>("clipboard", { selected }).catch(() => "");
+    },
     clipboardLacks: () => invoke<Lacks>("clipboard_lacks").catch((): Lacks => "NoAnswer"),
-    copyPicture: (file) => invoke<boolean>("copy_picture", { file }).catch(() => false),
+    copyPicture: (file) => (isWindows ? drawnOnClipboard(file) : invoke<boolean>("copy_picture", { file })).catch(() => false),
     lastCut: () => invoke<string | null>("last_cut").catch(() => null),
     onClipboard: () => invoke<OnClipboard | null>("on_clipboard").catch(() => null),
     asks: (what) => invoke<void>("asks", { what }),

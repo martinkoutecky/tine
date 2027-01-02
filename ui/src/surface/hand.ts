@@ -60,6 +60,10 @@ export function listensToHand(): void {
     hears(last);
     look();
   };
+  // With a key without a name and place WebView2 is asked for a copy or a paste (crates/desk/src/view.rs). It is none of his, and would
+  // wait behind the paste that it is to bring.
+  const isNone = (e: KeyboardEvent): boolean => !e.keyCode && !e.code && (!e.key || e.key === "Unidentified");
+  window.addEventListener("keydown", (e) => void (e.isTrusted && isNone(e) && e.stopImmediatePropagation()), true);
   window.addEventListener("sign", (e) => takes((e as CustomEvent<number>).detail));
   window.addEventListener(
     "keyup",

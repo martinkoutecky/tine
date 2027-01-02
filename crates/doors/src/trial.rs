@@ -7,7 +7,7 @@ use std::io::{BufRead, BufReader, Write};
 use std::net::TcpStream;
 use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
-use std::sync::{Arc, LazyLock};
+use std::sync::{Arc, LazyLock, Mutex};
 use std::time::{Duration, Instant};
 
 /// How long everything that is said to a window waits before it is handed on.
@@ -120,20 +120,22 @@ pub(crate) fn is_at_the_door(door: &Arc<Door>) {
     let door = Arc::downgrade(door);
     std::thread::spawn(move || {
         let test = TcpStream::connect(("127.0.0.1", port)).expect("the test listens");
-        let hears = |mut back: TcpStream| {
+        // two threads write there: a line is whole also when the test takes nothing for a while
+        let back = Arc::new(Mutex::new(test.try_clone().expect("a hand")));
+        let hears = |back: Arc<Mutex<TcpStream>>| {
             move |of: String, kind: &'static str, text: String| {
                 let heard = serde_json::to_string(&Back { of, kind, text }).expect("letters");
-                let _ = back.write_all((heard + "\n").as_bytes());
+                let _ = back.lock().expect("no writer breaks down").write_all((heard + "\n").as_bytes());
             }
         };
-        let mut went = hears(test.try_clone().expect("a hand"));
-        let mut plays = Some(hears(test.try_clone().expect("a second hand")));
+        let went = hears(back.clone());
+        let mut plays = Some(hears(back));
         for line in BufReader::new(test).lines().map_while(Result::ok) {
             let Some(door) = door.upgrade() else { return };
             let plugins = &door.plugins;
             match serde_json::from_str(&line).expect("a line of the test's") {
                 Played::Begin { of, program } => {
-                    if let Some(mut hears) = plays.take() {
+                    if let Some(hears) = plays.take() {
                         let (heard, tells) = (plugins.heard().expect("the door has no plugin"), door.tells.clone());
                         std::thread::spawn(move || {
                             for Heard { of, said, taken: _taken, .. } in heard {

@@ -2,7 +2,7 @@ use super::Act;
 use crate::arrange::{CANNOT, translated};
 use crate::draft::{Done, Draft, Stop, without};
 use crate::{Cursor, Erase, Reason, Told};
-use page::{GivenId, Kind, Pasted, PropertyName, copied, meaning, pasted, set_property, visible};
+use page::{GivenId, Kind, Pasted, PropertyName, copied, meaning, pasted, set_property};
 use rules::{
     Block, BlockId, Change, Edit, Fresh, Letters, PageId, Pages, Place, Run, Spot, Stamps, Stand, Standing,
     TYPED_BEFORE, apply,
@@ -253,7 +253,7 @@ impl PasteAt {
                     .property_lines()
                     .iter()
                     .all(|p| [PropertyName::NUMBERED, PropertyName::COLLAPSED].contains(&p.name))
-                && visible(found.block(), found.kind()).trim().is_empty();
+                && found.seen(&draft.settings.quiet).trim().is_empty();
         let gives = is_empty && children.is_empty() && !is_root && !found.is_head();
         Ok(Goes { page, block: Some(block), place, gives })
     }
@@ -361,5 +361,5 @@ fn end_of(draft: &Draft, page: PageId, root: BlockId) -> Done<Spot> {
     let last =
         part.rev().find(|i| page.row()[*i].is_here() && page::row_shown_for(page, *i, within) == *i).unwrap_or(from);
     let block = &page.row()[last];
-    Ok(Spot { page: page.id, block: block.id, behind: crate::cursor::end_of_row(block, page) })
+    Ok(Spot { page: page.id, block: block.id, behind: crate::cursor::end_of_row(block, page, &draft.settings.quiet) })
 }

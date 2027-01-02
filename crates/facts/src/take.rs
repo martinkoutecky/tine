@@ -491,7 +491,9 @@ impl<'a> Builder<'a> {
     }
 
     fn is_dropped(&self, p: &Property) -> bool {
-        p.name.is_bookkeeping() || self.opts.drop_properties || (self.opts.drop_tags && p.name == PropertyName::TAGS)
+        self.graph.settings.quiet.holds(&p.name)
+            || self.opts.drop_properties
+            || (self.opts.drop_tags && p.name == PropertyName::TAGS)
     }
 
     fn expand_subtree(&mut self, pid: PageId, pos: usize, depth: u16, in_comment: bool, stack: &mut Vec<Task>) {
@@ -714,7 +716,8 @@ impl<'a> Builder<'a> {
         let mut turned = without(seen.text(), unseen);
         if kind != to {
             turned = copy_in_kind(&made(turned), kind, to);
-            let hidden = meaning(&made(turned.clone()), to).hidden(&turned);
+            let quiet = &self.graph.settings.quiet;
+            let hidden = meaning(&made(turned.clone()), to).hidden_with(&turned, |p| quiet.holds(&p.name));
             turned = without(&turned, hidden);
         }
         let turned = made(turned);

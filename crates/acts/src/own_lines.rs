@@ -74,9 +74,8 @@ fn goes_any_back(draft: &mut Draft, was: &Found, own: &[Own]) -> Done<bool> {
         // what was typed right beside a date, a record or a line that one doesn't see are words, and get a line of their own;
         // beside a property they change it, and stay where they were typed
         let is_property = *what == OwnLine::Property;
-        let is_unseen =
-            || lines.start == 0 && was.meaning().hidden(was.block().text()).first().is_some_and(|h| h.start == 0);
-        if is_property && (!ends || !begins && !is_unseen()) {
+        let is_unseen = |quiet| lines.start == 0 && was.unseen(quiet).first().is_some_and(|h| h.start == 0);
+        if is_property && (!ends || !begins && !is_unseen(&draft.settings.quiet)) {
             continue;
         }
         let is_torn_behind = !ends && text[part.clone()].ends_with(':');
@@ -157,7 +156,10 @@ pub(crate) fn cursor_stays_out(draft: &mut Draft) -> Done {
     let begins_line = at == 0 || text[..at].ends_with('\n');
     if begins_line && page::own_said(found.block(), found.kind()).iter().any(|(_, own)| own.contains(&at)) {
         let said = found.meaning();
-        let words = said.words(text, at).first().map_or_else(|| said.end_seen(text), |words| words.start);
+        let words = said
+            .words(text, at)
+            .first()
+            .map_or_else(|| said.end_seen(text, &draft.settings.quiet), |words| words.start);
         draft.cursor = Some(Cursor::At(found.spot(words)));
     }
     Ok(())

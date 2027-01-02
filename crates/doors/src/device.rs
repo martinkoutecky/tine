@@ -126,10 +126,22 @@ impl Default for Device {
 }
 
 /// Which of the three languages the system speaks with this user (Q-LANGUAGES).
+#[cfg(any(windows, target_os = "macos"))]
+pub(crate) fn system_language() -> InLanguage {
+    first_known(sys_locale::get_locales())
+}
+#[cfg(not(any(windows, target_os = "macos")))]
 pub(crate) fn system_language() -> InLanguage {
     system_language_from(|name| std::env::var(name).ok())
 }
 
+/// Of his languages in his own order, as `zh-Hans-CN`.
+#[cfg(any(test, windows, target_os = "macos"))]
+fn first_known(mut his: impl Iterator<Item = String>) -> InLanguage {
+    his.find_map(|one| parse_locale(&one)).unwrap_or(InLanguage::English)
+}
+
+#[cfg(any(test, not(any(windows, target_os = "macos"))))]
 /// Empty and absent environment variables both count as unset.
 fn system_language_from(get: impl Fn(&str) -> Option<String>) -> InLanguage {
     let nonempty = |name: &str| get(name).map(|v| v.trim().to_owned()).filter(|v| !v.is_empty());
@@ -148,6 +160,7 @@ fn system_language_from(get: impl Fn(&str) -> Option<String>) -> InLanguage {
     fallback.as_deref().and_then(parse_locale).unwrap_or(InLanguage::English)
 }
 
+#[cfg(any(test, not(any(windows, target_os = "macos"))))]
 fn is_c_locale(locale: &str) -> bool {
     let base = locale.split(['.', '@']).next().unwrap_or(locale);
     base.eq_ignore_ascii_case("c") || base.eq_ignore_ascii_case("posix")
@@ -909,6 +922,15 @@ mod tests {
         assert_eq!(InLanguage::Persian.digits("14:05"), "۱۴:۰۵");
         assert_eq!(InLanguage::Chinese.digits("14:05"), "14:05");
         assert_eq!(InLanguage::English.digits("14:05"), "14:05");
+    }
+
+    #[test]
+    fn his_first_language_of_those_we_have() {
+        let first = |his: &[&str]| first_known(his.iter().map(|one| (*one).to_owned()));
+        assert_eq!(first(&["zh-Hans-CN", "en-US"]), InLanguage::Chinese);
+        assert_eq!(first(&["cs-CZ", "fa-IR", "en-US"]), InLanguage::Persian);
+        assert_eq!(first(&["en-GB", "zh-TW"]), InLanguage::English);
+        assert_eq!(first(&["cs-CZ"]), InLanguage::English);
     }
 
     #[test]

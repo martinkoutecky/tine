@@ -284,8 +284,8 @@ html:not(.outline-right) .cm-content .row[dir="rtl"], .outline-right .cm-content
 .Waiting, .Wait, .InProgress { --its: var(--waiting); --its-soft: var(--waiting-soft); }
 .Done { --its: var(--done); --its-soft: var(--done-soft); }
 .Canceled, .Cancelled { --its: var(--canceled); --its-soft: var(--canceled-soft); }
-/* `contain`: it stands on the line by its lower edge, also where the sign for those who can't see it is in it */
-.tick { display: inline-block; contain: layout; position: relative; box-sizing: border-box; width: 14px; height: 14px; margin-inline-end: 6px; border: 1.5px solid var(--its, var(--faint)); border-radius: var(--round-least); vertical-align: -1px; cursor: pointer; font-size: 0; }
+/* `contain`: it stands on the line by its lower edge, also where the sign for those who can't see it is in it; that sign is not seen, and is not of no size (bin/walls) */
+.tick { display: inline-block; contain: layout; position: relative; box-sizing: border-box; width: 14px; height: 14px; margin-inline-end: 6px; border: 1.5px solid var(--its, var(--faint)); border-radius: var(--round-least); vertical-align: -1px; cursor: pointer; font-size: 0.1em; color: transparent; }
 .tick:not(.done):hover { background: var(--its-soft); }
 .tick.done { border: 0; background: var(--done); }
 .tick.done::after { content: ""; position: absolute; left: 4px; top: 1px; width: 3.5px; height: 7px; border: solid var(--back); border-width: 0 2px 2px 0; transform: rotate(45deg); }

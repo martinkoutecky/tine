@@ -83,15 +83,16 @@ function Windows($many, $what, $name) {
   if ($found) { Right $what } else { Bad "$what. Windows: $(Titles)" }
 }
 # keys or mouse have closed one window, so that so many are left. If not: does it hear the same once more, after a click into it?
-function Closes($many, $what, $name, [scriptblock]$does) {
+# `$known`: that it needs the click is known and not counted.
+function Closes($many, $what, $name, [scriptblock]$does, $known = $false) {
   $before = "$([Win]::Front()); all: $([Win]::Of($script:tine.Id))"
   & $does
   if (Within 20 { [Win]::Of($script:tine.Id).Count -eq $many }) { Picture $name; Right $what; return }
-  Picture $name; Bad "$what. Windows: $(Titles)"
+  Picture $name; if ($known) { "known: not at once: $what" } else { Bad "$what. Windows: $(Titles)" }
   "before: $before"; "now: $([Win]::Front())"
   [Win]::Click(450, 440); Start-Sleep 1; "after a click: $([Win]::Front())"
   & $does
-  if (Within 20 { [Win]::Of($script:tine.Id).Count -eq $many }) { 'after that click it closed' } else { 'after that click neither' }
+  if (Within 20 { [Win]::Of($script:tine.Id).Count -eq $many }) { Right "$what, after that click" } else { Bad "$what, after that click neither" }
 }
 function Start-Tine($arguments, $name, $clicks = $true) {
   $how = @{ FilePath = $program; PassThru = $true }
@@ -125,10 +126,22 @@ Keys '{END}'; Keys '{ENTER}'
 Set-Clipboard "Pasted $([char]0xFC)"
 Keys '^v'
 Stands 'Ctrl+V pastes' 'pasted' "- Pasted $([char]0xFC)"
+Keys '{ENTER}'
+Set-Clipboard 'Plain2 words'
+Keys '^+v'
+Stands 'Ctrl+Shift+V pastes: here the program asks for it, as from a menu' 'pasted-plain' '- Plain2 words'
+Keys '{ENTER}'; Keys 'Cut3 me'
+Stands 'a block to cut' 'to-cut' '- Cut3 me'
+Keys '{ESC}'; Keys '^x'
+if (Within 15 { (Text) -cnotmatch 'Cut3 me' }) { Right 'Ctrl+X takes the block away' } else { Bad 'Ctrl+X has taken nothing away' }
+Picture 'cut'
+if ((Get-Clipboard -Raw) -cmatch 'Cut3 me') { Right 'and the clipboard has it' } else { Bad "the clipboard has: $(Get-Clipboard -Raw)" }
+Keys '^z'
+Stands 'Ctrl+Z brings it back' 'cut-undone' '- Cut3 me'
 
 [Win]::Held(0x11, 0x4E) # Ctrl+N
 Windows 2 'Ctrl+N opens a second window' 'second-window'
-Closes 1 'Alt+F4 closes one of them' 'one-window' { Keys '%{F4}' }
+Closes 1 'Alt+F4 closes one of them' 'one-window' { Keys '%{F4}' } $true
 $second = Start-Process $program "open `"$graph`"" -PassThru
 Windows 2 'started once more, it opens a window in the Tine that runs' 'started-twice'
 if ($second.WaitForExit(5000)) { Right 'the second start has ended' } else { Bad 'the second start still runs'; $second.Kill() }

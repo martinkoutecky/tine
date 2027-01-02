@@ -3,7 +3,7 @@ use super::back::there_and_back;
 use acts::{
     Cursor, Edited, Expects, Given, MayChange, Outcome, Reason, Seen, Told, What, Who, Wish, World, act, has_own_text,
 };
-use page::{Answer, Day, Directory, Look, Moment, Settings, card_of, print_of, read, write};
+use page::{Answer, Day, Directory, Look, Moment, PropertyName, Settings, card_of, print_of, read, write};
 use rules::{Block, BlockId, Letters, Page, PageId, Pages, Place, Spot, Stamp, Stamps, apply};
 use std::sync::Arc;
 
@@ -35,7 +35,7 @@ pub(crate) struct Graph {
 
 pub(crate) fn as_page(id: PageId, path: &str, source: &str, stamps: &mut Stamps) -> Page {
     let kind = page::Kind::of(path).unwrap();
-    let row = page::on_page(&read(source.as_bytes(), kind, stamps).row, kind);
+    let row = page::on_page(&read(source.as_bytes(), kind, stamps).row, kind, page::Quiet::USUAL);
     let name = Directory::new(&Settings::default()).name_of_file(path);
     Page::of(id, name, path, row)
 }
@@ -75,6 +75,15 @@ impl Graph {
         );
         self.directory.read(&page, card_of(&page));
         self.pages.put(Arc::new(page));
+    }
+
+    /// These properties are not to be shown, on the pages that are there and those that come.
+    pub(crate) fn hides(&mut self, names: impl Iterator<Item = PropertyName>) {
+        self.settings.quiet = page::Quiet(names.collect());
+        for page in self.pages.iter().cloned().collect::<Vec<_>>() {
+            let edit = page::hiding_anew(&page, &self.settings.quiet, &mut self.stamps);
+            self.pages = apply(&self.pages, &edit);
+        }
     }
 
     /// One that has no file, as only something names it.

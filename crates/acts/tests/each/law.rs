@@ -1441,6 +1441,10 @@ fn one_round(round: u64, counts: &mut Vec<&'static str>) -> Option<(String, Stri
     g.and(PageId(rules::Stamp::new(0, 3)), "pages/c.md", &links);
     g.and(DAY, "journals/2026_08_01.md", "");
     g.and(TEMPLATES.0, TEMPLATES.1, TEMPLATES.2);
+    if round.is_multiple_of(4) {
+        // what he wants hidden is as safe as what programs keep for themselves (05)
+        g.hides((0..200).step_by(2).map(|n| PropertyName::of(&format!("p{n}"))));
+    }
     let mut chance = made.chance;
     let mut done: Vec<What> = Vec::new();
     for _ in 0..3 {
@@ -1736,4 +1740,89 @@ fn undone(before: &Pages, edit: &Edit) -> Vec<(PageId, Option<String>, String)> 
     let back = Back::of(before, edit);
     assert!(back.stands(&after));
     bytes(&apply(&after, &back.reverse(&after)))
+}
+
+/// A property that one does not want to see fares as one that programs keep for themselves: the same acts at the same places
+/// leave the same words, the same cursor and the same file, but for its name.
+#[test]
+fn his_hidden_lines_fare_as_those_of_programs() {
+    const OF_A_PROGRAM: &str = "created-at";
+    const HIS: &str = "my-feeling";
+    /// An empty row that is joined or taken out takes a program's line with it; what he wrote himself stays, on the other row.
+    const GOES_WITH_AN_EMPTY_ROW: [&str; 3] = ["Join", "JoinLines", "TakeOut"];
+    const SOURCES: [(&str, &str); 9] = [
+        ("pages/6.md", "- plain\n- NAME:: 17\n- tail\n"),
+        ("pages/6.md", "- top\n- NAME:: 17\n  the words\n- tail\n"),
+        ("pages/6.md", "- top\n- the words\n  NAME:: 17\n  more\n\t- NAME:: 17\n- tail\n"),
+        ("pages/6.md", "- NAME:: 17\n  seen:: 3\n\t- child\n- TODO\n  NAME:: 17\n"),
+        ("pages/6.md", "- > quoted\n  NAME:: 17\n- ```\n  code\n  ```\n  NAME:: 17\n- last\n  seen:: 1\n  NAME:: 17\n"),
+        ("pages/6.md", "NAME:: 17\nicon:: x\n\n- a\n- b\n"),
+        ("pages/6.org", "* plain\n* \n:PROPERTIES:\n:NAME: 17\n:END:\n* tail\n"),
+        ("pages/6.org", "* TODO words\n:PROPERTIES:\n:seen: 3\n:NAME: 17\n:END:\nmore\n** tail\n"),
+        ("pages/6.org", "#+NAME: 17\n#+ICON: x\n\n* a\n* b\n"),
+    ];
+    let rounds = std::env::var("ROUNDS").map_or(6000, |n| n.parse().unwrap());
+    let from = std::env::var("FROM").map_or(1, |n| n.parse().unwrap());
+    let mut faults: BTreeMap<String, (usize, String)> = BTreeMap::new();
+    for round in from..from + rounds {
+        let mut both = [OF_A_PROGRAM, HIS].map(|name| {
+            let (path, source) = SOURCES[round as usize % SOURCES.len()];
+            let mut g = Graph::at(path, &source.replace("NAME", name));
+            g.and(OTHER, "pages/7.md", "- there\n");
+            g.and(DAY, "journals/2026_08_01.md", "");
+            g.and(TEMPLATES.0, TEMPLATES.1, TEMPLATES.2);
+            g.hides([PropertyName::of(HIS)].into_iter());
+            (g, Chance(0x9e37_79b9_7f4a_7c15 ^ round), vec![])
+        });
+        for _ in 0..3 {
+            let is_bare = |page: PageId| both[0].0.pages.get(page).unwrap().blocks().next().is_none();
+            if is_bare(PAGE) || is_bare(OTHER) {
+                break;
+            }
+            let seen = both.each_mut().map(|(g, chance, done)| {
+                let ways: Vec<_> =
+                    EVERY.iter().filter(|n| !NOT_TRIED.contains(n) && !GOES_WITH_AN_EMPTY_ROW.contains(n)).collect();
+                let name = **chance.of(&ways);
+                let rows = g.pages.get(PAGE).unwrap().row().to_vec();
+                let block = chance.of(&rows).clone();
+                // Under a quote the name is words, and half a name is no longer one that the two have in common.
+                let named = [OF_A_PROGRAM, HIS].iter().find_map(|n| Some((block.text().find(n)?, n.len())));
+                let in_name = |i: usize| named.is_some_and(|(at, len)| at < i && i < at + len);
+                let places: Vec<usize> = (block.text().char_indices().map(|(i, _)| i).chain([block.text().len()]))
+                    .filter(|i| !in_name(*i))
+                    .collect();
+                let spot = Spot { page: PAGE, block: block.id, behind: block.behind(*chance.of(&places)) };
+                let what = match name {
+                    "Enter" => Some(What::Enter(Enter { spot })),
+                    "Type" => Some(What::Type(acts::Type { spot, text: "zz".into(), instead_of: None })),
+                    _ => (Hand { g, chance }).does(name).map(|(what, _)| what),
+                };
+                let what = what?;
+                let mut wish = g.wish(what);
+                wish.given.cursor = acts::Cursor::At(spot);
+                done.push(name);
+                if let Outcome::Edited(edited) = g.outcome(&wish) {
+                    g.make(edited);
+                }
+                let page = g.pages.get(PAGE).unwrap();
+                let words: Vec<_> = page.with_head().map(|b| b.text().replace(HIS, OF_A_PROGRAM)).collect();
+                Some((words, g.cursor.clone(), g.text().replace(HIS, OF_A_PROGRAM)))
+            });
+            if seen[0] != seen[1] {
+                let done = &both[0].2;
+                let of = format!("{} {:?}", SOURCES[round as usize % SOURCES.len()].0, done.last().unwrap());
+                let text = format!("round {round}, {done:?}\n  a program's {:?}\n  his         {:?}", seen[0], seen[1]);
+                let known = faults.entry(of).or_insert((0, text.clone()));
+                known.0 += 1;
+                if text.len() < known.1.len() {
+                    known.1 = text;
+                }
+                break;
+            }
+        }
+    }
+    for (of, (count, text)) in &faults {
+        println!("\n==== {of}: {count} times; {text}");
+    }
+    assert!(faults.is_empty(), "{:?}", faults.iter().map(|(of, (n, _))| format!("{of}: {n}")).collect::<Vec<_>>());
 }

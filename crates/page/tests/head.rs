@@ -121,10 +121,13 @@ fn a_block_that_becomes_the_head_says_whether_the_page_is_public() {
         let spot = Spot { page: PAGE, block: first, behind: None };
         let text = format!("created-at:: 1767312000000\npublic:: {said}");
         let page = made(&page, Change::Type { spot, first: Stamp::new(9, 1), text });
-        let page = made(&page, page::closing(PAGE, page.block(first).unwrap(), Kind::Markdown, None).unwrap());
-        assert_eq!(page.block(first).unwrap().text(), format!("public:: {said}"));
-        assert!(head_to_be(&page).is_some());
-        assert_eq!(page::is_public(&page), public);
+        for (quiet, seen) in [(vec![], format!("public:: {said}")), (vec!["public".into()], String::new())] {
+            let hides = page::closing(PAGE, page.block(first).unwrap(), Kind::Markdown, &page::Quiet(quiet), None);
+            let page = made(&page, hides.unwrap());
+            assert_eq!(page.block(first).unwrap().text(), seen);
+            assert!(head_to_be(&page).is_some());
+            assert_eq!(page::is_public(&page), public);
+        }
     }
 }
 

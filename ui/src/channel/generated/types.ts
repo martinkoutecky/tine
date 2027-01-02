@@ -1088,7 +1088,7 @@ export type FromDays = { "Page": PageId } | "LastWithNotes" | { "Last": number }
 /**
  * Messages sent from an isolated PDF reader view back to its notes window (17, H11).
  */
-export type FromReader = "Ready" | "Sharp" | { "Place": { kept: string, calm: boolean, search: string | null, } } | { "Ways": { back: boolean, forward: boolean, } } | "Did" | { "Leave": { backward: boolean, } } | { "SetTone": PdfTone } | "SecondView" | "Reload" | { "Undo": { again: boolean, } } | "OpenElsewhere" | { "OpenExternal": { address: string, } };
+export type FromReader = "Ready" | "Sharp" | { "Place": { kept: string, calm: boolean, search: string | null, } } | { "Ways": { back: boolean, forward: boolean, } } | "Did" | "Focused" | { "Leave": { backward: boolean, } } | { "SetTone": PdfTone } | "SecondView" | "Reload" | { "Undo": { again: boolean, } } | "OpenElsewhere" | { "OpenExternal": { address: string, } };
 
 export type FromWindow = { "Measure": { activity: "Opening" | "Window" | "Search" | "References" | "Query" | "Edit" | "Notice" | "Refusal" | "Unsaved" | "InputMethod" | "DrawingFailed" | "AnswerFailed" | "WindowLost" | "KeyToFrame" | { "Typed": number } | "DriveFull" | "NoRights" | "ChangedElsewhere" | "CannotRead" | "FileBusy" | "FolderGone" | "CannotLog" | "CannotBackUp" | "ReadOnly" | "MissingTemplate", ms: number | null, } } | { "Inspect": "Preview" | "Clear" | { "Logging": boolean } | { "Save": number } } | "Reread" | { "Compare": { ticket: number, pasted: string | null, } } | "StopComparing" | { "SaveText": { name: string, text: string, save: string, cancel: string, } } | { "Submit": { number: number, wish: Wish, } } | { "PageOf": PageName } | { "NameOf": PageId } | { "PageOfBlock": GivenId } | { "Listen": Array<PageId> } | { "LastChanges": boolean } | { "Ask": { number: number, question: Question, most: number, 
 /**
@@ -2148,7 +2148,7 @@ fields: { [key in string]: string }, };
 
 export type PrintMargins = "Narrow" | "Normal" | "Wide";
 
-export type PrintOutcome = "Printed" | "Saved" | "Cancelled" | "NotThere" | { "Failed": string };
+export type PrintOutcome = "Printed" | "Saved" | "Cancelled" | "NotTold" | "NotThere" | { "Failed": string };
 
 export type PrintPage = { name: PageName, page: PageId | null, expand_folded: boolean, comments: boolean, short_names: boolean, shows_arrows: boolean, document_mode: boolean, labels: PrintLabels, };
 
@@ -2345,6 +2345,11 @@ asks_here: boolean,
 asks_nothing: boolean, };
 
 export type Question = { "Names": { typed: string, } } | { "Named": { names: Array<PageName>, } } | { "Endings": { names: Array<PageName>, } } | { "BlocksOf": { ids: Array<GivenId>, } } | { "TemplateNamed": { name: string, } } | { "Quotes": { ids: Array<GivenId>, } } | { "Outline": OutlineOf } | { "Pages": { under: PageName | null, } } | { "Around": { page: PageName, } } | { "Days": { today: Day, ahead: boolean, } } | { "Words": { typed: string, on: PageId | null, } } | { "LinksTo": { page: PageName, words: string, filters: Filters | null, } } | { "BesideLinksTo": { page: PageName, words: string, filters: Filters | null, typed: string, } } | { "Mentions": { page: PageName, words: string, filters: Filters | null, } } | { "BesideMentions": { page: PageName, words: string, filters: Filters | null, typed: string, } } | { "RefersTo": { id: GivenId, } } | { "Properties": { typed: string, } } | { "Values": { of: string, typed: string, } } | "Kinds" | { "Query": AskedQuery } | { "Building": [AskedQuery, Building] } | { "QueryAsText": AskedQuery } | { "InColumn": [AskedQuery, PropertyName] } | { "Take": Take } | { "Print": PrintPage };
+
+/**
+ * The properties whose lines no row shows, also while one writes there: what programs keep for themselves, and these besides (P9).
+ */
+export type Quiet = Array<PropertyName>;
 
 export type Quotable = { page: PageId, block: BlockId, 
 /**
@@ -2784,7 +2789,7 @@ export type SetState = { page: PageId, blocks: Array<BlockId>, state: State | nu
 /**
  * One entry of the settings file, as the user wants it. Each means what the field of its name in `Settings` means.
  */
-export type Setting = { "Favorites": Array<Kept> } | { "FavoritesPage": PageName | null } | { "Home": PageName | null } | { "Journals": boolean } | { "DayTitle": string } | { "DayTemplate": string | null } | { "PreferredKind": Kind } | { "LaterNow": boolean } | { "LogicalOutdenting": boolean } | { "TimeTracking": boolean } | { "SplitsInDocumentMode": boolean } | { "ClockSeconds": boolean } | { "AccentsCount": boolean } | { "FirstWeekday": number } | { "DatedWithToday": boolean } | { "DaysAhead": number } | { "Shortcut": { command: string, keys: Array<string> | null, } };
+export type Setting = { "Favorites": Array<Kept> } | { "FavoritesPage": PageName | null } | { "Home": PageName | null } | { "Journals": boolean } | { "DayTitle": string } | { "DayTemplate": string | null } | { "PreferredKind": Kind } | { "LaterNow": boolean } | { "LogicalOutdenting": boolean } | { "TimeTracking": boolean } | { "SplitsInDocumentMode": boolean } | { "ClockSeconds": boolean } | { "AccentsCount": boolean } | { "FirstWeekday": number } | { "DatedWithToday": boolean } | { "DaysAhead": number } | { "Quiet": Quiet } | { "Shortcut": { command: string, keys: Array<string> | null, } };
 
 /**
  * What `logseq/config.edn` says, with Logseq's value where it says nothing.
@@ -2817,7 +2822,7 @@ splits_in_document_mode: boolean,
 /**
  * A list of references this long is folded at first, and its entries are open so many levels.
  */
-references_fold_from: number, references_levels: number, properties: PropertyLinks, 
+references_fold_from: number, references_levels: number, properties: PropertyLinks, quiet: Quiet, 
 /**
  * The day a week begins with in calendars, 0 for Monday to 6 for Sunday.
  */

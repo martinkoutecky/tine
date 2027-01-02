@@ -190,6 +190,23 @@ def still(app, name=JOURNAL, seconds=1.8, limit=30):
     return last
 
 
+# how many calls with something for the core the page has under way; asked for the first time it sends an empty one, behind those of before
+CALLS = """(() => { const t = window.__TAURI_INTERNALS__;
+  if (!window.__calls) { const real = t.invoke, calls = window.__calls = { open: 0 };
+    t.invoke = (what, ...more) => { const p = real(what, ...more); if (what === 'said') { calls.open++; const end = () => calls.open--; p.then(end, end); } return p; };
+    t.invoke('said', { messages: [] }); }
+  return window.__calls.open; })()"""
+
+
+def saved(app, name=JOURNAL, limit=30):
+    """for "no letter of these went into the file": the page has been given all keys, the core has all that the page said, and nothing of it
+    waits for the disk. Answers the file. Without a word about what comes later by itself: for that, `still`"""
+    app.main.settle()
+    app.wait(lambda: app.main.js(CALLS) == 0, "the core has all that the page said", limit)
+    app.wait(lambda: unsaved(app) == 0 and not saving(app.graph), "nothing waits for the disk", limit)
+    return app.read(name)
+
+
 def unsaved(app):
     """so many pages have something that is not in their files yet, as Tine says"""
     return json.loads(Cli(app.home, app.graph).ok("--json", "status"))["unsaved"]

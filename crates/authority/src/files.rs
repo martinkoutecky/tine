@@ -10,7 +10,7 @@ use crate::slip::SLIP;
 use crate::styles_file::is_styles;
 use acts::{Cursor, Edited, News, Told, Who};
 use foreign::Taken;
-use page::{Answer, Card, Directory, Kind, ReadOnly, Settings};
+use page::{Answer, Card, Directory, Kind, Quiet, ReadOnly, Settings};
 use rules::{Change, Edit, Fresh, Page, PageId, Pages, Place, Spot, apply};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -227,12 +227,15 @@ impl<W: Writer> Authority<W> {
             self.lost.nobody_knows(page, &holds);
         }
         let (stamps, typed) = (self.stamps.clone(), self.typed_before.clone());
-        let now = self.now();
-        self.out.work.push(Work(Job::Read { page: bare, holds, past, now, young: self.young, stamps, typed }));
+        let (now, quiet) = (self.now(), self.settings.quiet.clone());
+        self.out.work.push(Work(Job::Read { page: bare, holds, past, now, young: self.young, stamps, typed, quiet }));
     }
 
     pub(crate) fn first_read(&mut self, first: FirstRead) {
-        let FirstRead { holds, row, in_file, page: read, card, look, read_only, past, kept, told, lost, went } = first;
+        let FirstRead { holds, row, in_file, page: read, card, look, read_only, past, kept, told, lost, went, quiet } =
+            first;
+        // the settings may have changed while it was read
+        let is_hidden_so = quiet == self.settings.quiet;
         let (id, now, name) = (read.id, self.now(), self.name(read.id));
         let (Some(page), Some(sheet)) = (self.pages.get(id).cloned(), self.sheets.get_mut(&id)) else { return };
         if sheet.is_read {
@@ -259,7 +262,7 @@ impl<W: Writer> Authority<W> {
         self.is_readable(id, None);
         let is_bare = page.row().len() == 1 && page.head().stretches().is_empty();
         let typed = (!is_bare).then(|| page.clone());
-        let both = || (!is_bare).then(|| below(&page, &read, &self.pages));
+        let both = || (!is_bare).then(|| below(&page, &read, &self.pages, &self.settings.quiet));
         let (whole, card) = match tried(both) {
             Some(Some(whole)) => (whole.clone(), says(&whole)),
             Some(None) => (read, Some(card)),
@@ -279,6 +282,9 @@ impl<W: Writer> Authority<W> {
         self.count(id);
         if is_broken {
             self.is_only_shown(id, breaks_tine());
+        }
+        if !is_hidden_so {
+            self.hides_all_anew(Some(id));
         }
         self.tell_whole(id);
         if !lost.is_empty() || !went.is_empty() {
@@ -414,7 +420,8 @@ impl<W: Writer> Authority<W> {
                 Found::InPlace => sheet.has_to_go(&bare),
                 Found::SwappedOut(number) => past.is_deletion(number),
             };
-            let work = TakeIn { page: bare, sighting, look, past, is_in_what_goes, now, stamps, comes_to_rest };
+            let quiet = self.settings.quiet.clone();
+            let work = TakeIn { page: bare, sighting, look, past, is_in_what_goes, now, stamps, comes_to_rest, quiet };
             if is_again {
                 self.out.work.push(Work(Job::TakeIn(Box::new(work))));
             } else {
@@ -433,7 +440,8 @@ impl<W: Writer> Authority<W> {
     pub(crate) fn hear_taken_in(&mut self, done: TakenIn) {
         let Some(id) = self.waits_for(&done.sighting) else { return };
         let now = self.now();
-        let is_same = self.pages.get(id).is_some_and(|p| Arc::ptr_eq(p, &done.page));
+        let is_same =
+            self.pages.get(id).is_some_and(|p| Arc::ptr_eq(p, &done.page)) && done.quiet == self.settings.quiet;
         let sheet = self.sheets.get_mut(&id).expect("just found");
         self.to_take_in.insert(id); // this one again, or the next
         if !is_same {
@@ -640,7 +648,7 @@ fn page_day<W: Writer>(_: &Settings, authority: &Authority<W>) -> Option<String>
 }
 
 /// What was typed before the file was read stands above what the file holds (R5).
-fn below(typed: &Page, in_file: &Page, pages: &Pages) -> Arc<Page> {
+fn below(typed: &Page, in_file: &Page, pages: &Pages, quiet: &Quiet) -> Arc<Page> {
     let first = |b: &rules::Block| b.stretches().first().map_or(b.id.0, |s| s.run.first);
     let fresh = |b: &Arc<rules::Block>| Fresh { id: b.id, depth: b.depth, text: b.text().to_owned(), first: first(b) };
     let row = page::in_file(in_file);
@@ -656,5 +664,5 @@ fn below(typed: &Page, in_file: &Page, pages: &Pages) -> Arc<Page> {
     ]);
     let pages = apply(pages, &edit);
     let now = pages.get(typed.id).expect("it was there");
-    apply(&pages, &page::closing_all(now)).get(typed.id).expect("it was there").clone()
+    apply(&pages, &page::closing_all(now, quiet)).get(typed.id).expect("it was there").clone()
 }

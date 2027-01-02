@@ -28,7 +28,7 @@ pub const OF_ONE_BLOCK: [PropertyName; 3] =
 
 /// What it is called as a template; `None`: it is none, as one without a name can't be inserted.
 pub fn template_name(block: &Block, kind: Kind) -> Option<String> {
-    if !has_sign(block.text(), "template:") {
+    if !has_sign(&block.whole_text(), "template:") {
         return None; // most blocks
     }
     meaning(block, kind).value(&PropertyName::TEMPLATE).filter(|name| !name.is_empty()).map(str::to_owned)

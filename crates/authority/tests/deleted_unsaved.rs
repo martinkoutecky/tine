@@ -118,3 +118,50 @@ fn what_is_deleted_before_its_file_was_seen_can_be_found_again() {
         assert!(met.get() > 0, "its file was seen at once in every run");
     }
 }
+
+/// The same, and then Tine is killed: what its log has of such words is not forgotten by the next start.
+#[test]
+fn what_was_deleted_so_can_be_found_after_a_kill() {
+    for is_begun_anew in [true, false] {
+        let met = Rc::new(Cell::new(0));
+        let run = |sim: &mut Sim| {
+            let env = sim.env();
+            let drive = Settings { faults: vec![Fault::Denied], ..Settings::ext4() };
+            env.mount("/graph", drive).map_err(|e| e.to_string())?;
+            env.put("/graph/pages/a.md", "- one\n- two\n");
+            sim.limits = Limits { faults: 1, kills: 1, in_turn: true, steps: 200_000, ..sim.limits };
+            let (met, is_logged) = (met.clone(), Rc::new(Cell::new(false)));
+            sim.program("tine", move |env| {
+                let Some(mut tine) = Tine::open(env) else { return };
+                let mut row = Row::of(&mut tine);
+                tine.takes(Message::PageOf { sender: row.me, name: "a".into() });
+                let is_next_life = is_logged.get();
+                if !is_next_life {
+                    tine.until(|t| t.authority.snapshot().pages.iter().any(|p| p.name == "a"));
+                    if page(&tine, "a").file.is_some()
+                        || !writes(&mut tine, &mut row, "mine")
+                        || !deletes(&mut tine, &mut row)
+                        || is_begun_anew && !writes(&mut tine, &mut row, "brandnew")
+                    {
+                        return;
+                    }
+                    passes(&mut tine, Duration::from_millis(500)); // in the log by now, and in no file yet
+                    is_logged.set(true);
+                }
+                passes(&mut tine, Duration::from_secs(90));
+                let found = can_be_found(&mut tine, &row);
+                let all = ["one", "two", "mine"].into_iter().chain(is_begun_anew.then_some("brandnew"));
+                let lost: Vec<_> = all.filter(|word| !found.contains(word)).collect();
+                assert!(lost.is_empty(), "{lost:?} can't be found, next life: {is_next_life}, in {found:?}");
+                met.set(met.get() + usize::from(is_next_life));
+            });
+            sim.run()
+        };
+        let searched = every(&run, 2, 1000);
+        println!("anew {is_begun_anew}: {} runs, all: {}, killed in {}", searched.runs, searched.complete, met.get());
+        if let Some(failure) = searched.failure {
+            panic!("anew {is_begun_anew}: {failure}");
+        }
+        assert!(met.get() > 0, "it was never killed behind that");
+    }
+}

@@ -98,6 +98,8 @@ pub enum FromReader {
     Ways { back: bool, forward: bool },
     /// It has done one `ToReader::Command`: what is typed from now on goes where that has led.
     Did,
+    /// It has the keyboard now. On Linux the app sees that itself.
+    Focused,
     /// Tab moved past the first or last focusable element inside the reader (17, H11).
     Leave { backward: bool },
     /// User changed the light/warm/dark page tone from the reader toolbar.

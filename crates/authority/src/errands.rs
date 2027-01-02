@@ -731,7 +731,8 @@ impl<W: Writer> Authority<W> {
                 Some(Home::Page(there)) => {
                     let changes = self.goes_to_its_page(pages, &page, there);
                     does(pages, changes);
-                    let head = pages.get(there).and_then(|p| closing(there, p.head(), p.kind(), None));
+                    let head =
+                        pages.get(there).and_then(|p| closing(there, p.head(), p.kind(), &self.settings.quiet, None));
                     does(pages, head.into_iter().collect());
                     touched.push(there); // the same act may have taken its file away
                     // its old file it has again all the same: what comes into that belongs here

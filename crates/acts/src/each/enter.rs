@@ -2,7 +2,7 @@ use super::{Act, Type};
 use crate::draft::{Done, Draft, Stop, without};
 use crate::found::Found;
 use crate::{Cursor, Reason};
-use page::{OnEnter, Patch, PropertyName, next_item, on_enter, set_property, visible};
+use page::{OnEnter, Patch, PropertyName, next_item, on_enter, set_property};
 use rules::{BlockId, Change, Fresh, PageId, Place, Run, Spot, Stamp, Stand};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -35,10 +35,12 @@ impl Act for EnterInText {
         if let Stand::At { page, position, at } = draft.stand(self.spot) {
             let found = draft.at(page, position)?;
             let (block, kind) = (found.block(), found.kind());
-            if next_item(block, kind, at).is_some() || matches!(on_enter(block, kind, at), Some(OnEnter::Leaves(_))) {
+            if next_item(block, kind, at).is_some()
+                || matches!(on_enter(block, kind, at, &draft.settings.quiet), Some(OnEnter::Leaves(_)))
+            {
                 return as_usual.act(draft);
             }
-            if on_enter(block, kind, at).is_none_or(|on| matches!(on, OnEnter::Trails(_))) {
+            if on_enter(block, kind, at, &draft.settings.quiet).is_none_or(|on| matches!(on, OnEnter::Trails(_))) {
                 return breaks.act(draft);
             }
         }
@@ -74,7 +76,7 @@ impl Act for Enter {
             let now = draft.at(page, position)?;
             return goes_on_at(draft, self, now.spot(to), &[new.0, line_break]);
         }
-        let begins = match on_enter(found.block(), found.kind(), at) {
+        let begins = match on_enter(found.block(), found.kind(), at, &draft.settings.quiet) {
             Some(OnEnter::Leaves(part) | OnEnter::Trails(part)) => {
                 draft.make(Change::Erase { letters: found.letters(part) });
                 // with the empty line in it an Org drawer said nothing: whether the block is folded, or numbered
@@ -105,7 +107,7 @@ impl Act for Enter {
             return Ok(());
         }
         let is_numbered = said.is_numbered();
-        if is_numbered && visible(found.block(), found.kind()).trim().is_empty() {
+        if is_numbered && found.seen(&draft.settings.quiet).trim().is_empty() {
             draft.patch(&found, set_property(found.block(), found.kind(), &PropertyName::NUMBERED, None));
             return ends_in(draft, self, page, block, &[new.0, line_break]);
         }

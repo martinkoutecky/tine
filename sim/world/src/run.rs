@@ -7,11 +7,11 @@ use crate::disk::{Disk, Node, Placeholder, ROOT, fail};
 use crate::errno::*;
 use crate::events::{Event, Happened};
 use crate::settings::*;
-use crate::texts::Text;
+use crate::texts::{Look, Text};
 use corosensei::stack::DefaultStack;
 use corosensei::{Coroutine, CoroutineResult, Yielder};
 use std::cell::{Cell, RefCell};
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 use std::io::{Error, Result};
 use std::path::Path;
 use std::rc::Rc;
@@ -68,6 +68,8 @@ pub(crate) struct World {
     pub texts: Vec<Text>,
     /// Whoever writes one of these again writes only what was: `removed_for_good`.
     pub gone: Vec<String>,
+    /// What each task found at a path when it last looked there, until it calls for anything but to read.
+    pub looks: HashMap<usize, Look>,
     /// Something happened after which a loss of power may have other results than before.
     pub news: bool,
     pub elapsed: Duration,
@@ -178,6 +180,11 @@ fn stand_still(wait: Wait) {
         unsafe { (*back).suspend(wait) };
         CURRENT.set(back);
     }
+}
+
+/// Which thread of a program is running.
+fn task() -> usize {
+    CURRENT.get() as usize
 }
 
 /// Here `/` parts folders on every system; on Windows a path that the program has put together has `\` too.
@@ -326,6 +333,9 @@ impl Env {
         w.last_done |= result.is_ok();
         w.note_changes(self.program);
         w.note_destroyed(self.program);
+        if matches!(call, Call::Write | Call::Flush | Call::Rename | Call::Name) {
+            w.looks.remove(&task());
+        }
         if w.story.is_some() {
             let on = match at {
                 At::Path(p) => slashed(&p.display().to_string()),
@@ -499,6 +509,9 @@ impl Files for Env {
         let result = self.call(Call::Open, what, At::Path(path), |w| {
             let path = self.place(w, path, how.follow)?;
             w.refuse_held(self.program, &path)?;
+            if !how.write {
+                w.looks_at(task(), &path);
+            }
             let node = w.disk.open(&path, how)?;
             let handle =
                 Handle { program: self.program, node, write: how.write, written: false, locks: false, holds: false };
@@ -523,6 +536,9 @@ impl Files for Env {
                 n /= 2;
             }
             w.detail(|| format!(" {:?}", String::from_utf8_lossy(&into[..n])));
+            if n > 0 {
+                w.reads_on(task(), node);
+            }
             Ok(n)
         })
     }
@@ -602,6 +618,9 @@ impl Files for Env {
             let (from, to) = (self.place(w, from, false)?, self.place(w, to, false)?);
             w.refuse_held(self.program, &from)?;
             w.refuse_held(self.program, &to)?;
+            if how == Rename::Over {
+                w.excuse_what_came_late(self.program, task(), &to);
+            }
             w.disk.rename(&from, &to, how)
         });
         self.event(&result, |w| Some(Happened::Renamed(self.full(w, from)?, self.full(w, to)?, how)));
@@ -1044,6 +1063,7 @@ impl Sim {
             programs: Vec::new(),
             texts: Vec::new(),
             gone: Vec::new(),
+            looks: HashMap::new(),
             news: false,
             elapsed: Duration::ZERO,
             choices,

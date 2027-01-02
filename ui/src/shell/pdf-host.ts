@@ -70,6 +70,7 @@ export function initPdfHost(frame: Frame, press: (key: string) => void): void {
     const id = (e as CustomEvent<string>).detail;
     entries.get(id)?.onFocused();
   });
+  window.addEventListener("focus", () => void readerHost.pageHasKeyboard());
   // A command typed in a reader has brought the keyboard here (`app/src/hand.rs`). If it has led him nowhere else, he is still there.
   const looks = (): void => {
     const reader = [...entries.values()].find((e) => e.shown && e.host() === document.activeElement);
@@ -98,6 +99,7 @@ function handleReaderEvent(event: ReaderEvent): void {
   const entry = entries.get(id);
   if (!entry) return;
   if (message === "Did") return entry.does.shift()?.();
+  if (message === "Focused") return entry.onFocused();
   if (message === "SecondView") {
     hostFrame?.openSecondPdfView(entry.file, entry.kept());
     return;

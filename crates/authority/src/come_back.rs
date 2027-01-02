@@ -102,7 +102,15 @@ impl<W: Writer> Authority<W> {
                 let his = read(text.as_bytes(), his.kind(), &mut stamps).row;
                 let new = all_of_both(&row, &his, &mut stamps);
                 let versions = &[Version { row, ours: false, age: Duration::MAX }];
-                let seen = Seen { page: was, versions, new: &new, read: None, before: None, young: self.young };
+                let seen = Seen {
+                    page: was,
+                    versions,
+                    new: &new,
+                    read: None,
+                    before: None,
+                    young: self.young,
+                    quiet: &self.settings.quiet,
+                };
                 take_in(&seen, &mut stamps)
             });
             // where a word would stand nowhere, all stays as it is

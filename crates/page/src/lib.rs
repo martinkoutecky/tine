@@ -117,7 +117,9 @@ pub use given_id::GivenId;
 pub use grid::{GridRow, grid_rows};
 pub use head::{Astray, astray};
 pub use heading::{Heading, can_have_level, set_heading};
-pub use hidden::{closing, closing_all, in_file, on_page, opened, opening as opening_hidden, text_in_file};
+pub use hidden::{
+    closing, closing_all, hiding_anew, in_file, on_page, opened, opening as opening_hidden, text_in_file,
+};
 pub use html::{Colours, Ground, WrittenHtml, written_html};
 pub use icon::{Icon, icon_from, icon_of};
 pub use in_kind::{in_kind, text_in_kind};
@@ -129,8 +131,8 @@ pub use look::{Look, look_of};
 pub use macros::Macros;
 use meaning::code_ranges;
 pub use meaning::{
-    BlockLook, Code, Drawer, Meaning, Print, Property, SIGNS_OF_HIDDEN, beginning, meaning, name_in_list, print_of,
-    print_of_page, visible, visible_but_queries, whole_lines, words_of_head,
+    BlockLook, Code, Drawer, Meaning, Print, Property, beginning, meaning, name_in_list, print_of, print_of_page,
+    visible, visible_but_queries, whole_lines, words_of_head,
 };
 pub use mentions::{Mention, Named};
 pub use names::{PageName, Trace, endings, from_url, is_folder_name, link_to, name_key, names_above, tag_to};
@@ -155,7 +157,7 @@ pub use repeat::{Again, NoNextTime, finish_repeat};
 pub use rules::Kind;
 pub use said::{Said, said_by_page, said_in};
 pub use search::{Refined, Search, SearchFor, search_pieces};
-pub use settings::{NEW_SETTINGS, PropertyLinks, Publishing, Setting, Settings, can_have_keys};
+pub use settings::{NEW_SETTINGS, PropertyLinks, Publishing, Quiet, Setting, Settings, can_have_keys};
 pub use sight::{Sight, Sighted, Sought, sight};
 pub use slots::file_type;
 pub use slots::{

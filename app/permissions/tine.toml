@@ -33,6 +33,7 @@ commands.allow = [
   "unlist_graph",
   "player_open",
   "player_change",
+  "page_has_keyboard",
   "reader_events",
   "reader_open",
   "reader_place",
@@ -83,6 +84,7 @@ description = "Commands that the hidden window that draws a page for the paper m
 commands.allow = [
   "print_data",
   "print_failed",
+  "print_over",
   "print_ready",
 ]
 

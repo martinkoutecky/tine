@@ -405,7 +405,8 @@ impl<W: Writer> Authority<W> {
         if !edit.0.is_empty() {
             let said = apply(&self.pages, &edit);
             let heads = heads.into_iter().filter_map(|id| said.get(id));
-            let hides = Edit(heads.filter_map(|p| closing(p.id, p.head(), p.kind(), None)).collect());
+            let hides =
+                Edit(heads.filter_map(|p| closing(p.id, p.head(), p.kind(), &self.settings.quiet, None)).collect());
             let after = apply(&said, &hides);
             edit.0.extend(hides.0);
             if let Some(by) = by {

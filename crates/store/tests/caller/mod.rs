@@ -221,8 +221,8 @@ impl Caller {
         for debt in opened.owed {
             self.quiet = false;
             self.owed.insert(debt.errand.path.clone(), debt.number);
-            self.deletions.remove(&debt.errand.path);
             if debt.errand.to.is_none() {
+                // also if the page is begun anew behind it
                 self.deletions.insert(debt.errand.path.clone(), Deletion::Owed(debt.number));
             }
             let page = self.pages.entry(debt.errand.path).or_default();

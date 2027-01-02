@@ -100,6 +100,7 @@ def test_at_the_slash(apps):
     expect(app, lambda: app.read(JOURNAL), did("mark", more=" !"), "the cursor stays")
     w.type(" /mark")
     app.wait(lambda: options(w) == [MARK[1]], "offered again")
+    expect(app, lambda: app.read(JOURNAL), did("mark", more=" ! /mark"), "his letters are there: the list is asked for no more")
     door._wishes("SwitchOff", "Habits")
     time.sleep(1)
     w.press("Return")

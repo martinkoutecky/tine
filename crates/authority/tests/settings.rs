@@ -272,3 +272,52 @@ fn whole_or_not_at_all() {
         panic!("{failure}");
     }
 }
+
+/// Properties that are not to be shown (05) are hidden at once in every row, as what programs keep for themselves: nothing that
+/// one writes reaches them, and the file keeps them where they were. Named no longer, they show again in their place.
+#[test]
+fn properties_that_are_not_to_be_shown() {
+    const PAGE: &str = "/graph/pages/p.md";
+    const HAS: &str = "mood:: calm\nowner:: Ada\n\n- one\n  mood:: [[glad]]\n  cost:: 3\n  id:: 6a3f0c1e-0001-4c2b-9d5a-7e10b2c40001\n  more\n- mood:: x\n";
+    lives(None, |tine| {
+        tine.env.put(PAGE, HAS);
+        passes(tine, 12 * SECOND);
+        let rows = |tine: &Tine| {
+            let pages = &tine.authority.snapshot().pages;
+            let page = pages.iter().find(|p| p.name == "p").unwrap().clone();
+            page.with_head().map(|b| b.text().to_owned()).collect::<Vec<_>>()
+        };
+        let seen = ["mood:: calm\nowner:: Ada", "one\nmood:: [[glad]]\ncost:: 3\nmore", "mood:: x"];
+        assert_eq!(rows(tine), seen);
+        let quiet = |names: &[&str]| Setting::Quiet(page::Quiet(names.iter().map(|n| (*n).into()).collect()));
+        assert_eq!(sets(tine, quiet(&["mood"])), None);
+        assert_eq!(rows(tine), ["owner:: Ada", "one\ncost:: 3\nmore", ""]);
+        // what is written there goes into the words, and what another program writes is hidden as it comes
+        let types = |tine: &mut Tine, word: &str, text: &str| {
+            let pages = &tine.authority.snapshot().pages;
+            let page = pages.iter().find(|p| p.name == "p").unwrap().clone();
+            let block = page.blocks().find(|b| b.text().contains(word)).unwrap();
+            let behind = block.behind(block.text().find(word).unwrap() + word.len());
+            let spot = rules::Spot { page: page.id, block: block.id, behind };
+            tine.asks(What::Type(acts::Type { spot, text: text.into(), instead_of: None }));
+            passes(tine, 12 * SECOND);
+        };
+        types(tine, "one", "!");
+        let now = HAS.replace("one", "one!");
+        assert_eq!(tine.env.text(PAGE).unwrap(), now);
+        let now = now.replace("calm", "wild").replace("- mood:: x\n", "- mood:: x\n- new\n  mood:: y\n");
+        tine.env.put(PAGE, &now);
+        passes(tine, 12 * SECOND);
+        assert_eq!(rows(tine), ["owner:: Ada", "one!\ncost:: 3\nmore", "", "new"]);
+        assert_eq!(tine.env.text(PAGE).unwrap(), now);
+        // another is hidden, and this one is seen again
+        assert_eq!(sets(tine, quiet(&["cost"])), None);
+        assert_eq!(
+            rows(tine),
+            ["mood:: wild\nowner:: Ada", "one!\nmood:: [[glad]]\nmore", "mood:: x", "new\nmood:: y"]
+        );
+        types(tine, "more", "!");
+        assert_eq!(tine.env.text(PAGE).unwrap(), now.replace("more", "more!"));
+        assert_eq!(told(tine), vec![]);
+    });
+}

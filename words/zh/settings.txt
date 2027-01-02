@@ -48,6 +48,8 @@ settings.takePageAway = 清除页面
 settings.takeTemplateAway = 清除模板
 # en: {sign} stands for nothing. There are <name>, <date> and <time>. Until this is put right, files are called as before.
 settings.unknownSign = {sign} 不代表任何内容。可用标记为 <name>、<date> 和 <time>。修正前文件名仍按原规则命名。
+# en: {sign} can't stand in the name of a property here. Until this is put right, what is shown stays as before.
+settings.noNameSign = {sign} 不能用在这里的属性名中。修正前，显示内容保持不变。
 # en: There is no template of this name.
 settings.templateMissing = 不存在此名称的模板。
 
@@ -218,6 +220,10 @@ setting.pairs.about = [[ 始终自动闭合。
 setting.pinyin = 通过拼音查找中文页面名称
 # en: "zgls" or "zhongguo" finds 中国历史. What has the letters themselves comes first.
 setting.pinyin.about = 输入 "zgls" 或 "zhongguo" 可找到“中国历史”。直接包含原字的结果排在前面。
+# en: Properties that are not shown
+setting.quiet = 不显示的属性
+# en: Their names, with commas between them. The lines stay in your files, and a query for them still finds them.
+setting.quiet.about = 属性名称，以逗号分隔。这些行仍保留在文件中，按属性查询仍能找到。
 # en: A click on a reference shows only that block
 setting.referenceZooms = 点击引用时仅显示该块
 # en: With what is under it. Otherwise the page opens where the block stands.

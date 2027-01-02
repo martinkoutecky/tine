@@ -1,4 +1,4 @@
-use page::{Kind, Meaning, meaning};
+use page::{Kind, Meaning, Quiet, meaning};
 use rules::{Block, BlockId, Letters, Page, Run, Spot};
 use std::ops::Range;
 use std::sync::Arc;
@@ -25,6 +25,16 @@ impl Found {
     }
     pub(crate) fn meaning(&self) -> Meaning {
         meaning(self.block(), self.kind())
+    }
+    /// The lines of it that no row shows, where the block stands open.
+    pub(crate) fn unseen(&self, quiet: &Quiet) -> Vec<Range<usize>> {
+        self.meaning().hidden_with(self.block().text(), |p| quiet.holds(&p.name))
+    }
+    /// Its text without these.
+    pub(crate) fn seen(&self, quiet: &Quiet) -> String {
+        let mut text = self.block().text().to_owned();
+        self.unseen(quiet).into_iter().rev().for_each(|part| text.replace_range(part, ""));
+        text
     }
     pub(crate) fn letters(&self, part: Range<usize>) -> Letters {
         self.these(self.block().letters(part))

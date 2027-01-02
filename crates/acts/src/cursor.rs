@@ -1,4 +1,4 @@
-use page::{meaning, row_above, row_shown_for};
+use page::{Quiet, meaning, row_above, row_shown_for};
 use rules::{Block, BlockId, Page, PageId, Pages, Spot, Stand};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -46,7 +46,7 @@ fn spot_in_sight(pages: &Pages, spot: Spot, within: Option<BlockId>) -> Spot {
     }
     let at = |position: usize, behind| Spot { page: page.id, block: page.row()[position].id, behind };
     match row_above(page, position, within) {
-        Some(above) => at(above, end_of_row(&page.row()[above], page)),
+        Some(above) => at(above, end_of_row(&page.row()[above], page, Quiet::USUAL)),
         None => at(row_below(page, position, within).unwrap_or(0), None),
     }
 }
@@ -77,6 +77,6 @@ fn row_below(page: &Page, position: usize, within: Option<BlockId>) -> Option<us
 }
 
 /// Behind the last letter one sees; hidden lines may follow.
-pub(crate) fn end_of_row(block: &Block, page: &Page) -> Option<rules::Stamp> {
-    block.behind(meaning(block, page.kind()).end_seen(block.text()))
+pub(crate) fn end_of_row(block: &Block, page: &Page, quiet: &Quiet) -> Option<rules::Stamp> {
+    block.behind(meaning(block, page.kind()).end_seen(block.text(), quiet))
 }

@@ -127,7 +127,7 @@ fn edit(g: &mut Graph, case: &Case) {
         }
         EnterAtEnd { at, .. } => {
             let b = get(at);
-            let end = page::meaning(b, p.kind()).end_seen(b.text());
+            let end = page::meaning(b, p.kind()).end_seen(b.text(), page::Quiet::USUAL);
             What::Enter(Enter { spot: spot(at, end) })
         }
         BlockAfter { at, .. } => What::NewBlock(NewBlock { page, blocks: vec![id(at)], at: NewAt::Behind }),

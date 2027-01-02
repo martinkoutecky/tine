@@ -1,7 +1,7 @@
 //! Where Enter adds a line to the block and does not begin another one (chapter 02, Typing). For lists see `lists`.
 use crate::code_lines::blanks;
 use crate::meaning::{Standing, standing};
-use crate::{Kind, Property, PropertyName, meaning};
+use crate::{Kind, Property, PropertyName, Quiet, meaning};
 use lsdoc::Thing;
 use rules::Block;
 use std::ops::Range;
@@ -20,7 +20,7 @@ pub enum OnEnter {
 
 /// In code, a formula, a quote, a box or among properties; also an empty line at the end of any other block. `None`:
 /// anywhere else.
-pub fn on_enter(block: &Block, kind: Kind, at: usize) -> Option<OnEnter> {
+pub fn on_enter(block: &Block, kind: Kind, at: usize, quiet: &Quiet) -> Option<OnEnter> {
     let text = block.text();
     let said = meaning(block, kind);
     let from = text[..at].rfind('\n').map_or(0, |n| n + 1);
@@ -57,25 +57,25 @@ pub fn on_enter(block: &Block, kind: Kind, at: usize) -> Option<OnEnter> {
         return Some(if is_last { leaves(from, to) } else { OnEnter::Line(quote.to_owned()) });
     }
     // at the beginning of the block nobody writes in a line that isn't seen: one stands before the words there
-    let is_written = |p: &Property| at > 0 || !p.name.is_bookkeeping();
+    let is_written = |p: &Property| at > 0 || !quiet.holds(&p.name);
     if said.properties.iter().any(|p| p.line.start <= at && at <= p.line.end && is_written(p)) {
         return Some(OnEnter::Line(String::new()));
     }
     if let Some(inside) =
         said.drawers.iter().chain(&said.broken).find_map(|d| d.inside(at)).filter(|_| kind == Kind::Org)
     {
-        // what is written there for the program alone is not seen: the line above it is the last one
+        // where nothing below it is seen, the line above is the last one
         let below = text.get(to + 1..inside.end).unwrap_or_default();
-        let is_last = line.trim().is_empty() && below.lines().all(is_bookkeeping);
+        let is_last = line.trim().is_empty() && below.lines().all(|line| is_unseen(line, quiet));
         return Some(if is_last { leaves(from, to) } else { OnEnter::Line(String::new()) });
     }
     (from > 0 && line.trim().is_empty() && is_empty(to..text.len())).then(|| OnEnter::Trails(from - 1..to))
 }
 
 /// `:id: x`, or nothing.
-fn is_bookkeeping(line: &str) -> bool {
+fn is_unseen(line: &str, quiet: &Quiet) -> bool {
     let name = line.trim().strip_prefix(':').and_then(|l| l.split_once(':')).map(|(name, _)| PropertyName::of(name));
-    line.trim().is_empty() || name.is_some_and(|name| name.is_bookkeeping())
+    line.trim().is_empty() || name.is_some_and(|name| quiet.holds(&name))
 }
 
 fn leaves(from: usize, to: usize) -> OnEnter {

@@ -37,7 +37,8 @@ impl Core {
         for (i, source) in sources.iter().enumerate() {
             let n = 1 + i as u32;
             let mut stamps = Stamps::given(Run::new(Stamp::new(0, 100_000 * n), 100_000));
-            let row = on_page(&read(source.as_bytes(), Kind::Markdown, &mut stamps).row, Kind::Markdown);
+            let row =
+                on_page(&read(source.as_bytes(), Kind::Markdown, &mut stamps).row, Kind::Markdown, page::Quiet::USUAL);
             let page = Page::of(PageId(Stamp::new(0, n)), format!("p{n}"), &*format!("pages/p{n}.md"), row);
             core.directory.read(&page, card_of(&page));
             core.pages.put(Arc::new(page));

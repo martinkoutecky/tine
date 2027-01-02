@@ -1,0 +1,4 @@
+#!/bin/bash
+# stands for a compiler of C: every object is an empty one
+o=; while [ $# -gt 0 ]; do case "$1" in -o) o="$2"; shift;; -o*) o="${1#-o}";; [-/]Fo*) o="${1#?Fo}";; esac; shift; done
+[ -z "$o" ] || : > "$o"

@@ -35,6 +35,9 @@ struct Inner {
     readers: HashMap<String, Reader>,
     /// The last wish for the keyboard of each notes window, by the page's own count: a call can overtake another.
     turns: HashMap<String, u32>,
+    /// Notes window -> the reader that had the keyboard last in it; none: its page had. Each says so when it gets it, and it holds also
+    /// while another program is in front. On Linux GTK knows it (`hand.rs`).
+    fronts: HashMap<String, String>,
 }
 
 struct Reader {
@@ -58,6 +61,17 @@ impl Views {
         inner.owners.remove(owner);
         inner.readers.retain(|_, r| r.owner != owner);
         inner.turns.remove(owner);
+        inner.fronts.remove(owner);
+    }
+
+    /// This reader has the keyboard in its window, or the page.
+    #[cfg(not(target_os = "linux"))]
+    fn comes_to(&self, owner: &str, reader: Option<&str>) {
+        let mut inner = self.lock();
+        match reader {
+            Some(id) => inner.fronts.insert(owner.to_owned(), id.to_owned()),
+            None => inner.fronts.remove(owner),
+        };
     }
 
     /// The page that had opened these readers is gone, and the one loaded in its place opens its own.
@@ -98,14 +112,14 @@ impl Views {
     }
 }
 
-/// Whether this reader has the keyboard in its window. The system knows it; nobody else keeps it.
+/// Whether this reader has the keyboard in its window.
 #[cfg(target_os = "linux")]
-fn has_keyboard(owner: &str, id: &str) -> bool {
+fn has_keyboard(_: &Views, owner: &str, id: &str) -> bool {
     crate::hand::has_focus(owner, id)
 }
 #[cfg(not(target_os = "linux"))]
-fn has_keyboard(_: &str, _: &str) -> bool {
-    false
+fn has_keyboard(views: &Views, owner: &str, id: &str) -> bool {
+    views.lock().fronts.get(owner).is_some_and(|front| front == id)
 }
 
 /// The keyboard goes to this reader, or to the page.
@@ -115,8 +129,18 @@ fn give_keyboard(page: &Webview, id: Option<&str>) {
 }
 #[cfg(not(target_os = "linux"))]
 fn give_keyboard(page: &Webview, id: Option<&str>) {
+    page.state::<Arc<Views>>().comes_to(page.label(), id);
     let reader = id.map(|id| page.app_handle().get_webview(id));
     let _ = reader.unwrap_or_else(|| Some(page.clone())).map(|view| view.set_focus());
+}
+
+/// The page of a notes window says it whenever it gets it, as its readers do (`FromReader::Focused`).
+#[tauri::command]
+pub(crate) fn page_has_keyboard(webview: Webview, views: State<'_, Arc<Views>>) {
+    #[cfg(not(target_os = "linux"))]
+    views.comes_to(webview.label(), None);
+    #[cfg(target_os = "linux")]
+    let _ = (webview, views);
 }
 
 /// Notes window subscribes to events from its child PDF reader webviews.
@@ -201,7 +225,7 @@ pub(crate) async fn reader_open(
             crate::hand::watch_reader(page.label(), &name, &view);
             view.connect_web_process_terminated(move |_, _| {
                 if views.lock().readers.remove(&name).is_some() {
-                    if has_keyboard(page.label(), &name) {
+                    if has_keyboard(&views, page.label(), &name) {
                         give_keyboard(&page, None);
                     }
                     views.send_to_owner(page.label(), ReaderEvent::Died { id: name.clone() });
@@ -292,7 +316,7 @@ pub(crate) fn reader_visible(
         return Err("unknown reader".into());
     }
     let child = app.get_webview(&id).ok_or("no such view")?;
-    if !shown && has_keyboard(webview.label(), &id) {
+    if !shown && has_keyboard(&views, webview.label(), &id) {
         give_keyboard(&webview, None);
     }
     if shown { child.show() } else { child.hide() }.map_err(|e| e.to_string())
@@ -317,7 +341,7 @@ pub(crate) fn reader_uncover(
     {
         return Err("unknown reader".into());
     }
-    let had_focus = replace.as_deref().is_some_and(|old| has_keyboard(&owner, old));
+    let had_focus = replace.as_deref().is_some_and(|old| has_keyboard(&views, &owner, old));
     let child = app.get_webview(&id).ok_or("no such view")?;
     #[cfg(target_os = "linux")]
     child
@@ -356,7 +380,7 @@ pub(crate) fn reader_close(
     if !views.owns(&owner, &id) {
         return Ok(());
     }
-    if has_keyboard(&owner, &id) {
+    if has_keyboard(&views, &owner, &id) {
         give_keyboard(&webview, None);
     }
     views.lock().readers.remove(&id);
@@ -447,6 +471,12 @@ pub(crate) fn from_reader(webview: Webview, views: State<'_, Arc<Views>>, messag
     let id = webview.label().to_owned();
     let owner = views.lock().readers.get(&id).map(|r| r.owner.clone());
     if let Some(owner) = owner {
+        if message == FromReader::Focused {
+            #[cfg(target_os = "linux")]
+            return Ok(()); // the page has heard it already, from `hand.rs`
+            #[cfg(not(target_os = "linux"))]
+            views.comes_to(&owner, Some(&id));
+        }
         views.send_to_owner(&owner, ReaderEvent::From { id, message });
     }
     Ok(())

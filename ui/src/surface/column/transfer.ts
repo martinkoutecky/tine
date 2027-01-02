@@ -69,14 +69,14 @@ export class Transfer implements Transferring {
     return this.window.near.copied(on.section, [...on.blocks]);
   }
 
-  private taken(isThere: Promise<boolean | null>, cut: boolean, selected: SelectedText | null, on: On | null, seen?: readonly Seen[]): void {
+  private taken(isThere: Promise<boolean>, cut: boolean, selected: SelectedText | null, on: On | null, seen?: readonly Seen[]): void {
     const { near } = this.window;
     const letters = cut && selected ? near.part(selected.from, selected.to)?.letters : undefined;
     const blocks = cut && !selected && on ? (seen ?? near.seen(on.section, [...on.blocks])) : [];
     void this.waits.until("clipboard", async (isOver) => {
       const there = await isThere;
       if (isOver()) return null;
-      if (there !== false && (!cut || there)) return letters && selected ? { cuts: letters, section: selected.from.section } : cut && on ? { cutsBlocks: on, seen: blocks } : null;
+      if (there) return letters && selected ? { cuts: letters, section: selected.from.section } : cut && on ? { cutsBlocks: on, seen: blocks } : null;
       this.window.around.notCopied();
       return null;
     });

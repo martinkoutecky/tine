@@ -3,7 +3,7 @@ use crate::lost::are_back;
 use acts::{Compared, Seek, Told, Uses};
 use foreign::{Arrived, Seen, Taken, Version, take_in};
 use page::{
-    Card, Changes, Kind, Look, Read, ReadOnly, Written, card_of, changes, in_file, look_of, on_page, read, write,
+    Card, Changes, Kind, Look, Quiet, Read, ReadOnly, Written, card_of, changes, in_file, look_of, on_page, read, write,
 };
 use rules::{Block, BlockId, Change, Edit, Page, Pages, Stamps, apply};
 use std::cell::Cell;
@@ -33,6 +33,7 @@ pub(crate) enum Job {
         stamps: Stamps,
         /// For what was typed before the start.
         typed: Stamps,
+        quiet: Quiet,
     },
     Write {
         pages: Vec<(Arc<Page>, Arc<Look>)>,
@@ -50,6 +51,7 @@ pub(crate) enum Job {
         asked: u64,
         pages: Vec<Bring>,
         stamps: Stamps,
+        quiet: Quiet,
     },
     /// Whether these words, which went, stand on the page again.
     AreBack {
@@ -132,6 +134,7 @@ pub(crate) struct FirstRead {
     /// As in `TakenIn`.
     pub(crate) lost: Words,
     pub(crate) went: Words,
+    pub(crate) quiet: Quiet,
 }
 
 /// Another program's version, and the page it meets.
@@ -147,12 +150,14 @@ pub(crate) struct TakeIn {
     pub(crate) stamps: Stamps,
     /// It has gone to and fro often enough: his text is taken as it is (D13).
     pub(crate) comes_to_rest: bool,
+    pub(crate) quiet: Quiet,
 }
 
 #[derive(Debug)]
 pub(crate) struct TakenIn {
-    /// The page as it was when the work began.
+    /// The page as it was when the work began, and what was hidden then.
     pub(crate) page: Arc<Page>,
+    pub(crate) quiet: Quiet,
     pub(crate) sighting: Sighting,
     pub(crate) taken: Taken,
     pub(crate) look: Look,
@@ -181,18 +186,22 @@ impl Work {
 
     fn done(&self) -> Done {
         Done(match &self.0 {
-            Job::Read { page, holds, past, now, young, stamps, typed } => Came::Read(Box::new(first_read(
+            Job::Read { page, holds, past, now, young, stamps, typed, quiet } => Came::Read(Box::new(first_read(
                 page,
                 holds.clone(),
                 past,
                 (*now, *young),
                 (stamps.clone(), typed.clone()),
+                quiet,
             ))),
             Job::Write { pages, stamps } => Came::Written(written(pages.clone(), &mut stamps.clone())),
             Job::TakeIn(work) => Came::TakenIn(Box::new(work.run())),
-            Job::Bring { asked, pages, stamps } => {
+            Job::Bring { asked, pages, stamps, quiet } => {
                 let mut stamps = stamps.clone();
-                Came::Brought(*asked, pages.iter().map(|one| (one.path.clone(), bring(one, &mut stamps))).collect())
+                Came::Brought(
+                    *asked,
+                    pages.iter().map(|one| (one.path.clone(), bring(one, quiet, &mut stamps))).collect(),
+                )
             }
             Job::Seek { asked, seek, pages } => {
                 Came::Sought(*asked, Some((seek.clone().everywhere(pages), pages.clone())))
@@ -207,8 +216,8 @@ impl Work {
     pub fn if_tine_breaks_down(self) -> Done {
         Done(match self.0 {
             Job::Write { .. } => return self.done(),
-            Job::Read { page, holds, past, young, stamps, .. } => {
-                Came::Read(Box::new(only_shown(&page, holds, &past, young, stamps)))
+            Job::Read { page, holds, past, young, stamps, quiet, .. } => {
+                Came::Read(Box::new(only_shown(&page, holds, &past, young, stamps, quiet)))
             }
             Job::Bring { asked, .. } => Came::Brought(asked, vec![]), // each looks after itself
             Job::Seek { asked, .. } => Came::Sought(asked, None),
@@ -276,11 +285,18 @@ fn breaks_down_for_a_test(page: &Page) {
 
 /// The file as it is, or nothing of it if it cannot even be read. What was still to go into it goes to the kept texts, or what
 /// it held when it was last known.
-fn only_shown(bare: &Page, holds: Arc<[u8]>, versions: &[Earlier], young: Duration, mut stamps: Stamps) -> FirstRead {
+fn only_shown(
+    bare: &Page,
+    holds: Arc<[u8]>,
+    versions: &[Earlier],
+    young: Duration,
+    mut stamps: Stamps,
+    quiet: Quiet,
+) -> FirstRead {
     let kind = bare.kind();
     let shown = || {
         let Read { row, look, .. } = read(&holds, kind, &mut stamps);
-        (bare.with_row(on_page(&row, kind)), row, look)
+        (bare.with_row(on_page(&row, kind, &quiet)), row, look)
     };
     let (page, row, look) = tried(shown).unwrap_or_else(|| (bare.clone(), bare.row().to_vec(), Look::new(kind)));
     let card = says(&page).unwrap_or_default();
@@ -302,6 +318,7 @@ fn only_shown(bare: &Page, holds: Arc<[u8]>, versions: &[Earlier], young: Durati
         told: vec![],
         lost: BTreeMap::new(),
         went: BTreeMap::new(),
+        quiet,
     }
 }
 
@@ -326,9 +343,10 @@ fn first_read(
     versions: &[Earlier],
     (now, young): (Duration, Duration),
     (mut stamps, mut typed): (Stamps, Stamps),
+    quiet: &Quiet,
 ) -> FirstRead {
     let kind = bare.kind();
-    let page_of = |row: &[Arc<Block>]| Arc::new(bare.with_row(on_page(row, kind)));
+    let page_of = |row: &[Arc<Block>]| Arc::new(bare.with_row(on_page(row, kind, quiet)));
     let mut past = Past::new(young);
     let mut last: Option<Vec<Arc<Block>>> = None;
     for version in versions {
@@ -355,7 +373,7 @@ fn first_read(
         Some(last) if !is_known && read_only.is_none() => {
             let before = page_of(&last);
             let candidates = those_in_file(&past.stood, now, past.young);
-            let seen = Seen { page: &before, versions: &candidates, new: &row, read: None, before: None, young };
+            let seen = Seen { page: &before, versions: &candidates, new: &row, read: None, before: None, young, quiet };
             let taken = take_in(&seen, &mut stamps);
             let mut pages = Pages::default();
             pages.put(before);
@@ -398,7 +416,21 @@ fn first_read(
         }
     };
     let look = look_of(&holds, &row, &Look::new(kind));
-    FirstRead { holds, card: card(&page), row, in_file, page, look, read_only, past, kept, told, lost, went }
+    FirstRead {
+        holds,
+        card: card(&page),
+        row,
+        in_file,
+        page,
+        look,
+        read_only,
+        past,
+        kept,
+        told,
+        lost,
+        went,
+        quiet: quiet.clone(),
+    }
 }
 
 /// How often each word stands in the blocks of this file, as the history asks (`Store::took_back`).
@@ -411,7 +443,7 @@ pub(crate) fn words_in(path: &FilePath, bytes: &[u8]) -> Words {
 
 /// Nothing is joined here: the page says afterwards what the old text says. Blocks and letters that are in both stay the
 /// same ones, so links, places and what is folded stay with them.
-pub(crate) fn bring(one: &Bring, stamps: &mut Stamps) -> Brought {
+pub(crate) fn bring(one: &Bring, quiet: &Quiet, stamps: &mut Stamps) -> Brought {
     let (page, path) = (one.page.clone(), one.path.as_str());
     let comes = tried(|| {
         let (kind, mut edit) = (Kind::of(path)?, Edit::default());
@@ -437,6 +469,7 @@ pub(crate) fn bring(one: &Bring, stamps: &mut Stamps) -> Brought {
                     read: Some(0),
                     before: Some(page),
                     young: Duration::ZERO,
+                    quiet,
                 },
                 stamps,
             )
@@ -479,8 +512,8 @@ impl TakeIn {
         let before = self.past.came_before(&self.sighting, self.now);
         let is_meant = before.is_some();
         let before = if self.comes_to_rest { Some(&*self.page) } else { before };
-        let seen =
-            Seen { page: &self.page, versions: &versions, new: &new.row, read: known, before, young: self.past.young };
+        let (page, young, quiet) = (&*self.page, self.past.young, &self.quiet);
+        let seen = Seen { page, versions: &versions, new: &new.row, read: known, before, young, quiet };
         let mut taken = take_in(&seen, &mut stamps);
         if self.comes_to_rest {
             taken.kept = fallen_off(&in_file(&self.page), &taken.base);
@@ -504,6 +537,7 @@ impl TakeIn {
         let left = after.get(self.page.id).filter(|page| !is_the_same(page, &taken.base)).cloned();
         TakenIn {
             page: self.page.clone(),
+            quiet: self.quiet.clone(),
             sighting: self.sighting.clone(),
             look: look_of(&bytes, &taken.base, &self.look),
             taken,

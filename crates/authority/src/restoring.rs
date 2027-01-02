@@ -184,7 +184,12 @@ impl<W: Writer> Authority<W> {
                 let stamps = self.stamps.clone();
                 let pages = plan.comes.into_iter().map(|(page, path, holds)| Bring { page, path, holds }).collect();
                 texts.compared = Compared::UnderWay;
-                self.out.work.push(Work(Job::Bring { asked: waiting.asked, pages, stamps }));
+                self.out.work.push(Work(Job::Bring {
+                    asked: waiting.asked,
+                    pages,
+                    stamps,
+                    quiet: self.settings.quiet.clone(),
+                }));
                 waiting.old = Old::Read(texts);
             }
             old => {
@@ -432,7 +437,7 @@ impl<W: Writer> Authority<W> {
             // somebody has written on it meanwhile
             if texts.brought.get(&path).is_none_or(|b| !Arc::ptr_eq(&b.page, &page)) {
                 let one = Bring { page: page.clone(), path: path.clone(), holds: text };
-                texts.brought.insert(path.clone(), bring(&one, &mut self.stamps));
+                texts.brought.insert(path.clone(), bring(&one, &self.settings.quiet, &mut self.stamps));
             }
             match &texts.brought[&path].comes {
                 Some((changes, look)) => {

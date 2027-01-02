@@ -132,7 +132,12 @@ impl Desk {
     /// The file as it is when the page is opened, an hour ago.
     pub fn open(&mut self, file: &str) {
         let row = read(file.as_bytes(), Kind::Markdown, &mut self.core).row;
-        self.pages.put(Arc::new(Page::of(PAGE, "page".to_owned(), Kind::Markdown, on_page(&row, Kind::Markdown))));
+        self.pages.put(Arc::new(Page::of(
+            PAGE,
+            "page".to_owned(),
+            Kind::Markdown,
+            on_page(&row, Kind::Markdown, page::Quiet::USUAL),
+        )));
         self.stood = vec![Stood { row, ours: false, since: self.now, until: None, is_meant: false }];
         self.wait(60);
         self.log.clear();
@@ -208,7 +213,7 @@ impl Desk {
             s.row = last.map_or(new.clone(), |l| foreign::adopt(&l, &new));
             last = Some(s.row.clone());
         }
-        let row = on_page(&last.unwrap_or_default(), Kind::Markdown);
+        let row = on_page(&last.unwrap_or_default(), Kind::Markdown, page::Quiet::USUAL);
         self.pages.put(Arc::new(Page::of(PAGE, "page".to_owned(), Kind::Markdown, row)));
         self.came.clear(); // "after a restart the first time counts anew" (D7)
         (self.rounds, self.has_taken_in) = (0, false);
@@ -250,8 +255,15 @@ impl Desk {
         let second = self.first_time(file).cloned();
         self.came_to_rest = self.rounds >= ROUNDS && known.is_none();
         let second = if self.came_to_rest { Some(self.page().clone()) } else { second };
-        let seen =
-            Seen { page: self.page(), versions: &versions, new: &new, read, before: second.as_deref(), young: YOUNG };
+        let seen = Seen {
+            page: self.page(),
+            versions: &versions,
+            new: &new,
+            read,
+            before: second.as_deref(),
+            young: YOUNG,
+            quiet: page::Quiet::USUAL,
+        };
         let mut stamps = Stamps::given(self.core.rest());
         let taken = catch_unwind(AssertUnwindSafe(|| (self.take_in)(&seen, &mut stamps)));
         let Ok(mut taken) = taken else { return fault("panic", "take_in panicked") };
@@ -329,7 +341,15 @@ impl Desk {
         let version = [Version { row: last.row.clone(), ours: false, age: Duration::ZERO }];
         let mut stamps = Stamps::given(self.core.rest());
         let new = read(file.as_bytes(), Kind::Markdown, &mut stamps).row;
-        let seen = Seen { page: self.page(), versions: &version, new: &new, read: Some(0), before: None, young: YOUNG };
+        let seen = Seen {
+            page: self.page(),
+            versions: &version,
+            new: &new,
+            read: Some(0),
+            before: None,
+            young: YOUNG,
+            quiet: page::Quiet::USUAL,
+        };
         let taken = catch_unwind(AssertUnwindSafe(|| (self.take_in)(&seen, &mut stamps)));
         let Ok(taken) = taken else { return fault("panic", "take_in panicked at the same file again") };
         let after = apply(&self.pages, &taken.edit);
@@ -658,7 +678,7 @@ pub fn arrange(pages: &Pages, head: Option<&str>, wanted: &[Want], typing: Typin
         };
         above.push((w.depth, id));
     }
-    let closes = closing_all(draft.page());
+    let closes = closing_all(draft.page(), page::Quiet::USUAL);
     closes.0.into_iter().for_each(|change| draft.make(change));
     Edit(draft.edit)
 }

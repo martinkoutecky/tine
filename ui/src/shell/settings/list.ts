@@ -2,9 +2,8 @@
 // words/en/settings.txt. Where it lives follows from what it wishes for: in the graph's own file, and so it goes along to other
 // devices and to Logseq; or on this device.
 import type { Device, DeviceSetting, PageName, Setting, Settings, Style, Theme } from "../../channel";
-import { type Key, type Plain, sayNumber } from "../../speech";
-import { say } from "../../speech";
-import { dayTitle } from "../../surface";
+import { type Key, type Plain, say, sayNumber } from "../../speech";
+import { dayTitle, propertyName, said as saidName } from "../../surface";
 import { plusDays, said, today } from "../days";
 import type { Frame } from "../frame";
 import { arrangesIt } from "../today";
@@ -26,12 +25,13 @@ export interface Choice {
   readonly is: Is<boolean>;
   readonly wanted: Wanted;
 }
+/** What is wrong in what was typed, if anything; `isWhole`: nothing more is being typed. */
+export type Wrong = (text: string, isWhole: boolean) => string | undefined;
 export type Control =
   /** All in sight, or with `other` a list that opens: for more than three, or long ones. `other` names what is in force and none of them. */
   | { readonly choices: readonly Choice[]; readonly other?: Is<string> }
   | { readonly isOn: Is<boolean>; readonly to: (on: boolean) => Wanted }
-  /** `hasSigns`: as the name of a file, in which <date> stands for something. */
-  | { readonly text: Is<string>; readonly to: (text: string) => Wanted; readonly hasSigns?: boolean }
+  | { readonly text: Is<string>; readonly to: (text: string) => Wanted; readonly wrong: Wrong }
   | { readonly page: Is<PageName | null>; readonly to: (page: PageName | null) => Wanted }
   | FontControl
   | { readonly template: Is<string | null>; readonly to: (template: string | null) => Wanted };
@@ -77,8 +77,18 @@ const aPage = (category: Category, name: SettingName, page: Is<PageName | null>,
 const aTemplate = (category: Category, name: SettingName, template: Is<string | null>, to: (template: string | null) => Wanted, under?: Under): Line => ({ category, name, lives: lives(to(null)), template, to, under });
 
 const aFont = (name: SettingName, isFixed: boolean, font: Is<string | null>, to: (font: string | null) => Wanted): Line => ({ category: "themes", name, lives: "device", font, isFixed, to, under: FONTS });
+const aText = (category: Category, name: SettingName, text: Is<string>, to: (text: string) => Wanted, wrong: Wrong = () => undefined, under?: Under): Line => ({ category, name, lives: lives(to("")), text, to, wrong, under });
 
-const aText = (category: Category, name: SettingName, text: Is<string>, to: (text: string) => Wanted, under?: Under): Line => ({ category, name, lives: lives(to("")), text, to, under });
+/** The first sign of a file's name that stands for nothing. While one still writes, `<da` may become one. */
+const inFileName: Wrong = (text, isWhole) => {
+  const sign = text.replace(/<(name|date|time)>/g, "/").match(isWhole ? /<[^<>/]*>?|>/ : /<[^<>/]*>/)?.[0];
+  return sign && say("settings.unknownSign", { sign });
+};
+// the names go into the file as keywords, as Logseq reads them: these take no other signs
+const inQuiet: Wrong = (text) => {
+  const sign = text.match(/[^\p{L}\p{N}\s,，_./?!*+-]/u)?.[0];
+  return sign && say("settings.noNameSign", { sign });
+};
 
 const looks = [["AsTheSystem", "setting.look.AsTheSystem"], ["Light", "setting.look.Light"], ["Dark", "setting.look.Dark"]] as const;
 const sizes = [50, 60, 70, 80, 90, 100, 110, 120, 130, 140, 150, 160, 170, 180, 190, 200, 220, 240, 260, 280, 300].map((n) => [n, () => `${sayNumber(n)}%`] as const);
@@ -166,7 +176,8 @@ export const settings: readonly Line[] = [
   onOff("writing", "undoesHere", (now) => now.device.undoes_here, (on) => ({ device: { UndoesHere: on } })),
   onOff("writing", "documentEnter", (now) => now.graph.splits_in_document_mode, (on) => ({ graph: { SplitsInDocumentMode: on } }), SELDOM),
   onOff("writing", "outdenting", (now) => now.graph.logical_outdenting, (on) => ({ graph: { LogicalOutdenting: on } })),
-  { ...aText("files", "fileNames", (now) => now.device.file_names, (pattern) => ({ device: { FileNames: pattern } })), hasSigns: true },
+  aText("writing", "quiet", (now) => now.graph.quiet.map(saidName).join(", "), (names) => ({ graph: { Quiet: names.split(/[,，]/).filter((name) => name.trim() !== "").map(propertyName) } }), inQuiet),
+  aText("files", "fileNames", (now) => now.device.file_names, (pattern) => ({ device: { FileNames: pattern } }), inFileName),
   aText("files", "drawioProgram", (now) => now.device.drawio_program, (program) => ({ device: { DrawioProgram: program } })),
   aText("files", "excalidrawProgram", (now) => now.device.excalidraw_program, (program) => ({ device: { ExcalidrawProgram: program } })),
   choice("files", "kind", kinds, (now) => now.graph.preferred_kind, (kind) => ({ graph: { PreferredKind: kind } })),

@@ -80,8 +80,8 @@ export class Clipboard {
     await done;
   }
 
-  /** Answers whether another program would get it now (chapter 02: "copied" only when it is true); null: that can't be told here. */
-  async put(paper: Paper): Promise<boolean | null> {
+  /** Answers whether another program would get it now (chapter 02: "copied" only when it is true). */
+  async put(paper: Paper): Promise<boolean> {
     this.next = paper;
     // a key that has waited is answered no more: then the program has to ask
     if (!document.execCommand("copy")) await this.asksFor("Copy");
@@ -90,7 +90,7 @@ export class Clipboard {
   }
 
   /** The browser itself has asked what to copy. */
-  async give(e: ClipboardEvent, paper: Paper): Promise<boolean | null> {
+  async give(e: ClipboardEvent, paper: Paper): Promise<boolean> {
     this.fill(e, paper);
     return this.holds(paper);
   }
@@ -103,11 +103,10 @@ export class Clipboard {
     if (clip) e.clipboardData?.setData(BLOCKS, this.mine);
   }
 
-  private async holds({ text }: Paper): Promise<boolean | null> {
+  private async holds({ text }: Paper): Promise<boolean> {
     await new Promise((r) => setTimeout(r)); // the system gets it when the event is over
-    const there = await this.core.clipboard(false);
-    const isThere = there === null ? null : withPlainEnds(there) === withPlainEnds(text);
-    if (isThere !== false) this.core.tell("Copied");
+    const isThere = withPlainEnds(await this.core.clipboard(false)) === withPlainEnds(text);
+    if (isThere) this.core.tell("Copied");
     return isThere;
   }
 
@@ -115,7 +114,7 @@ export class Clipboard {
   brought(e: ClipboardEvent): Pasted {
     if (!this.byMiddleButton) return { paper: this.paperOf(e, "Usual"), byMiddleButton: false };
     this.byMiddleButton = false;
-    return { paper: this.core.clipboard(true).then((text): Paper => ({ text: text ?? "", clip: null })), byMiddleButton: true };
+    return { paper: this.core.clipboard(true).then((text): Paper => ({ text, clip: null })), byMiddleButton: true };
   }
 
   private paperOf(e: ClipboardEvent, how: PasteAs): Paper | Promise<Paper> {

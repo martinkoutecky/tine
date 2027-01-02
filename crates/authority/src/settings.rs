@@ -5,8 +5,8 @@ use crate::errands::Noted;
 use crate::listeners::LONG;
 use crate::prepare::Waiting;
 use acts::{Cursor, Edited, News, Reason, Set, Step, Told, Who};
-use page::{Directory, NEW_SETTINGS, Setting, Settings};
-use rules::{Edit, Page};
+use page::{Directory, NEW_SETTINGS, Setting, Settings, hiding_anew};
+use rules::{Edit, Page, PageId, Pages, apply};
 use std::sync::Arc;
 use std::time::Duration;
 use store::{Debt, Errand, FilePath, Found, Held, Number, Sighting};
@@ -268,12 +268,48 @@ impl<W: Writer> Authority<W> {
     pub(crate) fn settings_are_as_the_file_says(&mut self) {
         let Some(settings) = self.settings_file.settings().filter(|s| *s != *self.settings) else { return };
         let is_named_the_same = settings.names_as(&self.settings);
+        let is_hidden_the_same = settings.quiet == self.settings.quiet;
         self.settings = Arc::new(settings);
         let news = News::Settings(Settings::clone(&self.settings).into());
         self.out.news.extend(self.senders.iter().map(|(sender, _)| (sender, news.clone())));
+        if !is_hidden_the_same {
+            self.hides_all_anew(None);
+        }
         if !is_named_the_same {
             self.names_all_anew();
         }
+    }
+
+    /// What the rows do not show is hidden, what they show again is not (P9), on this page or on all. No file changes by it. What
+    /// was done before can't be taken back any more: it knows the lines as they stood then.
+    pub(crate) fn hides_all_anew(&mut self, only: Option<PageId>) {
+        let pages = self.pages.iter().filter(|page| only.is_none_or(|only| page.id == only));
+        let pages: Vec<Arc<Page>> = pages.filter(|page| !self.unread.contains(&page.id)).cloned().collect();
+        let mut changed = vec![];
+        for old in pages {
+            let edit = hiding_anew(&old, &self.settings.quiet, &mut self.stamps);
+            if edit.0.is_empty() {
+                continue;
+            }
+            let mut all = Pages::default();
+            all.put(old.clone());
+            let page = apply(&all, &edit).get(old.id).expect("just put").clone();
+            let sheet = self.sheets.get_mut(&old.id);
+            // it says in the log what it said
+            if let Some(logged) = sheet.and_then(|s| s.logged.as_mut()).filter(|logged| Arc::ptr_eq(logged, &old)) {
+                *logged = page.clone();
+            }
+            changed.push(page.id);
+            self.pages.put(page);
+        }
+        if changed.is_empty() {
+            return;
+        }
+        self.revision += 1;
+        self.steps.forget_all();
+        self.tell_steps_gone();
+        let shown = self.senders.shown().into_iter().filter(|page| changed.contains(page)).collect::<Vec<_>>();
+        shown.into_iter().for_each(|page| self.tell_whole(page));
     }
 
     /// Names, days and folders mean something else now.

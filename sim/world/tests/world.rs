@@ -765,6 +765,40 @@ fn the_words_are_counted_by_their_exact_bytes() {
     });
 }
 
+/// Without a swap nobody can save what comes between the last look and the rename over it. Whoever could have seen it, or
+/// could have swapped, has lost it.
+#[test]
+fn what_comes_between_the_last_look_and_a_rename() {
+    let is_lost = |drive: fn() -> Settings, saved_at: u64, flushes: bool| {
+        let run = move |sim: &mut Sim| {
+            sim.env().set("/", |s| *s = drive());
+            sim.env().put("/g/a", "- old\n");
+            sim.env().put("/g/b", "- old\n- ours\n");
+            sim.program("tested", move |env| {
+                env.sleep(Duration::from_millis(10));
+                let file = env.open(p("/g/a"), Open::default()).unwrap();
+                env.read(&file, 0, &mut [0; 100]).unwrap();
+                if flushes {
+                    env.flush_folder(p("/g")).unwrap();
+                }
+                env.sleep(Duration::from_millis(10));
+                env.rename(p("/g/b"), p("/g/a"), Rename::Over).unwrap();
+            });
+            sim.other("editor", move |env| {
+                env.sleep(Duration::from_millis(saved_at));
+                env.edit("/g/a", |old| format!("{old}- theirs\n"));
+            });
+            sim.run()?;
+            sim.check(&[Place::plain("/g")], Duration::ZERO)
+        };
+        replay(&run, &[]).is_some()
+    };
+    assert!(!is_lost(Settings::exfat, 15, false));
+    assert!(is_lost(Settings::exfat, 5, false), "it was there to be seen");
+    assert!(is_lost(Settings::exfat, 15, true), "one has to look once more");
+    assert!(is_lost(Settings::ext4, 15, false), "here one swaps");
+}
+
 /// What one actor leaves of the page if nobody disturbs it. It may lose nothing.
 fn alone(before: &str, actor: impl Fn(&Env) -> std::io::Result<()> + 'static) -> String {
     let left = RefCell::new(String::new());

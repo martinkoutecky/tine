@@ -300,7 +300,8 @@ impl<'a> PrintBuilder<'a> {
         let is_above = |p: &Property| [PropertyName::TITLE, PropertyName::of("icon")].contains(&p.name);
         // whoever reads a website sees that it is published
         let is_told = |p: &Property| self.site.is_some() && p.name == PropertyName::PUBLIC;
-        let said = lines_of_page(page).into_iter().filter(|p| !p.name.is_bookkeeping() && !is_above(p) && !is_told(p));
+        let quiet = &self.graph.settings.quiet;
+        let said = lines_of_page(page).into_iter().filter(|p| !quiet.holds(&p.name) && !is_above(p) && !is_told(p));
         let (kind, links) = (page.kind(), &self.graph.settings.properties);
         let quoted = |id: &GivenId| Some(quotable(self.graph, id)?.plain().words);
         let value = |p: &Property| match self.site {

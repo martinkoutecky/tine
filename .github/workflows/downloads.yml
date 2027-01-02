@@ -36,9 +36,9 @@ jobs:
         if: runner.os == 'Linux'
         run: sudo apt-get update -qq && sudo apt-get install -y -qq libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev patchelf rpm file desktop-file-utils > /dev/null
       - name: build and pack
-        env: { TINE_BUILD: "${{ vars.TINE_BUILD }}" }
-        run: |
-          [ -n "$TINE_BUILD" ] || unset TINE_BUILD
+        run: |  # the version says which commit it is, so that a report names it
+          of=$(git log -1 --format=%B | sed -n 's/^Copy of \(........\).*/\1/p'); v=$(sed -n '/workspace.package/,$ s/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)
+          [ -z "$of" ] || export TINE_BUILD="$v+$of"; echo "building ${TINE_BUILD:-$v}"
           node tools/clean/build.ts --packages ${{ matrix.more }}
       - name: gather
         run: |
@@ -129,7 +129,10 @@ jobs:
           mkdir disk; ditto "$app" "disk/Tine Next.app"; ln -s /Applications disk/Applications
           dmg="out/$name.dmg"; hdiutil create -volname "Tine Next" -srcfolder disk -fs HFS+ -format UDZO -ov "$dmg"
           codesign --timestamp --keychain "$keychain" --sign "$APPLE_SIGNING_IDENTITY" "$dmg"; notarise "$dmg"; xcrun stapler staple "$dmg"; chmod 644 "$dmg"
+      - uses: actions/upload-artifact@v4
+        with: { name: macos-universal, path: out, if-no-files-found: error, retention-days: 14 }
       - name: as somebody who downloads it
+        timeout-minutes: 8
         env: { APPLE_TEAM_ID: "${{ secrets.APPLE_TEAM_ID }}" }
         run: |
           set -euo pipefail
@@ -138,10 +141,12 @@ jobs:
           codesign --verify --deep --strict --verbose=2 "$app"; codesign -dv --verbose=4 "$app" 2> said.txt; grep -F 'Authority=Developer ID Application:' said.txt > /dev/null; grep -Fq "TeamIdentifier=$APPLE_TEAM_ID" said.txt
           xcrun stapler validate "$app"; spctl --assess --type execute --verbose=2 "$app"; lipo -archs "$app/Contents/MacOS/"*
           ditto "$app" "/Applications/Tine Next.app"; hdiutil detach mount
-          "/Applications/Tine Next.app/Contents/MacOS/"* --version
-          open "/Applications/Tine Next.app"; sleep 25; screencapture -x out-picture.png || true; pgrep -f '^/Applications/Tine Next.app/Contents/MacOS/'
-      - uses: actions/upload-artifact@v4
-        with: { name: macos-universal, path: out, if-no-files-found: error, retention-days: 14 }
+          # as downloaded: macOS asks once whether to open it, and nobody is here to answer; the picture shows what it says
+          xattr -w com.apple.quarantine "0083;00000000;Safari;" "/Applications/Tine Next.app"; (open "/Applications/Tine Next.app" &) ; sleep 20; screencapture -x asked.png || true
+          # and as after his yes
+          pkill -f '/Applications/Tine Next.app' || true; pkill CoreServicesUIAgent || true; xattr -dr com.apple.quarantine "/Applications/Tine Next.app"
+          perl -e 'alarm 60; exec @ARGV' "/Applications/Tine Next.app/Contents/MacOS/$(plutil -extract CFBundleExecutable raw "/Applications/Tine Next.app/Contents/Info.plist")" --version
+          (open "/Applications/Tine Next.app" &); sleep 30; screencapture -x opened.png || true; pgrep -f '^/Applications/Tine Next.app/Contents/MacOS/'
       - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
-        with: { name: mac-picture, path: out-picture.png, if-no-files-found: ignore, retention-days: 5 }
+        with: { name: mac-picture, path: '*.png', if-no-files-found: ignore, retention-days: 5 }

@@ -2,7 +2,7 @@ use crate::dates::dates;
 use crate::head;
 use crate::html::Ground;
 use crate::record::{Clock, clocks, open_last};
-use crate::{GivenId, Kind, Mark, MarkKind, OwnLine, PropertyName, Slot, SlotKind, State, paint, slots, words};
+use crate::{GivenId, Kind, Mark, MarkKind, OwnLine, PropertyName, Quiet, Slot, SlotKind, State, paint, slots, words};
 use lsdoc::Thing;
 use lsdoc::ast::{self, Span};
 use rules::{Block, Page};
@@ -321,13 +321,13 @@ impl Meaning {
 
     /// Where one sees its end, and the next letter breaks nothing: before the last hidden lines, and where an Org drawer ends it
     /// behind the last property seen there, as with a letter behind `:END:` it would be no drawer any more.
-    pub fn end_seen(&self, text: &str) -> usize {
-        let hidden = self.hidden(text);
+    pub fn end_seen(&self, text: &str, quiet: &Quiet) -> usize {
+        let hidden = self.hidden_with(text, |p| quiet.holds(&p.name));
         let end = hidden.iter().rev().fold(text.len(), |end, part| if part.end == end { part.start } else { end });
         let drawer = self.drawers.iter().filter(|d| d.closes().is_some()).map(|d| &d.lines);
         let seen = drawer.into_iter().find(|d| d.end == end).and_then(|d| {
             let lines = self.properties.iter().filter(|p| d.start <= p.line.start && p.line.end <= d.end);
-            lines.filter(|p| !p.name.is_bookkeeping()).map(|p| p.line.end).max()
+            lines.filter(|p| !quiet.holds(&p.name)).map(|p| p.line.end).max()
         });
         seen.unwrap_or(end)
     }
@@ -510,9 +510,6 @@ pub(crate) fn code_ranges(source: &str, kind: Kind) -> Vec<Range<usize>> {
     };
     blocks.into_iter().filter_map(code).collect()
 }
-
-/// A text without any of these, in small letters, has no hidden line: for those who look through all texts.
-pub const SIGNS_OF_HIDDEN: [&str; 5] = ["::", ":logbook:", ":properties:", "#+", "---\n"];
 
 /// The text a user sees: without the hidden lines.
 pub fn visible(block: &Block, kind: Kind) -> String {

@@ -1,6 +1,6 @@
 // Renders one frozen print snapshot in the hidden print window (`index.html?print={ticket}`), always in light theme
 // on white paper, awaits KaTeX formulas, picture decoding, and fonts, then signals `print_ready` / `print_failed`.
-import { fileUrl, printData, printFailed, printReady, type PrintMargins, type PrintPayload } from "../channel";
+import { fileUrl, printData, printFailed, printOver, printReady, type PrintMargins, type PrintPayload } from "../channel";
 import "./formula.css";
 // what the core writes for paper has the names of these
 import "./queries.css";
@@ -102,6 +102,7 @@ export async function runPrintSheet(ticket: number): Promise<void> {
     await Promise.all([typesetFormulas(root), hydratePictures(root, payload.pictures)]);
     await Promise.race([document.fonts.ready.catch(() => undefined), settle(2000)]);
     fit(root, payload);
+    window.addEventListener("afterprint", () => void printOver(ticket));
     await printReady(ticket);
   } catch (e) {
     await printFailed(ticket, e instanceof Error ? e.message : String(e)).catch(() => undefined);

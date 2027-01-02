@@ -875,7 +875,10 @@ fn the_file_was_another_pages_before() {
     let versions = [(&before, false), (&ours, true), (&his, false)];
     let versions = versions.map(|(row, ours)| Version { row: row.clone(), ours, age: Duration::from_secs(9) });
     let (read, before, young) = (None, None, Duration::from_secs(600));
-    let taken = take_in(&Seen { page: &page, versions: &versions, new: &new, read, before, young }, &mut Stamps::of(2));
+    let taken = take_in(
+        &Seen { page: &page, versions: &versions, new: &new, read, before, young, quiet: page::Quiet::USUAL },
+        &mut Stamps::of(2),
+    );
     let mut pages = Pages::default();
     pages.put(Arc::new(page.clone()));
     let after = apply(&pages, &taken.edit);

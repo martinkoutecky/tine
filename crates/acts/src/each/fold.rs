@@ -48,7 +48,7 @@ impl Act for Fold {
         }
         if let Some(found) = hiding {
             let Some(found) = draft.find(self.page, found.id())? else { return Ok(()) };
-            let row = Spot { behind: end_of_row(found.block(), &found.page), ..found.spot(0) };
+            let row = Spot { behind: end_of_row(found.block(), &found.page, &draft.settings.quiet), ..found.spot(0) };
             draft.cursor = Some(Cursor::At(row));
         }
         Ok(())

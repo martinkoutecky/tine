@@ -202,8 +202,8 @@ class Window:
         self.js("true")
 
     def text(self, selector="body"):
-        """the text as shown (innerText); None if there is no such element"""
-        return self.js(f"document.querySelector({json.dumps(selector)})?.innerText ?? null")
+        """the text as shown (innerText); empty if there is no such element, or none yet"""
+        return self.js(f"document.querySelector({json.dumps(selector)})?.innerText ?? ''")
 
     def value(self, selector):
         """of an input or textarea"""

@@ -129,6 +129,8 @@ picture evening
 
 presses "Other1" "Cmd and a press on a link" cmd; picture link-in-a-tab
 presses "Paper1" "a press on a PDF"; sleep 4; picture pdf
+# the window stands at 60, its title bar and the tabs end at 140
+said="$(press "Width")"; if [[ "$said" =~ ^Width:\ [0-9.]+\ ([0-9]+) ]] && [ "${BASH_REMATCH[1]}" -gt 140 ]; then right "the PDF lies below its tab"; else bad "the PDF lies over its tab: $said"; fi
 keys 'keystroke "w" using command down'; sleep 1; picture after-pdf
 presses "Journals" "the way back to the journal"
 

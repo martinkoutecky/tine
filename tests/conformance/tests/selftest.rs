@@ -41,13 +41,14 @@ fn command_line_runner() {
 /// A check that a program doing nothing would pass checks nothing. These few may: they ask only that a command
 /// ends well (`doctor-clean` is so in `cases.json`) or that no file changes.
 #[test]
+#[cfg_attr(windows, ignore = "no script is a program there")]
 fn a_program_that_does_nothing_passes_next_to_nothing() {
     std::env::set_var("CONFORMANCE_TIMEOUT", "20");
     let dir = std::env::temp_dir().join(format!("tine-conf-silent-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let script = dir.join("tine");
     std::fs::write(&script, "#!/bin/sh\nexit 0\n").unwrap();
-    std::fs::set_permissions(&script, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    conformance::system::set_mode(&script, 0o755).unwrap();
     let mut report = Report::default();
     conformance::cli::run(&script, &mut report);
     std::fs::remove_dir_all(dir).unwrap();

@@ -92,8 +92,8 @@ fn prepare_refusals_and_atomic_pdf_commit() {
     let inside = root.join("graph/pages/evil.pdf");
     let tmp1 = windows.set_print_destination(prep.ticket, inside.clone()).unwrap();
     fs::write(&tmp1, b"%PDF-1.4 whole").unwrap();
-    let _ = windows.commit_pdf(prep.ticket);
-    let _ = fs::remove_file(&tmp1);
+    windows.commit_pdf(prep.ticket);
+    assert!(!tmp1.exists(), "what was in between goes");
     assert!(!inside.exists(), "PDF must never be written inside graph");
 
     // Destination outside the graph succeeds.
@@ -101,8 +101,8 @@ fn prepare_refusals_and_atomic_pdf_commit() {
     let dest = root.join("out/note.pdf");
     let tmp2 = windows.set_print_destination(prep2.ticket, dest.clone()).unwrap();
     fs::write(&tmp2, b"%PDF-1.4 whole").unwrap();
-    let _ = windows.commit_pdf(prep2.ticket);
-    let _ = fs::remove_file(&tmp2);
+    windows.commit_pdf(prep2.ticket);
+    assert!(!tmp2.exists());
     let saved = fs::read(&dest).expect("pdf committed outside graph");
     assert_eq!(saved, b"%PDF-1.4 whole");
 

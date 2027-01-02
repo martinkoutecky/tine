@@ -1,7 +1,7 @@
 //! A window has the dress of this device from its first moment, before its page is there (chapter 17): never bright in the dark.
 use doors::{Dress, Look, Theme};
 use tauri::webview::Color;
-use tauri::{AppHandle, WebviewWindowBuilder, Wry};
+use tauri::{AppHandle, Manager, WebviewWindowBuilder, Window, Wry};
 
 type Builder<'a> = WebviewWindowBuilder<'a, Wry, AppHandle>;
 
@@ -20,6 +20,15 @@ pub(crate) fn worn<'a>(app: &AppHandle, builder: Builder<'a>, dress: &Dress) -> 
 /// Runs in the page before anything of it is read.
 pub(crate) fn script(dress: &Dress) -> String {
     format!("{}wears({});", include_str!("wears.js"), dress.written())
+}
+
+/// What the window and its readers show first where they grow: anew when the look changes, or the system's.
+pub(crate) fn grounded(window: &Window, dress: &Dress) {
+    let ground = ground(window.app_handle(), dress);
+    let _ = window.set_background_color(ground); // the edge that no picture of the page covers yet
+    for view in window.webviews().iter().filter(|view| !view.label().starts_with(crate::player::PREFIX)) {
+        let _ = view.set_background_color(ground);
+    }
 }
 
 /// What is seen until the page paints. `None`: how dark the system is can't be known here.
@@ -90,10 +99,11 @@ fn system_is_dark(app: &AppHandle) -> Option<bool> {
 }
 #[cfg(not(target_os = "linux"))]
 fn system_is_dark(_: &AppHandle) -> Option<bool> {
-    None
+    dark_light::detect().ok().map(|mode| mode == dark_light::Mode::Dark)
 }
 
 /// The fonts of this device by their names, and whether each letter of one is as wide as every other.
+#[cfg(target_os = "linux")]
 #[tauri::command]
 pub(crate) async fn fonts(app: AppHandle) -> Vec<(String, bool)> {
     let (tell, told) = std::sync::mpsc::channel();
@@ -112,15 +122,34 @@ fn installed() -> Vec<(String, bool)> {
     fonts.sort_by_key(|(name, _)| name.to_lowercase());
     fonts
 }
-/// Not known here: the settings then offer none.
+#[cfg(not(target_os = "linux"))]
+#[tauri::command]
+pub(crate) async fn fonts() -> Vec<(String, bool)> {
+    tauri::async_runtime::spawn_blocking(installed).await.unwrap_or_default()
+}
+/// It opens every font there is: never on the main thread.
 #[cfg(not(target_os = "linux"))]
 fn installed() -> Vec<(String, bool)> {
-    vec![]
+    let mut all = fontdb::Database::new();
+    all.load_system_fonts();
+    // the first name is the English one, which a style sheet knows in every language; a Mac hides those with a point
+    let named = all.faces().filter_map(|face| Some((face.families.first()?.0.clone(), face.monospaced)));
+    let mut fonts: Vec<_> = named.filter(|(name, _)| !name.starts_with('.')).collect();
+    fonts.sort_by_cached_key(|(name, _)| name.to_lowercase());
+    fonts.dedup_by(|one, before| one.0 == before.0);
+    fonts
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(not(target_os = "linux"))]
+    #[test]
+    fn the_settings_have_fonts_to_offer() {
+        let fonts = installed();
+        assert!(fonts.iter().any(|(_, is_even)| *is_even) && fonts.iter().any(|(_, is_even)| !is_even), "{fonts:?}");
+    }
 
     #[test]
     fn each_theme_has_its_two_grounds() {

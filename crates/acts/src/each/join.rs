@@ -3,7 +3,7 @@ use crate::draft::{Done, Draft, Stop};
 use crate::found::Found;
 use crate::own_lines::stay_of;
 use crate::{Cursor, Reason, Told};
-use page::{GivenId, Meaning, OwnLine, Property, PropertyName, is_in_quote, room_for, set_property, visible};
+use page::{GivenId, Meaning, OwnLine, Property, PropertyName, Quiet, is_in_quote, room_for, set_property};
 use rules::{BlockId, Change, PageId, Place, Spot};
 use serde::{Deserialize, Serialize};
 use std::ops::Range;
@@ -41,7 +41,7 @@ impl Act for Join {
         if draft.is_root(&lower) {
             return Err(Stop::Refused(Reason::NothingAbove));
         }
-        joined(draft, &Half::of(&upper), &Half::of(&lower), false)
+        joined(draft, &Half::of(&upper, &draft.settings.quiet), &Half::of(&lower, &draft.settings.quiet), false)
     }
 }
 
@@ -69,7 +69,7 @@ impl Act for JoinLines {
             else {
                 return Ok(());
             };
-            joined(draft, &Half::of(&first), &Half::of(&other), true)?;
+            joined(draft, &Half::of(&first, &draft.settings.quiet), &Half::of(&other, &draft.settings.quiet), true)?;
         }
         if let Cursor::Selects { .. } = draft.wish.given.cursor {
             draft.cursor = Some(Cursor::Selects { page: first.page.id, blocks: vec![first.id()] });
@@ -88,9 +88,9 @@ struct Half<'a> {
 }
 
 impl<'a> Half<'a> {
-    fn of(found: &'a Found) -> Self {
+    fn of(found: &'a Found, quiet: &Quiet) -> Self {
         let (text, said) = (found.block().text(), found.meaning());
-        let seen = visible(found.block(), found.kind());
+        let seen = found.seen(quiet);
         // signs that begin code and have no end yet are nothing, but what is written behind them is words
         let is_only_signs = ["```", "~~~"].contains(&seen.trim());
         let is_all = |c: &page::Code| text[c.lines.clone()].trim() == seen.trim();
@@ -147,7 +147,7 @@ fn joined(draft: &mut Draft, upper: &Half, lower: &Half, as_line: bool) -> Done 
     // the record first: a place for an empty one is hard to find once there are words below it
     take_records(draft, lower, upper.found, false)?;
     let Some(now) = draft.find(upper.found.page.id, upper.found.id())? else { return Ok(()) };
-    let upper = &Half::of(&now);
+    let upper = &Half::of(&now, &draft.settings.quiet);
     let end = upper.found.spot(upper.end_of_words());
     if !lower.is_empty {
         clashes(upper, lower)?;
@@ -283,7 +283,7 @@ fn take_dates(draft: &mut Draft, upper: &Half, lower: &Half) -> Done {
                 // words alone go behind the others
                 let Some(now) = draft.find(upper.found.page.id, upper.found.id())? else { return Ok(()) };
                 let mut weave = Weave::into(&now);
-                let at = Half::of(&now).end_of_words();
+                let at = Half::of(&now, &draft.settings.quiet).end_of_words();
                 weave.at(at, Piece::New("\n"));
                 parts.into_iter().for_each(|p| weave.at(at, Piece::From(lower.found, p)));
                 weave.make(draft);

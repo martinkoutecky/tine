@@ -84,6 +84,8 @@ pub enum PrintOutcome {
     Printed,
     Saved,
     Cancelled,
+    /// The system's window in which he was asked has gone, and the system doesn't say what he chose.
+    NotTold,
     /// The PDF is made, but may not or can't be written where he said.
     NotThere,
     Failed(String),
@@ -126,6 +128,15 @@ struct PrintJob {
     payload: PrintPayload,
     destination: Option<PathBuf>,
     temp_pdf: Option<PathBuf>,
+}
+
+/// The file in between goes with its job, however that has ended.
+impl Drop for PrintJob {
+    fn drop(&mut self) {
+        if let Some(file) = &self.temp_pdf {
+            let _ = outside::remove_printed(file);
+        }
+    }
 }
 
 struct AskGuard<'a> {
@@ -267,8 +278,8 @@ impl Windows {
         Ok(tmp)
     }
 
-    pub fn cancel_print(&self, ticket: u32) -> Option<PathBuf> {
-        self.prints().jobs.remove(&ticket).and_then(|j| j.temp_pdf)
+    pub fn cancel_print(&self, ticket: u32) {
+        self.prints().jobs.remove(&ticket);
     }
 
     pub fn print_payload(&self, ticket: u32) -> Option<PrintPayload> {
@@ -285,16 +296,12 @@ impl Windows {
         self.prints().jobs.get(&ticket).map(|job| (job.window.clone(), job.payload.margins, job.temp_pdf.clone()))
     }
 
-    /// What the web view has written goes to where he said, and his window hears of it. Gives back the file in between, for the
-    /// app to take away.
-    pub fn commit_pdf(&self, ticket: u32) -> Option<PathBuf> {
-        let job = self.prints().jobs.remove(&ticket)?;
-        let (tmp, dest) = match (job.temp_pdf, job.destination) {
+    /// What the web view has written goes to where he said, and his window hears of it.
+    pub fn commit_pdf(&self, ticket: u32) {
+        let Some(mut job) = self.prints().jobs.remove(&ticket) else { return };
+        let (tmp, dest) = match (job.temp_pdf.clone(), job.destination.take()) {
             (Some(tmp), Some(dest)) => (tmp, dest),
-            (tmp, _) => {
-                self.notify_print(&job.window, ticket, PrintOutcome::Failed(String::new()));
-                return tmp;
-            }
+            _ => return self.notify_print(&job.window, ticket, PrintOutcome::Failed(String::new())),
         };
         let outcome = match read_temp(&tmp) {
             Ok(raw) if raw.starts_with(b"%PDF-") => match outside::save_as(&self.drawers, &dest, &raw[..]) {
@@ -305,14 +312,12 @@ impl Windows {
             Err(e) => PrintOutcome::Failed(e.to_string()),
         };
         self.notify_print(&job.window, ticket, outcome);
-        Some(tmp)
     }
 
-    /// Finishes a print job once, notifies the originating window, and returns any temp path to clean up.
-    pub fn finish_print(&self, ticket: u32, outcome: PrintOutcome) -> Option<PathBuf> {
-        let job = self.prints().jobs.remove(&ticket)?;
+    /// Finishes a print job once, and notifies the originating window.
+    pub fn finish_print(&self, ticket: u32, outcome: PrintOutcome) {
+        let Some(job) = self.prints().jobs.remove(&ticket) else { return };
         self.notify_print(&job.window, ticket, outcome);
-        job.temp_pdf
     }
 
     fn notify_print(&self, window_name: &str, ticket: u32, outcome: PrintOutcome) {

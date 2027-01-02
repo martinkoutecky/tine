@@ -132,7 +132,7 @@ fn all_that_is_there_and_nothing_twice() {
         "?? .DS_Store\n?? .syncthing.a.tmp\n?? logseq/.recycle/1\n?? logseq/.tine-tmp/1\n?? nested/\n?? pages/A.md~\n",
     );
     let tree = r.git(&["ls-tree", "HEAD", "run.sh", "link"]);
-    assert!(tree.contains("120000 blob") && tree.contains("100755 blob"), "{tree}");
+    assert!(tree.contains("120000 blob") && (cfg!(windows) || tree.contains("100755 blob")), "{tree}");
 
     fs::remove_file(r.graph.join("link")).unwrap();
     fs::remove_file(r.graph.join("run.sh")).unwrap();

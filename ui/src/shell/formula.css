@@ -6,7 +6,8 @@
 .formula { display: inline-block; max-width: 100%; }
 .math:of(text).display .formula { display: block; }
 /* the room under it is the scroll bar's, which may lie over what it scrolls */
-.formula.wide { overflow-y: hidden; padding: 0.1em 0 0.6em; scrollbar-width: thin; }
+.formula.wide { overflow-y: hidden; padding: 0.1em 0 0.6em; }
+@supports not (app-region: drag) { .formula.wide { scrollbar-width: thin; } } /* where look.css draws the bars, this would bring the arrows back */
 .formula .katex-display { margin: 1.7em 0 1.26em; }
 .formula .katex-display > .katex { white-space: normal; }
 /* numbers that count the equations of one screenful would change as one scrolls; a `\tag` stays */

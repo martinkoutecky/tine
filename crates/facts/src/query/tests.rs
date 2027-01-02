@@ -29,7 +29,7 @@ fn graph() -> Snapshot {
     let (mut pages, mut stamps) = (Pages::default(), Stamps::of(1));
     for (path, text) in NOTES {
         let kind = Kind::of(path).unwrap();
-        let row = page::on_page(&read(text.as_bytes(), kind, &mut stamps).row, kind);
+        let row = page::on_page(&read(text.as_bytes(), kind, &mut stamps).row, kind, page::Quiet::USUAL);
         let page = Page::of(PageId(stamps.one()), directory.name_of_file(path), path, row);
         directory.read(&page, card_of(&page));
         pages.put(Arc::new(page));

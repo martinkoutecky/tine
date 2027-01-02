@@ -1,0 +1,3 @@
+#!/bin/bash
+# stands for the compiler of the program's picture and version
+while [ $# -gt 0 ]; do case "$1" in [-/]fo|[-/]FO) : > "$2"; shift;; [-/]fo*|[-/]FO*) : > "${1#?[fF][oO]}";; esac; shift; done

@@ -66,7 +66,7 @@ fn opened(window: Webview, windows: Own, stream: Channel<ToWindow>) -> Result<Op
         messages.into_iter().try_for_each(|message| match message {
             ToWindow::YourLast { request, .. } => asks_for_the_last(&window, request, &stream),
             ToWindow::Device(device) => {
-                let _ = window.set_background_color(looks::ground(window.app_handle(), &device.dress)); // what a window that grows shows first
+                looks::grounded(&window.window(), &device.dress);
                 stream.send(ToWindow::Device(device))
             }
             message => stream.send(message),
@@ -367,10 +367,10 @@ async fn bring(window: Webview, windows: Own, request: Request<'_>) -> Result<Op
     brought.await.map_err(|e| e.to_string())?
 }
 
-/// What another program would get that pastes now; `selected`: with the middle button, on Linux. `None`: that can't be told here.
+/// What another program would get that pastes now; `selected`: with the middle button, on Linux. Nothing, if it can't be reached.
 #[cfg(target_os = "linux")]
 #[tauri::command]
-async fn clipboard(app: AppHandle, selected: bool) -> Option<String> {
+async fn clipboard(app: AppHandle, selected: bool) -> Result<String, ()> {
     let (tell, hear) = std::sync::mpsc::channel();
     let ask = move || {
         let which = if selected { gtk::gdk::SELECTION_PRIMARY } else { gtk::gdk::SELECTION_CLIPBOARD };
@@ -378,13 +378,14 @@ async fn clipboard(app: AppHandle, selected: bool) -> Option<String> {
             let _ = tell.send(text.unwrap_or_default().to_owned());
         });
     };
-    app.run_on_main_thread(ask).ok()?;
-    tauri::async_runtime::spawn_blocking(move || hear.recv_timeout(ANOTHER_PROGRAM).unwrap_or_default()).await.ok()
+    app.run_on_main_thread(ask).map_err(drop)?;
+    let text = tauri::async_runtime::spawn_blocking(move || hear.recv_timeout(ANOTHER_PROGRAM).unwrap_or_default());
+    text.await.map_err(drop)
 }
 #[cfg(not(target_os = "linux"))]
 #[tauri::command]
-async fn clipboard(_selected: bool) -> Option<String> {
-    None
+fn clipboard(selected: bool) -> String {
+    (!selected).then(desk::clipboard::text).flatten().unwrap_or_default()
 }
 
 /// Why a paste has brought nothing; the words are those of `Lacks` in `ui/src/channel`.
@@ -407,10 +408,11 @@ async fn clipboard_lacks(app: AppHandle) -> &'static str {
         _ => "NoAnswer",
     }
 }
+/// Never "Empty": the system keeps what was copied when its program has gone, so nothing has to come back.
 #[cfg(not(target_os = "linux"))]
 #[tauri::command]
-async fn clipboard_lacks() -> &'static str {
-    "Unusable"
+fn clipboard_lacks() -> &'static str {
+    desk::clipboard::text().map_or("NoAnswer", |_| "Unusable")
 }
 
 /// A picture of the graph goes onto the clipboard, by its way from the graph's folder. `false`: it can't be had, or not here.
@@ -426,9 +428,15 @@ async fn copy_picture(app: AppHandle, windows: Own, file: String) -> Result<bool
     let is_put = tauri::async_runtime::spawn_blocking(move || hear.recv_timeout(ANOTHER_PROGRAM).unwrap_or(false));
     Ok(is_put.await.unwrap_or(false))
 }
-#[cfg(not(target_os = "linux"))]
+#[cfg(target_os = "macos")]
 #[tauri::command]
-async fn copy_picture(_file: String) -> bool {
+fn copy_picture(windows: Own, file: String) -> bool {
+    windows.picture(&file).is_some_and(|(path, _)| desk::clipboard::puts_picture(&path))
+}
+/// There the page does it (`drawnOnClipboard` in ui/src/channel).
+#[cfg(windows)]
+#[tauri::command]
+fn copy_picture(_file: String) -> bool {
     false
 }
 
@@ -479,14 +487,31 @@ fn asks(window: Webview, what: String) -> Result<(), String> {
     if !["Copy", "Paste", "PasteAsPlainText"].contains(&&*what) {
         return Err(what);
     }
+    let own = window.clone();
+    let done = move || own.eval("window.dispatchEvent(new Event('asked'))");
+    #[cfg(not(target_os = "linux"))]
+    let what = match &*what {
+        "Copy" => desk::Edit::Copy,
+        "Paste" => desk::Edit::Paste,
+        _ => desk::Edit::PasteAsPlainText,
+    };
+    #[cfg(windows)]
+    let asked = window.with_webview(move |view| {
+        let when_answered = done.clone();
+        if desk::view::edits(&view.controller(), what, move || drop(when_answered())).is_err() {
+            let _ = done();
+        }
+    });
     #[cfg(target_os = "linux")]
     let asked = window.with_webview(move |view| {
         use webkit2gtk::WebViewExt;
         view.inner().execute_editing_command(&what);
     });
-    #[cfg(not(target_os = "linux"))]
-    let asked = window.eval(format!("document.execCommand('{what}')"));
-    asked.and_then(|()| window.eval("window.dispatchEvent(new Event('asked'))")).map_err(|e| e.to_string())
+    #[cfg(target_os = "macos")]
+    let asked = window.with_webview(move |view| desk::view::edits(view.inner(), what));
+    #[cfg(not(windows))]
+    let asked = asked.and_then(|()| done());
+    asked.map_err(|e| e.to_string())
 }
 
 const FAILS_ONCE: &str = "if (!sessionStorage.failed) { sessionStorage.failed = 1; document.getElementById = () => { throw Error('TINE_TEST_WHITE'); }; }";
@@ -545,9 +570,16 @@ fn made(builder: WebviewWindowBuilder<'_, tauri::Wry, AppHandle>) -> tauri::Resu
     // `TINE_TEST_FALLS=1`: the core of a window falls when a test has asked for it there.
     let may_fall = cfg!(debug_assertions) && std::env::var_os("TINE_TEST_FALLS").is_some();
     let builder = if may_fall { builder.initialization_script(FALLS) } else { builder };
+    // The page begins below the title bar. By Tauri's default it lies under the bar too, and only WebKit moves what is drawn in it
+    // down: a PDF reader or a film, which is placed by the page's own measures, lay too high by the bar's height.
+    #[cfg(target_os = "macos")]
+    let builder = builder.title_bar_style(tauri::TitleBarStyle::Transparent);
     let window = builder.build()?;
     #[cfg(target_os = "macos")]
-    mac::pages_hear_keys_first();
+    {
+        mac::pages_hear_keys_first();
+        window.run_on_main_thread(mac::title_bars_look_as_usual)?;
+    }
     let webview = window.as_ref();
     sizes(webview);
     compose_in_the_page(webview)?;
@@ -979,6 +1011,9 @@ pub(crate) fn stays_for_the_copied(app: &AppHandle) {
 
 fn on_event(app: &AppHandle, all: &Graphs, views: &Views, event: RunEvent) {
     match event {
+        RunEvent::WindowEvent { ref label, event: WindowEvent::Destroyed, .. } if print::is_print_window(label) => {
+            print::is_closed(app, label);
+        }
         RunEvent::WindowEvent { ref label, .. } if print::is_print_window(label) || plugins::is_one(label) => {}
         RunEvent::WindowEvent { label, event: WindowEvent::CloseRequested { api, .. }, .. } => {
             if ask::is_one(&label) {
@@ -1010,6 +1045,11 @@ fn on_event(app: &AppHandle, all: &Graphs, views: &Views, event: RunEvent) {
             let size = all.size();
             if let Some(windows) = all.of(&label) {
                 windows.dropped(&label, (position.x / size, position.y / size), files.collect());
+            }
+        }
+        RunEvent::WindowEvent { label, event: WindowEvent::ThemeChanged(_), .. } => {
+            if let Some(window) = app.get_window(&label) {
+                looks::grounded(&window, &all.dress());
             }
         }
         RunEvent::WindowEvent { label, event: WindowEvent::Focused(true), .. } => all.focused(&label),
@@ -1109,6 +1149,7 @@ fn main() -> ExitCode {
             opened,
             print::print_data,
             print::print_failed,
+            print::print_over,
             print::print_ready,
             link_to,
             print::print_start,
@@ -1117,6 +1158,7 @@ fn main() -> ExitCode {
             publish::to_publish,
             said,
             take,
+            views::page_has_keyboard,
             views::reader_events,
             stream::media_route,
             player::player_open,

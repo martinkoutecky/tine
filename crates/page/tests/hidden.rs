@@ -57,7 +57,7 @@ fn hidden_lines_say_what_they_said() {
     let mut hides = 0;
     for (source, kind) in KEPT.iter().map(|(text, kind)| (text.as_bytes().to_vec(), *kind)).chain(of_files) {
         let row = read(&source, kind, &mut Stamps::of(1)).row;
-        for (was, now) in row.iter().zip(on_page(&row, kind)) {
+        for (was, now) in row.iter().zip(on_page(&row, kind, page::Quiet::USUAL)) {
             hides += usize::from(now.hides_any());
             assert_eq!(says(&now, kind), says(was, kind), "of {:?}", was.text());
             assert_eq!(opened(&now, kind, &mut Stamps::of(2)).text(), was.text());
@@ -71,7 +71,9 @@ fn hidden_lines_say_what_they_said() {
 fn what_is_written_beside_them_takes_nothing_from_them() {
     for (source, kind) in KEPT {
         let row = read(source.as_bytes(), kind, &mut Stamps::of(1)).row;
-        for (i, (was, now)) in row.iter().zip(on_page(&row, kind)).enumerate().filter(|(_, (_, now))| now.hides_any()) {
+        for (i, (was, now)) in
+            row.iter().zip(on_page(&row, kind, page::Quiet::USUAL)).enumerate().filter(|(_, (_, now))| now.hides_any())
+        {
             let kept = |block: &Block| {
                 let said = meaning(block, kind);
                 let all = said.property_lines().iter().filter(|p| p.name.is_bookkeeping());
@@ -105,7 +107,7 @@ fn what_is_written_beside_them_takes_nothing_from_them() {
 
 fn page_of(source: &str) -> Page {
     let found = read(source.as_bytes(), Kind::Markdown, &mut Stamps::of(1));
-    Page::of(PAGE, "a".into(), "pages/a.md", on_page(&found.row, Kind::Markdown))
+    Page::of(PAGE, "a".into(), "pages/a.md", on_page(&found.row, Kind::Markdown, page::Quiet::USUAL))
 }
 
 /// Of a block that has no words any more its id still says which it is.

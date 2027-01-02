@@ -43,10 +43,13 @@ const COLOUR = new RegExp(
 /** What is drawn in a picture is black, as only its shape is used. */
 const INK = /%23(?!0{3,8}\b)[0-9a-f]{3,8}\b/i;
 const SIZE = /\b(font|font-size|border-(?:[\w-]+-)?radius)\s*:[^;{}]*?(?<![\w.])(?!0[a-z]*(?![\w.]))[\d.]+(px|rem)\b[^;{}]*/g;
-/** A size that has no name, with its line. */
+/** Letters of no size end the process of the page, where WebKit takes them from Droid Sans Fallback: any Chinese page on a
+ *  Debian with no other font for it. What is not to be seen gets tiny letters and a clear colour. */
+const NO_LETTERS = /(?<![\w-])font-size\s*:\s*0(?![\d.])[a-z%]*/g;
+/** A size that has no name, or of nothing, with its line. */
 function* sizesIn(css: string): Generator<{ readonly line: number; readonly what: string }> {
   const bare = css.replace(/\/\*[^]*?\*\//g, (left) => left.replace(/[^\n]/g, " "));
-  for (const m of bare.matchAll(SIZE)) yield { line: bare.slice(0, m.index).split("\n").length, what: m[0].slice(0, 70) };
+  for (const m of [...bare.matchAll(SIZE), ...bare.matchAll(NO_LETTERS)]) yield { line: bare.slice(0, m.index).split("\n").length, what: m[0].slice(0, 70) };
 }
 /** The first colour in the declarations of a text of styles, with its line. */
 function* coloursIn(css: string): Generator<{ readonly line: number; readonly what: string }> {

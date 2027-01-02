@@ -280,7 +280,12 @@ impl Copied {
     fn of(text: &str, stamps: &mut Stamps) -> Self {
         let row = read(text.as_bytes(), Kind::Markdown, stamps).row;
         let mut pages = Pages::default();
-        pages.put(Arc::new(Page::of(PAGE, "copy".to_owned(), Kind::Markdown, on_page(&row, Kind::Markdown))));
+        pages.put(Arc::new(Page::of(
+            PAGE,
+            "copy".to_owned(),
+            Kind::Markdown,
+            on_page(&row, Kind::Markdown, page::Quiet::USUAL),
+        )));
         Copied { pages, stamps: stamps.clone() }
     }
     fn shown(&self) -> String {

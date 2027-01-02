@@ -390,6 +390,7 @@ window.addEventListener("resize", () => {
 // only doesn't look so (pdf.css).
 const hasKeyboard = (has: boolean) => (): void => void document.documentElement.classList.toggle("elsewhere", !has);
 window.addEventListener("focus", hasKeyboard(true));
+window.addEventListener("focus", () => send("Focused"));
 window.addEventListener("blur", hasKeyboard(false));
 window.addEventListener("blur", hideContextMenu);
 hasKeyboard(document.hasFocus())();
@@ -424,3 +425,4 @@ function handleMessage(msg: ToReader): void {
 }
 
 const send = connectReader(handleMessage);
+if (document.hasFocus()) send("Focused");

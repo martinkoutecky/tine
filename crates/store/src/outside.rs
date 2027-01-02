@@ -327,6 +327,15 @@ pub fn remove_socket(socket: &Path) -> Result<()> {
     system.remove(socket)
 }
 
+/// A page that the web view has written, on its way out of `socket_folder`. Refuses whatever has another name.
+pub fn remove_printed(file: &Path) -> Result<()> {
+    let name = file.file_name().and_then(|name| name.to_str()).unwrap_or_default();
+    if !name.starts_with("print-") || !name.ends_with(".pdf") {
+        return Err(ErrorKind::InvalidInput.into());
+    }
+    Machine::default().remove(file)
+}
+
 /// This thread and those it starts wait behind the others for the processor: for long work that nobody's keys may feel.
 pub fn steps_back() {
     crate::machine::step_back();

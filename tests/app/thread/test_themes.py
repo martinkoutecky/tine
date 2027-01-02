@@ -1,4 +1,5 @@
 """The looks of this device: themes, accent; at once in every window, after a start too, and from the first picture (chapter 17)."""
+import subprocess
 import time
 
 import pytest
@@ -108,6 +109,49 @@ def test_a_window_is_never_bright_in_the_dark(apps, colours):
     other = app.new_window(opens)
     app.wait(lambda: rows(other) == ["one"], "the second window")
     assert len(film) > 40 and max(film) < 5, film
+
+
+def system(app, dark):
+    """says what the portal of a desktop says to every program when he switches it"""
+    subprocess.run(["/usr/bin/gdbus", "emit", "--session", "--object-path", "/org/freedesktop/portal/desktop", "--signal",
+                    "org.freedesktop.portal.Settings.SettingChanged", "'org.freedesktop.appearance'", "'color-scheme'", f"<uint32 {1 if dark else 2}>"],
+                   env=app.env, check=True)
+
+
+def test_the_system_turns_dark_while_he_writes(apps):
+    """every window and reader at once, no letter is lost, and a window that grows then is dark at its new edge too"""
+    app, _ = open_graph(apps, {JOURNAL: "- before\n- see ![a.pdf](../assets/a.pdf)\n"}, {"assets/a.pdf": make_pdf(["some words"])})
+    w = app.main
+    end_of(w, "before")
+    film = []
+    for at, letter in enumerate("abcdefghijklmnopqrst"):
+        if at == 5:
+            system(app, True)
+        app.press(letter)
+        film.append(bright(app))
+    app.wait(lambda: bright(app) < 8, "all of it")
+    first = next((at for at, one in enumerate(film) if one < 30), len(film))
+    assert all(one < 30 for one in film[first:]), ("bright again", film)
+    app.wait(lambda: rows(w)[0] == "beforeabcdefghijklmnopqrst", "every letter")
+    window = app.screen.windows()[0]
+    app.screen.place(window, 0, 0, 600, 550)
+    app.settle()
+    # the page is busy and has no picture yet for the new edge
+    w.js("setTimeout(() => { const began = performance.now(); while (performance.now() - began < 1500); }, 200); 0")
+    time.sleep(0.5)
+    app.screen.place(window, 0, 0, 900, 800)
+    time.sleep(0.5)
+    assert bright(app) < 8, "the new edge"
+    in_text(w, "a.pdf")
+    reader = wait_pdf(app, 1)[0]
+    other = app.new_window(lambda: w.press("ctrl+n"))
+    dark = "matchMedia('(prefers-color-scheme: dark)').matches"
+    grounds = lambda: [one("[%s, getComputedStyle(document.body).backgroundColor]" % dark) for one in (w.js, other.js, reader.evaluate)]
+    seen = grounds()
+    assert [one[0] for one in seen] == [True] * 3, seen
+    system(app, False)
+    app.wait(lambda: [one[0] for one in grounds()] == [False] * 3, "bright again")
+    assert all(was[1] != now[1] for was, now in zip(seen, grounds())), (seen, grounds())
 
 
 def test_a_reader_of_pdfs_wears_it_too(apps):

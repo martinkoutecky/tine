@@ -6,7 +6,7 @@ use rules::{Block, BlockId, Stamp};
 fn enter(kind: Kind, said: &str) -> String {
     let (mut text, at) = (said.replace('|', ""), said.find('|').unwrap());
     let block = Block::new(BlockId(Stamp::new(9, 0)), 0, text.clone(), Stamp::new(9, 1));
-    match on_enter(&block, kind, at) {
+    match on_enter(&block, kind, at, page::Quiet::USUAL) {
         None => "splits".to_owned(),
         Some(OnEnter::Line(begins)) => {
             text.insert_str(at, &format!("\n{begins}|"));

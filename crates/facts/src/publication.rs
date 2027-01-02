@@ -254,7 +254,7 @@ fn view(graph: &Snapshot, chosen: &[&Arc<Page>], comments: bool) -> View {
     };
     let (mut directory, mut pages) = (Directory::new(&settings), Pages::default());
     for (page, name, file) in with_their_names(graph, chosen) {
-        let rows = rows(page, comments);
+        let rows = rows(page, comments, &settings.quiet);
         let page = Page::of(page.id, name, file, rows);
         directory.read(&page, card_of(&page));
         pages.put(Arc::new(page));
@@ -306,7 +306,7 @@ fn with_their_names<'a>(graph: &Snapshot, chosen: &[&'a Arc<Page>]) -> Vec<(&'a 
 
 /// Nothing of what was there once, and nothing that somebody wrote for himself. `comments`: those at the margin go along; else
 /// each goes with all that stands under it.
-fn rows(page: &Page, comments: bool) -> Vec<Arc<Block>> {
+fn rows(page: &Page, comments: bool, quiet: &page::Quiet) -> Vec<Arc<Block>> {
     let kind = page.kind();
     let mut under: Option<u16> = None;
     let mut rows: Vec<_> = page.with_head().filter(|block| block.is_here()).cloned().collect();
@@ -321,7 +321,7 @@ fn rows(page: &Page, comments: bool) -> Vec<Arc<Block>> {
         under.is_none()
     });
     for block in &mut rows {
-        if let Some(without) = without_remarks(block, kind) {
+        if let Some(without) = without_remarks(block, kind, quiet) {
             *block = Arc::new(without);
         }
     }

@@ -11,6 +11,8 @@ export interface ReaderHost {
   close(id: string): Promise<void>;
   /** `turn`: the count of these wishes, as one call can overtake another. */
   focus(id: string | null, turn: number): Promise<void>;
+  /** The page has the keyboard, and none of its readers. */
+  pageHasKeyboard(): Promise<void>;
   send(id: string, message: ToReader): Promise<void>;
   memory(id: string): Promise<number>;
 }
@@ -34,6 +36,7 @@ export const readerHost: ReaderHost = {
   uncover: (id, replace) => invoke<void>("reader_uncover", { id, replace: replace ?? null }),
   close: (id) => invoke<void>("reader_close", { id }),
   focus: (id, turn) => invoke<void>("reader_focus", { id, turn }),
+  pageHasKeyboard: () => invoke<void>("page_has_keyboard"),
   send: (id, message) => invoke<void>("reader_send", { id, message }),
   memory: (id) => invoke<number>("reader_memory", { id }).catch(() => 0),
 };

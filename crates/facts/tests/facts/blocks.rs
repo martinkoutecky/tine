@@ -1,7 +1,7 @@
 //! Words in the texts, and who links to a page (chapters 04 and 07).
 use crate::small::{Small, answers, clock, told};
 use facts::{Answer, Asked, AskedQuery, Found, Lists, OutlineOf, Question, Whole, answer, answer_and};
-use page::{Filters, Language};
+use page::{Filters, Language, Settings};
 use std::cell::RefCell;
 use std::collections::BTreeSet;
 use std::sync::atomic::Ordering::Relaxed;
@@ -36,6 +36,21 @@ const WORDS: &[(&str, &str)] = &[
     ("pages/Air.md", "- `dry` in code\n- 水の音\n  collapsed:: true"),
     ("journals/2026_12_10.md", "- Dry again\n  status:: Open"),
 ];
+
+/// Chapter 05: a property that is not to be shown is no word to be found, as bookkeeping is none; what it links to still says so.
+#[test]
+fn a_property_that_is_not_shown_is_no_word() {
+    let files = [("pages/a.md", "- calm sea\n  mood:: [[calm]] wind\n  place:: wind\n- x\n  mood:: wind")];
+    let found = |settings| {
+        let graph = Small::with(settings, &files);
+        (words(&graph, "wind").len(), words(&graph, "calm").len(), links_to(&graph, "calm").len())
+    };
+    assert_eq!(found(Settings::default()), (2, 1, 1));
+    let quiet = page::Quiet(vec!["mood".into()]);
+    assert_eq!(found(Settings { quiet: quiet.clone(), ..Settings::default() }), (1, 1, 1));
+    let hidden = Small::with(Settings { quiet, ..Settings::default() }, &[("pages/a.md", "- x\n  mood:: wind")]);
+    assert_eq!(words(&hidden, "wind"), Vec::<String>::new());
+}
 
 /// Chapter 03: one broken or odd piece spoils only itself; the page is still searched.
 #[test]

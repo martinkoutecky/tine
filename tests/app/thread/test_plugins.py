@@ -192,7 +192,7 @@ def test_who_has_much_to_hand_over_is_not_ended(apps):
     door.goes_on.set()
     door.say("honest", "through")
     heard = door.heard["honest"]
-    while heard[-1:] != [("line", "through")]:  # 25 MB take as long as the computer needs; that it goes on is what counts
+    while ("line", "through") not in heard[-5:]:  # 25 MB take as long as the computer needs; that it goes on is what counts
         before = len(heard)
         app.wait(lambda: len(heard) > before, f"after {before} lines more comes")
     assert [line.split()[0] for line in door.lines("honest")] == [str(n) for n in range(50000)] + ["through"]

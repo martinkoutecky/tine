@@ -226,11 +226,6 @@ function One(props: { readonly frame: Frame; readonly line: Line; readonly now: 
   );
 }
 
-/** The first sign of a file's name that stands for nothing. While one still writes, `<da` may become one. */
-function unknownSign(text: string, isWhole: boolean): string | undefined {
-  return text.replace(/<(name|date|time)>/g, "/").match(isWhole ? /<[^<>/]*>?|>/ : /<[^<>/]*>/)?.[0];
-}
-
 /** Choices that are chosen by what they look like. Their colours are in the styles, by `data-colours` and the hue. */
 function seenAs(wanted: Wanted, name: string): JSX.ButtonHTMLAttributes<HTMLButtonElement> & { readonly "data-colours"?: string } {
   if (!("device" in wanted)) return {};
@@ -275,9 +270,8 @@ function ControlOf(props: { readonly frame: Frame; readonly line: Line; readonly
     return <button class="switch" role="switch" aria-checked={line.isOn(props.now)} aria-labelledby={id} aria-describedby={`${id}-about`} onClick={() => props.want(line.to(!line.isOn(props.now)))} />;
   }
   if ("text" in line) {
-    const [unknown, setUnknown] = createSignal<string>();
-    const check = (text: string, isWhole: boolean): string | undefined => (line.hasSigns ? unknownSign(text, isWhole) : undefined);
-    const change = (text: string): void => void (setUnknown(check(text, true)) ?? props.want(line.to(text)));
+    const [wrong, setWrong] = createSignal<string>();
+    const change = (text: string): void => void (setWrong(line.wrong(text, true)) ?? props.want(line.to(text)));
     return (
       <div class="written">
         <TextField label={say(`setting.${line.name}`)}
@@ -286,13 +280,13 @@ function ControlOf(props: { readonly frame: Frame; readonly line: Line; readonly
           spellcheck={false}
           aria-labelledby={id}
           aria-describedby={`${id}-about ${id}-wrong`}
-          aria-invalid={unknown() !== undefined}
+          aria-invalid={wrong() !== undefined}
           value={line.text(props.now)}
-          onInput={(e) => setUnknown(check(e.currentTarget.value, false))}
+          onInput={(e) => setWrong(line.wrong(e.currentTarget.value, false))}
           onChange={(e) => change(e.currentTarget.value)}
         />
         <p class="wrong" id={`${id}-wrong`} role="status">
-          <When when={unknown()}>{(sign) => say("settings.unknownSign", { sign: sign() })}</When>
+          {wrong()}
         </p>
       </div>
     );

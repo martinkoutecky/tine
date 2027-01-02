@@ -31,6 +31,7 @@ pub struct Settings {
     pub references_fold_from: usize,
     pub references_levels: usize,
     pub properties: PropertyLinks,
+    pub quiet: Quiet,
     /// The day a week begins with in calendars, 0 for Monday to 6 for Sunday.
     pub first_weekday: u8,
     /// In order, without headings (07).
@@ -73,6 +74,19 @@ pub enum Publishing {
     All,
     /// This entry of the file makes no sense, so nobody knows what is hidden or private: nothing is published (13).
     Unclear(String),
+}
+
+/// The properties whose lines no row shows, also while one writes there: what programs keep for themselves, and these besides (P9).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct Quiet(pub Vec<PropertyName>);
+
+impl Quiet {
+    /// Of a graph whose settings name none.
+    pub const USUAL: &'static Quiet = &Quiet(Vec::new());
+
+    pub fn holds(&self, name: &PropertyName) -> bool {
+        name.is_bookkeeping() || self.0.contains(name)
+    }
 }
 
 /// Which properties lead to pages, by their names and by what stands in them (chapter 05).
@@ -125,6 +139,8 @@ pub enum Setting {
     FirstWeekday(u8),
     DatedWithToday(bool),
     DaysAhead(usize),
+    /// `:block-hidden-properties`.
+    Quiet(Quiet),
     /// Change just one entry under :shortcuts. None removes the entry.
     Shortcut {
         command: String,
@@ -190,6 +206,18 @@ impl Setting {
                 edn::with(config, "feature/disable-scheduled-and-deadline-query?", Some(word(!*yes)))?
             }
             Setting::DaysAhead(days) => edn::with(config, "scheduled/future-days", Some(&days.to_string()))?,
+            // Logseq knows them by keywords alone, which can't have every sign
+            Setting::Quiet(Quiet(names)) => {
+                let is_keyword = |name: &str| {
+                    name.chars().all(|c| c.is_alphanumeric() || "-./?!*+".contains(c)) && !name.starts_with(['/', '.'])
+                };
+                if !names.iter().all(|name| is_keyword(name.as_page())) {
+                    return None;
+                }
+                let names: Vec<String> = names.iter().map(|name| format!(":{}", name.as_page())).collect();
+                let set = (!names.is_empty()).then(|| format!("#{{{}}}", names.join(" ")));
+                edn::with(config, "block-hidden-properties", set.as_deref())?
+            }
             Setting::FirstWeekday(day) => edn::with(config, "start-of-week", Some(&day.to_string()))?,
             Setting::Shortcut { command, keys } => {
                 if !can_have_keys(command) {
@@ -224,7 +252,7 @@ impl Setting {
 
     /// Every entry, as it is in these settings, always in the same order.
     fn all_in(settings: &Settings) -> Vec<Setting> {
-        entries!(settings: Favorites = favorites, FavoritesPage = favorites_page, Home = home, Journals = journals, DayTitle = day_title, DayTemplate = day_template, PreferredKind = preferred_kind, LaterNow = later_now, LogicalOutdenting = logical_outdenting, TimeTracking = time_tracking, SplitsInDocumentMode = splits_in_document_mode, ClockSeconds = clock_seconds, AccentsCount = accents_count, FirstWeekday = first_weekday, DatedWithToday = dated_with_today, DaysAhead = days_ahead)
+        entries!(settings: Favorites = favorites, FavoritesPage = favorites_page, Home = home, Journals = journals, DayTitle = day_title, DayTemplate = day_template, PreferredKind = preferred_kind, LaterNow = later_now, LogicalOutdenting = logical_outdenting, TimeTracking = time_tracking, SplitsInDocumentMode = splits_in_document_mode, ClockSeconds = clock_seconds, AccentsCount = accents_count, FirstWeekday = first_weekday, DatedWithToday = dated_with_today, DaysAhead = days_ahead, Quiet = quiet)
     }
 
     /// What is otherwise in the second.
@@ -286,6 +314,7 @@ impl Default for Settings {
             references_fold_from: 100,
             references_levels: 2,
             properties: PropertyLinks { by_name: true, not_by_name: vec![], lists: vec![], without_links: vec![] },
+            quiet: Quiet::default(),
             first_weekday: 6,
             favorites: vec![],
             favorites_page: None,
@@ -380,6 +409,7 @@ impl Settings {
                 lists: properties("property/separated-by-commas"),
                 without_links: properties("ignored-page-references-keywords"),
             },
+            quiet: Quiet(properties("block-hidden-properties")),
             logical_outdenting: yes("editor/logical-outdenting?").unwrap_or(usual.logical_outdenting),
             title_collapse: yes("outliner/block-title-collapse-enabled?").unwrap_or(usual.title_collapse),
             time_tracking: yes("feature/enable-timetracking?").unwrap_or(usual.time_tracking),

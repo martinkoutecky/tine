@@ -234,7 +234,7 @@ impl<'a> Draft<'a> {
                 let block = opened.map_or(block, |o| &o.closed);
                 if opened.is_none() || is_left {
                     let writes = self.writes_at(block).filter(|_| !is_left);
-                    hides.extend(closing(page.id, block, page.kind(), writes));
+                    hides.extend(closing(page.id, block, page.kind(), &self.settings.quiet, writes));
                 }
             }
         }
@@ -384,17 +384,19 @@ impl<'a> Draft<'a> {
     }
 
     /// The cursor stood before the words of a block, and signs or a word were put there: it stays before the words, for what is
-    /// typed next would not leave them what they are. `found`: the block as it was.
+    /// typed next would not leave them what they are. `found`: the block as it was before that; letters that the same act
+    /// erased, behind which the cursor was, are gone from it already.
     pub(crate) fn stays_before_words(&mut self, found: &Found) -> Done {
         let Cursor::At(spot) = self.wish.given.cursor else { return Ok(()) };
-        let Stand::At { page, position, at } = self.before.stand(spot) else { return Ok(()) };
-        if (page, position) != (found.page.id, found.position) || found.meaning().words_from(found.block().text()) != at
-        {
+        let Stand::At { page, position, .. } = self.before.stand(spot) else { return Ok(()) };
+        let block = found.block();
+        let at = spot.behind.map_or(Some(0), |letter| block.place_of(letter));
+        if (page, position) != (found.page.id, found.position) || at != Some(found.meaning().words_from(block.text())) {
             return Ok(());
         }
         let Some(now) = self.find(page, found.id())? else { return Ok(()) };
         let words = now.meaning().words_from(now.block().text());
-        if words > at {
+        if at.is_some_and(|at| words > at) {
             self.cursor = Some(Cursor::At(now.spot(words)));
         }
         Ok(())

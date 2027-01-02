@@ -235,7 +235,7 @@ def test_settings_pages(apps):
             w.settle()
             time.sleep(0.3)
             app.picture(pathlib.Path(folder, name + ".png"))
-    assert len(seen) == len(set(seen)) == 63, "62 settings, and the folder"
+    assert len(seen) == len(set(seen)) == 64, "63 settings, and the folder"
     w.click("button[aria-label='Close the settings']")
     app.wait(lambda: not is_open(w), "the close button")
 
@@ -324,3 +324,38 @@ def test_days_are_called_as_chosen(apps):
     w.press("Escape")
     app.wait(lambda: time.strftime("%Y-%m-%d %A") in title(), "today is called so")
     assert app.read(JOURNAL) == before
+
+
+def test_properties_that_are_not_shown(apps):
+    """Named in the settings they are gone from every row at once; the file has them as before, and the row can be written in."""
+    text = "- plain\n- mood:: only\n- calm sea\n  mood:: glad\n  cost:: 3\n"
+    app = begin(apps, text, **{CONFIG: "{:preferred-workflow :now}\n"})
+    w = app.main
+    shown = lambda: "\n".join(rows(w))
+    app.wait(lambda: "glad" in shown(), "it is shown")
+    show(app, w, "not shown")
+    box = "document.querySelector('.settings .setting input[type=text]')"
+    app.wait(lambda: w.js(f"!!{box}"), "the setting")
+    w.js(f"{box}.focus()")
+    w.type("mo(od")
+    app.wait(lambda: w.js(f"{box}.value") == "mo(od" and "( can't stand" in w.text(".settings"), "it is said at once")
+    w.js(f"{box}.select()")
+    w.type("Mood, other name")
+    w.press("Tab")
+    app.wait(lambda: ":block-hidden-properties #{:mood :other-name}" in app.read(CONFIG), "it is in the graph's file")
+    w.press("Escape")
+    app.wait(lambda: not is_open(w), "closed")
+    app.wait(lambda: "glad" not in shown() and "cost" in shown(), "only the other is shown")
+    w.click(text="calm sea")
+    w.press("Home")
+    w.type("The ")
+    app.wait(lambda: app.read(JOURNAL) == text.replace("calm", "The calm"), "the file has all of it")
+    assert "glad" not in shown(), "nor while one writes there"
+    w.click(text="plain")
+    w.press("End")
+    w.press("Down")
+    w.press("Enter")
+    w.type("below")
+    app.wait(lambda: "below" in app.read(JOURNAL), "a row that holds nothing else is an empty one")
+    assert "mood:: only" in [line.strip("- ") for line in app.read(JOURNAL).splitlines()], "and what it holds stays whole"
+    assert "only" not in shown()
