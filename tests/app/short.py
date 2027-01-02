@@ -81,6 +81,7 @@ BY = {
     "selecting": ((GLASS, SHELL + "menus", SHELL + "drag") + NEAR, ("test_a_range_grows_and_shrinks_by_whole_blocks", "test_the_menu_is_for_all_that_are_chosen")),
     "settings": ((SHELL + "settings", SHELL + "main"), ("test_a_setting_of_the_graph_holds_at_once_in_every_window",)),
     "slash": ((SHELL + "slash", SHELL + "completing", SHELL + "commands"), ("test_a_task_in_one_step", "test_enter_before_the_menu_was_seen")),
+    "tray": (("app/src/tray", "app/src/graphs", SHELL + "settings/tray", SHELL + "main", SHELL + "notices"), ("test_host_disappears_while_hidden_restores_window[host_unregisters]",)),
     "sorting": ((SHELL + "commands/blocks", SHELL + "language"), ()),
     "sound": ((SHELL + "media", SHELL + "play", SHELL + "wave", SHELL + "placement", SHELL + "slots", GLASS + "slots", "app/src/stream", "app/src/player", "crates/page/src/players"), ("test_sound", "test_goes_on_playing_out_of_sight", "test_isolated")),
     "under": ((GLASS, SHELL + "references"), ("test_between_the_last_block_and_the_references[3]", "test_under_the_last_block_of_a_day[8]", "test_ctrl_end_and_ctrl_home")),

@@ -2,7 +2,7 @@
 // and a formula of several lines. Each is a box of its own and no part of a line, so it draws the bullet and the depth itself.
 import { type EditorState, type Extension, Facet, type Range, StateField } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView, WidgetType } from "@codemirror/view";
-import type { Direction, Mark, MarkKind, Slot } from "../../channel";
+import type { Direction, Holding, Mark, MarkKind, Slot } from "../../channel";
 import type { InRow } from "./asks";
 import { type Endings, type LineLook, looksAs, type Way, wayOf, wear } from "./dress";
 import { rowWithSigns } from "./only-code";
@@ -21,9 +21,9 @@ export interface AskedByTables {
   chosenIn(state: EditorState): (row: number) => Chosen | null;
   isLeftAlone(group: Group): boolean;
   readonly boxes: Boxes;
-  /** `text` between `from` and `to`, with its marks and boxes, into `box`. `changed`: something in it has another size.
+  /** Of `row` the `text` between `from` and `to`, with its marks and boxes, into `box`. `changed`: something in it has another size.
    *  Answers with what undoes the boxes. */
-  draw(box: HTMLElement, text: string, marks: readonly Mark[], slots: readonly Slot[], from: number, to: number, changed: () => void): () => void;
+  draw(box: HTMLElement, row: Holding, text: string, marks: readonly Mark[], slots: readonly Slot[], from: number, to: number, changed: () => void): () => void;
   /** Class and style of a line of this row. */
   line(state: EditorState, group: Group, isFirst: boolean, chosen: Chosen | null, dir: Way | null): LineLook;
 }
@@ -80,6 +80,7 @@ function read(text: string, marks: readonly Mark[], slots: readonly Slot[], dire
 
 class TableBox extends WidgetType {
   private readonly line: LineLook;
+  private readonly row: Holding;
   private readonly known: Known;
   private readonly table: Table;
   private readonly asked: AskedByTables;
@@ -88,9 +89,10 @@ class TableBox extends WidgetType {
   private readonly undo = new WeakMap<HTMLElement, (() => void)[]>();
   private readonly found: readonly FoundPart[];
 
-  constructor(line: LineLook, known: Known, table: Table, asked: AskedByTables, found: readonly FoundPart[]) {
+  constructor(line: LineLook, row: Holding, known: Known, table: Table, asked: AskedByTables, found: readonly FoundPart[]) {
     super();
     this.line = line;
+    this.row = row;
     this.known = known;
     this.table = table;
     this.asked = asked;
@@ -123,7 +125,7 @@ class TableBox extends WidgetType {
         const words = /^\|?\s*(.*?)\s*$/s.exec(text.slice(cell.from, cell.to))![1]!;
         const from = cell.from + text.slice(cell.from, cell.to).indexOf(words, text[cell.from] === "|" ? 1 : 0);
         place.dataset["at"] = String(from + words.length);
-        undo.push(this.asked.draw(place, text, marks, slots, from, from + words.length, () => view.requestMeasure()));
+        undo.push(this.asked.draw(place, this.row, text, marks, slots, from, from + words.length, () => view.requestMeasure()));
       });
     });
     this.undo.set(box, undo);
@@ -227,7 +229,7 @@ function show(state: EditorState, known: WeakMap<Group, Known>): Shown {
       const line = asked.line(state, g, from === first, chosen && { ...chosen, isLast: chosen.isLast && to === last }, is.way);
       made.push(Decoration.replace({ widget: widget(line), block: true }).range(from, to));
     };
-    for (const table of is.tables) put(table, (line) => new TableBox(line, is, table, asked, found));
+    for (const table of is.tables) put(table, (line) => new TableBox(line, g, is, table, asked, found));
     const nths = is.alone.length ? nthOf(is.slots) : [];
     for (const slot of is.alone) {
       const source = is.text.slice(slot.from, slot.to);

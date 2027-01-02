@@ -306,6 +306,31 @@ def test_print_rich_page_dark_mode_options_and_scripts(apps):
     assert "6a3f0c1e-8809" not in org_text
 
 
+def test_a_query_says_on_paper_how_many_it_found(apps):
+    files = {
+        JOURNAL: "- [[Ask]]\n",
+        "pages/Ask.md": "- {{query (task TODO) {:title \"Open\"}}}\n- {{query (task DONE) {:title \"Past\"}}}\n  collapsed:: true\n- {{query (task NOW) {:title \"Chores\"}}}\n  tine.view:: table\n",
+        "pages/Work.md": "- TODO milk\n- TODO bread\n- TODO salt\n- NOW rest\n" + "- DONE old thing\n" * 1234,
+    }
+    home = apps.home()
+    app = boot(apps, apps.graph(files), home=home)
+    w = app.main
+    w.click(".mark.PageLink", text="Ask")
+    shown = "[...document.querySelectorAll('header.query .count')].map((one) => one.textContent)"
+    app.wait(lambda: w.js(shown) == ["3 results", "1,234 results", "1 result"], "the window says how many")
+    w.press("ctrl+p")
+    pdf = home.folder / "ask.pdf"
+    choose_pdf_path(app, pdf)
+    app.wait(lambda: pdf.exists() and pdf.stat().st_size > 1000, "pdf written", limit=30)
+    if folder := os.environ.get("PICTURES"):
+        app.picture(pathlib.Path(folder, "ask-window.png"))
+        render_pdf_pages(pdf, folder, "ask")
+    said = "".join("".join(read_pdf(pdf)).split())
+    for must in ("Open3results", "Past1,234results", "Chores1result"):
+        assert must in said, f"missing {must!r} in PDF:\n{said}"
+    assert "oldthing" not in said, "a folded query keeps its results to itself"
+
+
 def test_print_2000_blocks_and_typing_meanwhile(apps):
     lines = [f"- Row {i:04d} content item" for i in range(1, 2001)]
     files = {JOURNAL: "- [[BigPage]]\n", "pages/BigPage.md": "\n".join(lines) + "\n"}

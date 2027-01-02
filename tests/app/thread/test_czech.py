@@ -105,6 +105,37 @@ def test_in_a_cell(apps):
     app.wait(lambda: "owner:: ďas a ó\n" in app.read(JOURNAL), "a value that begins with a dead key")
 
 
+@pytest.mark.parametrize("where, was, first, last", [(".grid-cell", "milk", "End", None), (".answer-table td", "Ada", "F2", "Return")], ids=["a grid", "a table"])
+@pytest.mark.parametrize("before", ["a click", "the cursor behind it", "a selection behind it"])
+def test_in_what_stands_within_a_page(apps, before, where, was, first, last):
+    """a field or an editor of its own there: the page's hears its words too, and they are none of its letters"""
+    work = "- plan\n  tine.view:: grid\n\t-\n\t\t- bread\n\t\t- milk\n- jobs\n  tine.view:: table\n\t- mend\n\t  owner:: Ada\n- after\n"
+    app, w = table(apps, work)
+    words = " ďas óda ŘEKL"
+
+    def says_it(behind):
+        nonlocal work
+        app.screen.layout("cz")
+        says(app, words)
+        app.screen.layout("")
+        if last and behind == was:
+            w.press(last)
+        work = work.replace(behind, behind + words)
+        expect(app, lambda: app.read(JOURNAL), work, f"the file, when it is written behind {behind}")
+
+    if before != "a click":
+        w.click(".cm-line", text="after")
+        if before.startswith("a selection"):
+            w.press("shift+Home")
+        w.settle()
+    w.click(where, text=was)
+    w.press(first)
+    says_it(was)
+    w.click(".cm-line", text="after")
+    w.press("End")
+    says_it("after")
+
+
 def test_in_the_search_box(apps):
     app = start(apps, {JOURNAL: "- one\n", "pages/Žluťoučký kůň.md": "- neighs\n"})
     w = app.main

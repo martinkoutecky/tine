@@ -25,6 +25,8 @@ pub(crate) fn labels() -> PrintLabels {
         answer: facts::AnswerLabels {
             pages: "Pages".into(),
             blocks: "Blocks".into(),
+            count_one: "1 result".into(),
+            count_other: "{n} results".into(),
             sampled: "{n} of {of}".into(),
             not_counted: "not counted: {n}".into(),
             too_many: "More queries".into(),
@@ -32,6 +34,8 @@ pub(crate) fn labels() -> PrintLabels {
             not_run_why: BTreeMap::from([("NotKnown".into(), "The query is not run, unknown: {part}".into())]),
             left_out_why: BTreeMap::new(),
             filter_off: "Filter off.".into(),
+            digits: "0123456789".into(),
+            thousands: ",".into(),
         },
         box_names: BTreeMap::from([("tip".into(), "Tip".into()), ("note".into(), "Note".into())]),
         fields: BTreeMap::new(),
@@ -430,4 +434,58 @@ fn rows_are_read_as_on_the_screen() {
     assert!(rows[0].contains("<span class=\"mark State Todo\" dir=\"ltr\">"), "{}", rows[0]);
     assert!(rows[3].contains("dir=\"ltr\">SCHEDULED") || rows[3].contains("mark Date\" dir=\"ltr\""), "{}", rows[3]);
     assert!(html.contains("<th>متن</th><th>cost</th>"), "{html}");
+}
+
+/// What the heads of its queries say on paper, one after the other, without their signs.
+fn heads(html: &str) -> Vec<String> {
+    let of = |head: &str| {
+        let parts = head.split('<').filter_map(|part| part.split_once('>')).map(|(_, words)| words.trim());
+        parts.filter(|words| !words.is_empty()).collect::<Vec<_>>().join(" | ")
+    };
+    html.split("<header class=\"query\">").skip(1).map(|rest| of(rest.split_once("</header>").unwrap().0)).collect()
+}
+
+#[test]
+fn a_query_says_how_many_it_found() {
+    let done = "- DONE one of many\n".repeat(1234);
+    let g = Small::of(&[
+        (
+            "pages/P.md",
+            "- {{query (task TODO)}}\n- {{query (task NOW) {:title \"Now\"}}}\n- {{query (task LATER)}}\n- {{query (nonsense foo)}}\n- {{query }}\n",
+        ),
+        ("pages/Table.md", "- {{query (task TODO)}}\n  tine.view:: table\n"),
+        (
+            "pages/Folded.md",
+            "- {{query (task TODO)}}\n  collapsed:: true\n- {{query (task DONE)}}\n  collapsed:: true\n",
+        ),
+        ("pages/Sample.md", "- {{query (task TODO)}}\n  tine.sample:: 2\n"),
+        ("pages/Both.md", "- {{query [[Soil]]}}\n  tine.result-kinds:: pages-and-blocks\n"),
+        ("pages/Own.md", "- Budget\n  tine.view:: table\n\t- buy\n\t- paint\n"),
+        ("pages/Work.md", "- TODO milk\n- TODO bread\n\t- TODO flour\n- TODO salt\n- NOW rest\n"),
+        ("pages/Soil.md", "- about [[Soil]]\n- more of [[Soil]]\n"),
+        ("pages/Past.md", &done),
+    ]);
+    let said = |name: &str| heads(&ready(&g, req(name)).0);
+    assert_eq!(
+        said("P"),
+        [
+            "Query | 3 results",
+            "Now | 1 result",
+            "Query | No results",
+            "Query | The query is not run, unknown: nonsense",
+            "Query | It has no condition yet.",
+        ]
+    );
+    assert_eq!(said("Table"), ["Query | 3 results"]);
+    assert_eq!(said("Folded"), ["Query | 3 results", "Query | 1,234 results"], "it says so also when it is folded");
+    assert!(!ready(&g, req("Folded")).0.contains("milk"), "and keeps them to itself");
+    assert_eq!(said("Sample"), ["Query | 2 of 3"]);
+    let both = said("Both");
+    assert!(both.len() == 2 && both[1].starts_with("Blocks | 2 results"), "{both:?}");
+    assert!(said("Own").is_empty(), "a block that is a table is no query");
+
+    let mut persian = req("Folded");
+    persian.labels.answer.digits = "۰۱۲۳۴۵۶۷۸۹".into();
+    persian.labels.answer.thousands = "٬".into();
+    assert!(ready(&g, persian).0.contains("۱٬۲۳۴ results"), "its numbers are those of the window");
 }

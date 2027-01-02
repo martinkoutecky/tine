@@ -171,6 +171,7 @@ pub struct Opening {
     pub is_box: bool,
     /// Whether the key for it holds in the whole system.
     pub capture_key: CaptureKey,
+    pub tray: Tray,
 }
 
 /// The key that opens the box for captures from any program.
@@ -183,12 +184,26 @@ pub enum CaptureKey {
     Not(Option<String>),
 }
 
+/// The icon in the system tray, or the menu bar (chapter 19).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, TS)]
+pub enum Tray {
+    /// None is wanted.
+    None,
+    /// `sees_minimized`: this system tells a program that a window of its was minimised; Wayland doesn't.
+    Stands { sees_minimized: bool },
+    /// This desktop has no place for one now.
+    Not,
+}
+
 #[derive(Clone, Debug, Serialize, TS)]
 pub enum ToWindow {
     Git(crate::GitStatus),
     /// The box is on the screen again.
     BoxShown,
     CaptureKey(CaptureKey),
+    Tray(Tray),
+    /// He wants it in the tray: answered by `FromWindow::MayBeHidden`, unless something in it waits for him.
+    Hide,
     DeviceResult {
         ticket: u64,
         #[ts(inline)]
@@ -527,6 +542,10 @@ pub enum FromWindow {
     /// All windows are to be closed, and to come back at the next start.
     Quit,
     Closed,
+    /// The answer to `ToWindow::Hide`.
+    MayBeHidden,
+    /// From now on something in it waits for him: a question, an error, words of his that are not saved.
+    MustBeSeen,
     Git(crate::GitAction),
 }
 
@@ -549,6 +568,10 @@ pub enum ForTheApp {
     CaptureKey,
     /// For `Graphs::styles_of_device_are_other`.
     StylesOfDevice,
+    /// `Graphs::tray` may be another one.
+    Tray,
+    MayBeHidden,
+    MustBeSeen,
     /// For `Graphs::styles_are_off`.
     OwnStyles {
         are_off: bool,
@@ -990,6 +1013,16 @@ impl Windows {
         self.open().front().map(|(name, _)| name.clone())
     }
 
+    /// Those with notes: all but the box for captures.
+    pub fn names(&self) -> Vec<String> {
+        self.open().by_name.keys().filter(|name| !is_box(name)).cloned().collect()
+    }
+
+    /// It answers itself whether it may go from the screen; one whose page doesn't answer stays there.
+    pub fn asks_to_hide(&self, name: &str) {
+        self.tell(name, ToWindow::Hide);
+    }
+
     /// Answers whether there is one that hears.
     pub(crate) fn tell_front(&self, message: ToWindow) -> bool {
         self.open().front_hears(message)
@@ -1081,6 +1114,9 @@ impl Windows {
     /// The key for the box holds in the whole system, or no more.
     pub(crate) fn capture_key_is(&self, now: &CaptureKey) {
         self.open().all_hear(|| ToWindow::CaptureKey(now.clone()));
+    }
+    pub(crate) fn tray_is(&self, now: Tray) {
+        self.open().all_hear(|| ToWindow::Tray(now));
     }
 
     /// The window has this size now.
@@ -1195,6 +1231,7 @@ impl Windows {
             signs,
             is_box: is_box(name),
             capture_key: self.device.key(),
+            tray: self.device.tray(),
         };
         Some((opening, messages))
     }
@@ -1404,10 +1441,12 @@ impl Windows {
                 FromWindow::Chose { .. } => {}
                 FromWindow::SetDevice(setting) => {
                     let is_key = matches!(setting, DeviceSetting::CaptureKey(_));
+                    let is_of_tray = matches!(setting, DeviceSetting::Tray(_) | DeviceSetting::Language(_));
                     let ends_boxes = setting == DeviceSetting::CaptureReady(false);
                     self.device.wish(setting);
                     wanted.extend(ends_boxes.then_some(ForTheApp::EndBoxes));
                     wanted.extend(is_key.then_some(ForTheApp::CaptureKey));
+                    wanted.extend(is_of_tray.then_some(ForTheApp::Tray));
                 }
                 FromWindow::TakeTheme(text) => match themes::read(&text) {
                     Ok(theme) => {
@@ -1511,6 +1550,8 @@ impl Windows {
                 FromWindow::Closed if is_box(name) => wanted.push(ForTheApp::HideBox),
                 FromWindow::Closed if self.waits_for_others(name) => {}
                 FromWindow::Closed => wanted.push(ForTheApp::Close),
+                FromWindow::MayBeHidden => wanted.push(ForTheApp::MayBeHidden),
+                FromWindow::MustBeSeen => wanted.push(ForTheApp::MustBeSeen),
             }
         }
         wanted

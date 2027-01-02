@@ -13,7 +13,14 @@ pub fn apply(pages: &Pages, edit: &Edit) -> Pages {
 }
 fn apply_here(before: &Pages, edit: &Edit) -> Pages {
     let mut pages = before.clone();
-    for change in &edit.0 {
+    let mut left = &edit.0[..];
+    while let [change, behind @ ..] = left {
+        let many = type_many(&mut pages, left);
+        if many > 0 {
+            left = &left[many..];
+            continue;
+        }
+        left = behind;
         match change {
             Change::Type { spot, first, text } => type_letters(&mut pages, *spot, *first, text),
             Change::Erase { letters } => each(&mut pages, letters, Block::erase),
@@ -64,6 +71,29 @@ impl Block {
         }
         block
     }
+}
+
+/// Texts that are typed one after the other into one block, as when each line of a long code goes further in: with one way
+/// through the block for all. Returns how many of the changes it has made; the next needs more than that.
+fn type_many(pages: &mut Pages, changes: &[Change]) -> usize {
+    let typed = |change: &Change| match change {
+        Change::Type { spot, text, .. } if !text.is_empty() => Some((spot.page, spot.block)),
+        _ => None,
+    };
+    let Some(seat) = changes.first().and_then(typed) else { return 0 };
+    let many = changes.iter().take_while(|c| typed(c) == Some(seat)).count();
+    if many < 2 {
+        return 0;
+    }
+    let Some((page, position)) = pages.block(seat.0, seat.1).map(|(page, position)| (page.id, position)) else {
+        return 0;
+    };
+    let text = |change| match change {
+        &Change::Type { spot, first, ref text } => Some((spot.behind, first, text.as_str())),
+        _ => None,
+    };
+    let texts: Vec<_> = changes[..many].iter().filter_map(text).collect();
+    pages.change(page).expect("just found").change(position).put_all(&texts)
 }
 
 fn type_letters(pages: &mut Pages, spot: Spot, first: Stamp, text: &str) {

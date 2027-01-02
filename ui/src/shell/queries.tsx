@@ -895,6 +895,8 @@ const LEFT_OUT = ["AsInLogseq", "AsksNothing", "InGroups", "NotBuilt", "Switched
 export const answerLabels = (): AnswerLabels => ({
   pages: say("seek.ofPages"),
   blocks: say("seek.ofBlocks"),
+  count_one: say("query.count.one"),
+  count_other: say("query.count.other", { n: "{n}" }),
   sampled: say("query.sampled", { n: "{n}", of: "{of}" }),
   not_counted: say("take.label.notCounted", { n: "{n}" }),
   too_many: say("take.label.cutQueries"),
@@ -902,5 +904,7 @@ export const answerLabels = (): AnswerLabels => ({
   not_run_why: Object.fromEntries(NOT_RUN.map((why) => [why, whyNot({ why, part: "{part}" })])),
   filter_off: say("computed.off", { reason: "" }).trim(),
   left_out_why: Object.fromEntries(LEFT_OUT.map((why) => [why, whyLeftOut({ why, part: "{part}" })])),
+  digits: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(sayNumber).join(""),
+  thousands: sayNumber(1000).replace(/\p{Nd}/gu, ""),
 });
 export const whyLeftOut = ({ part, why }: LeftOut): string => say(`queries.LeftOut.${why}`, { part });

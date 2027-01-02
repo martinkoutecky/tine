@@ -5,7 +5,7 @@ use crate::holder::{self, Held, PATIENCE, Wanted, Wants, drawers, name_of};
 use crate::links::{TineLink, graph_id};
 use crate::plugins::{Engine, TheEngine};
 use crate::socket::{self, Socket};
-use crate::windows::{About, Begin, CaptureKey, OfAll, Planned, Show, ToWindow, Windows, is_box};
+use crate::windows::{About, Begin, CaptureKey, OfAll, Planned, Show, ToWindow, Tray, Windows, is_box};
 use crate::wire::{Code, Failure, Reply, Request, hear, say};
 use crate::{guide, words};
 use authority::{BlockId, Page, Snapshot};
@@ -62,7 +62,8 @@ pub struct Led {
 
 /// What the app begins with.
 pub enum First {
-    Graph(Opened),
+    /// `in_tray`: its windows are made, and not shown.
+    Graph { opened: Opened, in_tray: bool },
     /// Nobody knows on which: a window in which he chooses one. The graph that was open last, and why it can't be, if so.
     Choice(Option<(String, String)>),
 }
@@ -108,7 +109,7 @@ pub(crate) fn start(graph: Option<&Path>, debug: bool, wants: Wants) -> Result<O
     let graphs = Graphs::new(drawers, debug);
     if let Wants::Link(link) = &wants {
         return match graphs.leads(link).and_then(|led| graphs.goes(led)) {
-            Ok(opened) => Ok(opened.map(|opened| (graphs, First::Graph(opened)))),
+            Ok(opened) => Ok(opened.map(|opened| (graphs, First::Graph { opened, in_tray: false }))),
             // whoever presses a link in a browser sees no more of this program than its windows
             Err(why) => {
                 eprint!("{}", why.as_text());
@@ -117,8 +118,9 @@ pub(crate) fn start(graph: Option<&Path>, debug: bool, wants: Wants) -> Result<O
         };
     }
     if let Some(graph) = graph {
+        let in_tray = graphs.starts_in_tray(&wants);
         let opened = graphs.takes(graph, wants, None, true)?;
-        return Ok(opened.map(|opened| (graphs, First::Graph(opened))));
+        return Ok(opened.map(|opened| (graphs, First::Graph { opened, in_tray })));
     }
     Ok(graphs.used_last(wants, None))
 }
@@ -201,6 +203,7 @@ impl Graphs {
         let Some(last) = last else {
             return Some((self, First::Choice(says.map(|why| (String::new(), why)))));
         };
+        let in_tray = says.is_none() && self.starts_in_tray(&wants);
         let opened = match last.stands {
             Stands::Missing(why) => Err(why),
             _ => self.open(Path::new(&last.folder), wants, true),
@@ -210,7 +213,7 @@ impl Graphs {
                 if let Some(says) = says {
                     opened.windows.begins_with(Some(ToWindow::OfLink { says, link: None }));
                 }
-                (self, First::Graph(opened))
+                (self, First::Graph { opened, in_tray })
             }),
             Err(why) => Some((self, First::Choice(Some((last.folder, why))))),
         }
@@ -501,6 +504,51 @@ impl Graphs {
     pub fn capture_key_is(&self, now: CaptureKey) {
         self.of_all.device.key_is(now.clone());
         self.all().iter().for_each(|held| held.windows.capture_key_is(&now));
+    }
+
+    /// Whoever wants to see something at once sees it.
+    fn starts_in_tray(&self, wants: &Wants) -> bool {
+        let device = self.of_all.device.now();
+        device.tray && device.starts_in_tray && matches!(wants, Wants::Window(None))
+    }
+
+    /// Whether an icon in the tray was wanted when Tine began; costs nothing.
+    pub fn had_tray(&self) -> bool {
+        self.of_all.device.now().tray
+    }
+
+    /// What stands in the menu of the icon in the tray, in the order of its acts, and whether that is read from the right.
+    /// `None`: none is wanted. Takes as long as the drive does.
+    pub fn tray(&self) -> Option<([String; 4], bool)> {
+        let device = self.of_all.device.with_what_is_wished();
+        let lang = device.spoken();
+        let says = [
+            words::tray_menu_show(lang),
+            words::tray_menu_hide(lang),
+            words::capture_name(lang),
+            words::tray_menu_quit(lang),
+        ];
+        device.tray.then_some((says, lang == InLanguage::Persian))
+    }
+
+    pub fn tray_is(&self, now: Tray) {
+        self.of_all.device.tray_is(now);
+        self.all().iter().for_each(|held| held.windows.tray_is(now));
+    }
+
+    /// Whether what is hidden can be had back.
+    pub fn has_tray(&self) -> bool {
+        matches!(self.of_all.device.tray(), Tray::Stands { .. })
+    }
+
+    /// A window was minimised.
+    pub fn minimized(&self, window: &str) {
+        if self.has_tray()
+            && self.of_all.device.now().tray_minimized
+            && let Some(windows) = self.of(window)
+        {
+            windows.asks_to_hide(window);
+        }
     }
 
     /// An authority for it, if none is there yet. `None`: another app has it, and has opened what is wanted.

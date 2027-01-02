@@ -28,6 +28,12 @@ export function isAtOnce(tr: Transaction): boolean {
   return ["input.paste", "input.drop", "input.wrap", "move.drop", "delete.cut"].some((event) => tr.isUserEvent(event));
 }
 
+/** What is written into this editor itself. In a box of it there may stand others, and fields: what they get comes by here too, and is theirs. */
+export function hearsOwn<Type extends keyof HTMLElementEventMap>(view: EditorView, type: Type, does: (e: HTMLElementEventMap[Type]) => void, isFirst = false): void {
+  const { contentDOM } = view;
+  contentDOM.addEventListener(type, (e) => e.target === contentDOM && does(e), isFirst);
+}
+
 /** CodeMirror takes in at once what the browser has changed and not told yet: else our next change would wipe it out. */
 export function readPending(view: EditorView): void {
   (view as EditorView & { observer: { forceFlush(): void } }).observer.forceFlush();

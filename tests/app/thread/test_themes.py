@@ -108,7 +108,7 @@ def test_a_window_is_never_bright_in_the_dark(apps, colours):
 
     other = app.new_window(opens)
     app.wait(lambda: rows(other) == ["one"], "the second window")
-    assert len(film) > 40 and max(film) < 5, film
+    assert len(film) > 40 and max(film) < 8, film  # under Plasma the title bars are bright
 
 
 def system(app, dark):

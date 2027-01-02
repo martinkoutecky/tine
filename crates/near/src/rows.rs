@@ -295,7 +295,8 @@ pub(crate) fn lines(
             let is_in_box = is_asked && said.is_in_box() && !is_open.contains(&block.id);
             folded = (folds && has_children).then_some(block.depth);
             if is_in_box && !folds && has_children && table.is_none() {
-                table = below.map(|first| (first.depth, false));
+                // what has been put under it may be all that it has: then nothing of the page stands in it
+                table = below.filter(|first| first.depth > block.depth).map(|first| (first.depth, false));
             }
             is_folded_here = folds;
             if position > 0 && !look.is_words && (!said.embeds.is_empty() || told.contains(&block.id)) {

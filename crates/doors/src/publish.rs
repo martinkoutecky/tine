@@ -331,6 +331,8 @@ fn words_of(language: InLanguage) -> SiteWords {
             answer: AnswerLabels {
                 pages: say("seek.ofPages"),
                 blocks: say("seek.ofBlocks"),
+                count_one: say("query.count.one"),
+                count_other: say("query.count.other"),
                 sampled: say("query.sampled"),
                 not_counted: say("take.label.notCounted"),
                 too_many: say("take.label.cutQueries"),
@@ -338,6 +340,8 @@ fn words_of(language: InLanguage) -> SiteWords {
                 not_run_why: each("queries.NotRun", &NOT_RUN),
                 left_out_why: each("queries.LeftOut", &LEFT_OUT),
                 filter_off: say("computed.off").replace("{reason}", "").trim().to_owned(),
+                digits: language.digits("0123456789"),
+                thousands: if language == InLanguage::Persian { "٬" } else { "," }.into(),
             },
             box_names: each("box", &BOXES),
             fields: each("field", &FIELDS),

@@ -42,6 +42,8 @@ export interface Part {
   readonly boxed?: string;
   /** That box has no line round it. */
   readonly isPlain?: boolean;
+  /** It stands under each new day in its turn, and is as it was left under the one before. */
+  readonly isOfEachDay?: true;
   /** The key of the one that says to what this belongs, as a page's name over its blocks. */
   readonly head?: string;
 }
@@ -180,6 +182,16 @@ export class Stand implements StandsThere {
   pageUnder(section: number, next: number | null): PageId | null {
     const foot = this.under(section);
     return this.isUnderAll(section, next) ? (this.window.pageOf(typeof foot === "number" ? foot : this.window.within(section))?.page ?? null) : null;
+  }
+  /** By what the row stands in, up to the page: the sections get other numbers each time a page is shown. */
+  placeOf({ section, block }: Holding): string {
+    const embed = this.window.embeds.find((e) => e.section === section);
+    if (embed && embed.nth !== null) return `${block} in ${embed.nth} of ${this.placeOf(embed.holder)}`;
+    const standing = this.standingAround(section);
+    if (!standing) return `${block} on ${this.window.pageOf(section)?.page}`;
+    const { under, part } = standing;
+    if (typeof under !== "number") return `${block} in ${part.key} of ${this.placeOf(under)}`;
+    return `${block} in ${part.key}${part.isOfEachDay ? "" : ` of ${this.window.pageOf(under)?.page}`}`;
   }
   dayAt(section: number): Day | null {
     return this.window.pageOf(this.rootAround(section))?.day ?? null;

@@ -1435,6 +1435,30 @@ pub(crate) fn refused_window_owes() -> String {
 pub(crate) fn refused_would_be_of_page() -> String {
     "The block would become the properties of the page, so it was not done.".into()
 }
+pub(crate) fn tray_menu_hide(language: InLanguage) -> String {
+    match language {
+        InLanguage::English => "Hide Tine",
+        InLanguage::Chinese => "Hide Tine",
+        InLanguage::Persian => "Hide Tine",
+    }
+    .into()
+}
+pub(crate) fn tray_menu_quit(language: InLanguage) -> String {
+    match language {
+        InLanguage::English => "Quit Tine",
+        InLanguage::Chinese => "Quit Tine",
+        InLanguage::Persian => "Quit Tine",
+    }
+    .into()
+}
+pub(crate) fn tray_menu_show(language: InLanguage) -> String {
+    match language {
+        InLanguage::English => "Show Tine",
+        InLanguage::Chinese => "Show Tine",
+        InLanguage::Persian => "Show Tine",
+    }
+    .into()
+}
 #[rustfmt::skip]
 pub(crate) fn of_site(language: InLanguage, key: &str) -> &'static str {
     let words = match key {
@@ -1469,6 +1493,8 @@ pub(crate) fn of_site(language: InLanguage, key: &str) -> &'static str {
         "queries.NotRun.NotKnown" => ["The query is not run, because Tine does not know this: {part}", "查询未运行，Tine 不认识此语法：{part}", "پرس‌وجو اجرا نشد، چون Tine این را نمی‌شناسد: {part}"],
         "queries.NotRun.NotWhole" => ["The query is not run, because something is missing or not closed here: {part}", "查询未运行，此处缺少内容或括号未闭合：{part}", "پرس‌وجو اجرا نشد، چون بخشی ناقص یا پرانتزی باز مانده است: {part}"],
         "queries.NotRun.TooDeep" => ["The query is not run, because it is nested too deeply here: {part}", "查询未运行，此处嵌套层级过深：{part}", "پرس‌وجو اجرا نشد، چون تودرتویی آن بیش از حد است: {part}"],
+        "query.count.one" => ["1 result", "1 条结果", "۱ نتیجه"],
+        "query.count.other" => ["{n} results", "{n} 条结果", "{n} نتیجه"],
         "query.empty" => ["Add a condition with “Build query” or write one with “Edit”.", "请用“构建查询”添加条件，或用“编辑”写下条件。", "با «ساختن پرس‌وجو» شرطی اضافه کنید یا با «ویرایش» آن را بنویسید."],
         "query.sampled" => ["{n} of {of} results, by chance", "随机抽样 {n} / {of} 条结果", "{n} از {of} نتیجه، به‌تصادف"],
         "query.title" => ["Query", "查询", "پرس‌وجو"],

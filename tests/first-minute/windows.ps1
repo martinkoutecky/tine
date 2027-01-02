@@ -162,6 +162,7 @@ Ended 'Ctrl+Q' 'quit'
 if ((Text) -cmatch 'Last1 words' -and (Text) -cmatch 'Last2 words') { Right 'the words of both times are in the file' } else { Bad 'words are lost' }
 
 Start-Tine $null 'without-a-name' $false # its page has to have the keys by itself
+$null = [Win]::SetWindowPos([Win]::Of($script:tine.Id)[0], [IntPtr]::Zero, 10, 10, 1000, 330, 0x40); Start-Sleep 1; Picture 'low' # both halves scroll: their bars
 Keys '%{F4}'
 Ended 'started without a name, and closed' 'closed-again'
 'the file at the end:'; Text

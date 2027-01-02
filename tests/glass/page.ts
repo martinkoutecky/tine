@@ -225,7 +225,7 @@ const hands: Hands = {
     return differs ? drawing([changed(at(b.block), 1, [b])]) : none();
   },
   eraseSigns: () => false,
-  stands: { isUnderAll: () => false, pageUnder: (section, next) => (note("under", `${section} ${next}`), null) },
+  stands: { isUnderAll: () => false, placeOf: ({ section, block }) => `${section} ${block}`, pageUnder: (section, next) => (note("under", `${section} ${next}`), null) },
   says: { forCopy: () => ["Copy", "Copied"], notShown: () => null, boxName: (kind) => kind, tickName: String, dateName: String },
   habits: () => ({ closesPairs: true, arrows: "Shown", wrapsCode: true, entersLines: false, blankBehindLink: false, endings: null }),
   key(name) {

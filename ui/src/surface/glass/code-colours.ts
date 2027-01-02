@@ -1,7 +1,7 @@
 // What each part of a piece of code is: a word of the language, a text, a number, a comment. CodeMirror reads the code; after a
 // letter only what that has changed is read again, and never for long at a time.
 import { ensureSyntaxTree, type Language } from "@codemirror/language";
-import { EditorState, Text } from "@codemirror/state";
+import { ChangeSet, EditorState, Text } from "@codemirror/state";
 import { classHighlighter, highlightTree } from "@lezer/highlight";
 import { difference } from "./redraw";
 
@@ -34,15 +34,13 @@ export class Coloured {
 
   /** The code reads so now. */
   becomes(code: string): void {
-    const change = difference(this.code, code);
-    if (!change) return;
-    const { from, to, text } = change;
+    const parts = differences(this.code, code);
+    if (!parts.length) return;
+    const changes = ChangeSet.of(parts.map(({ from, to, text }) => ({ from, to, insert: textOf(text) })), this.code.length);
     this.code = code;
-    const by = text.length - (to - from);
-    // letters put in at the edge of a word belong to nothing yet
-    const moved = (at: number, isEnd: boolean): number => (at < from || (at === from && isEnd) ? at : at >= to ? at + by : isEnd ? from + text.length : from);
-    this.found = this.found.map((s) => ({ ...s, from: moved(s.from, false), to: moved(s.to, true) })).filter((s) => s.from < s.to);
-    this.work(() => void (this.state = this.state.update({ changes: { from, to, insert: textOf(text) } }).state));
+    // letters put in at the edge of a word belong to nothing yet, and a word that is gone has no colour
+    this.found = this.found.map((s) => ({ ...s, from: changes.mapPos(s.from, 1), to: changes.mapPos(s.to, -1) })).filter((s) => s.from < s.to);
+    this.work(() => void (this.state = this.state.update({ changes }).state));
   }
 
   /** From here to there, in order, none over another. `isAll`: false as long as there is more to read. */
@@ -82,3 +80,18 @@ export class Coloured {
 
 /** With its own line ends: `EditorState` would take `\r\n` for one letter. */
 const textOf = (code: string): Text => Text.of(code.split("\n"));
+
+/** What has changed; line by line if there are as many lines as before, as when a long code goes further in. */
+function differences(old: string, now: string): readonly { readonly from: number; readonly to: number; readonly text: string }[] {
+  const change = difference(old, now);
+  if (!change) return [];
+  const [was, is] = [old.slice(change.from, change.to).split("\n"), change.text.split("\n")];
+  if (was.length !== is.length) return [change];
+  let start = change.from;
+  return was.flatMap((line, n) => {
+    const part = difference(line, is[n]!);
+    const at = start;
+    start += line.length + 1;
+    return part ? [{ ...part, from: at + part.from, to: at + part.to }] : [];
+  });
+}

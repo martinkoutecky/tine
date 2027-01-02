@@ -17,11 +17,11 @@ type Translated = Exclude<Language, "en">;
 const TRANSLATED: readonly Translated[] = ["zh", "fa"];
 
 /** What the app itself says in the active language. */
-const OF_APP = /^(closing|adding|cannot|device|diagnostic|graph|link|plainStart|publish\.why)\.|^capture\.name$/;
+const OF_APP = /^(closing|adding|cannot|device|diagnostic|graph|link|plainStart|publish\.why|tray\.menu)\.|^capture\.name$/;
 /** What the command line says (English). */
 const OF_CLI = /^(refused|readOnly|queries|publish\.cli)\./;
 /** What stands in a website beside the notes, in the active language, found by its key. */
-const OF_SITE = /^(site\.|box\.|field\.[A-Z]|worked\.(hours|minutes)|take\.label|queries\.(NotRun|LeftOut)|query\.(title|empty|sampled)|seek\.of|print\.label|reference\.isGone|block\.empty$|computed\.off$)/;
+const OF_SITE = /^(site\.|box\.|field\.[A-Z]|worked\.(hours|minutes)|take\.label|queries\.(NotRun|LeftOut)|query\.(title|empty|sampled|count)|seek\.of|print\.label|reference\.isGone|block\.empty$|computed\.off$)/;
 
 const VARIANT: Readonly<Record<Language, string>> = {
   en: "InLanguage::English",

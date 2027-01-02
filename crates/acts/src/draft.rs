@@ -1,5 +1,5 @@
 use crate::away::roots_of;
-use crate::found::Found;
+use crate::found::{Found, Row};
 use crate::{Cursor, Edited, Expects, GoneBlocks, Outcome, Reason, Seek, Told, Uses, What, Wish, World};
 use page::{
     Answer, Directory, GivenId, Moment, Patch, PropertyName, Settings, becomes_head, closing, file_form, head_to_be,
@@ -368,19 +368,24 @@ impl<'a> Draft<'a> {
         found: &Found,
         patches: impl IntoIterator<Item = Patch, IntoIter: DoubleEndedIterator>,
     ) {
+        let row = Row::of(found.block());
+        let mut changes: Vec<Change> = Vec::new();
         for Patch { part, text } in patches.into_iter().rev() {
             if !text.is_empty() {
                 let first = self.stamps.take(text.len()).first;
-                let mut spot = found.spot(part.start);
-                if text.starts_with('\n') {
-                    spot.behind = found.block().behind_erased(part.start);
-                }
-                self.make(Change::Type { spot, first, text });
+                let is_line = text.starts_with('\n');
+                let behind = if is_line { found.block().behind_erased(part.start) } else { row.behind(part.start) };
+                changes.push(Change::Type { spot: Spot { behind, ..found.spot(0) }, first, text });
             }
-            if !part.is_empty() {
-                self.make(Change::Erase { letters: found.letters(part) });
+            let gone = row.letters(part);
+            match changes.last_mut() {
+                _ if gone.is_empty() => {}
+                Some(Change::Erase { letters }) => letters.runs.extend(gone),
+                _ => changes.push(Change::Erase { letters: found.these(gone) }),
             }
         }
+        // all at once: a long code has a change for each of its lines
+        self.make_all(Edit(changes));
     }
 
     /// The cursor stood before the words of a block, and signs or a word were put there: it stays before the words, for what is

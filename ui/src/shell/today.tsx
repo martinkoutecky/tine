@@ -8,7 +8,7 @@ import { arrangesToday, type Part, sectionsOfToday } from "../surface";
 import { freePage } from "./arranged";
 import { isSameDay, onNewDay, today } from "./days";
 import { boxed, inText, More, PageName, underPage } from "./entries";
-import type { Frame } from "./frame";
+import type { Frame, LeftBox } from "./frame";
 import { answerTo, once } from "./leading";
 import { type Ahead, Answers, saysNothing, type Stands } from "./queries";
 import type { Giver, Under } from "./under";
@@ -240,7 +240,7 @@ class Arranged implements Way {
 
   parts(): readonly Part[] {
     const seen = this.tree.filter((node) => !this.isSilent(node));
-    return seen.map((node): Part => ({ key: `block ${node.row.block}`, box: null, shows: { page: this.page, block: node.row.block }, levels: "asThere", asks: true, without: this.silentUnder(node) }));
+    return seen.map((node): Part => ({ key: `block ${node.row.block}`, box: null, shows: { page: this.page, block: node.row.block }, levels: "asThere", asks: true, isOfEachDay: true, without: this.silentUnder(node) }));
   }
 
   end(): void {
@@ -253,12 +253,12 @@ class Arranged implements Way {
 const daysToCome = (): Question => ({ Days: { today: today(), ahead: true } });
 /** So many days are shown at first, and twice as many each time one asks for more. */
 const FIRST = 30;
-/** Once opened it stays so until Tine is closed. */
-const [isOpen, open] = createSignal(false);
 
-/** In the place of `{{upcoming}}`: the days after today with notes or mentions, the nearest first. */
-export function drawUpcoming(frame: Frame, core: Core, box: HTMLElement): () => void {
+/** In the place of `{{upcoming}}`: the days after today with notes or mentions, the nearest first. `left`: how the user has left this one. */
+export function drawUpcoming(frame: Frame, core: Core, box: HTMLElement, left: LeftBox): () => void {
   return inText(box, Object.assign(document.createElement("span"), { className: "names-under upcoming" }), () => {
+    const [isOpen, open] = createSignal(left.isOpen);
+    const turn = (): void => left.keep(open(!isOpen()));
     const [day, turns] = createSignal(today());
     const undo = onNewDay(turns);
     const [most, setMost] = createSignal(FIRST);
@@ -274,7 +274,7 @@ export function drawUpcoming(frame: Frame, core: Core, box: HTMLElement): () => 
     };
     return (
       <>
-        <button class="fold" aria-label={say("today.foldUpcoming")} aria-expanded={isOpen()} onClick={() => open(!isOpen())} />
+        <button class="fold" aria-label={say("today.foldUpcoming")} aria-expanded={isOpen()} onClick={turn} />
         <strong>{say("today.upcoming")}</strong> <span class="none">{answer() && sayCount("today.days", count())}</span>
         <When when={days().length}>
           <ul class="tree">

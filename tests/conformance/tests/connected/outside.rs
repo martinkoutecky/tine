@@ -72,7 +72,7 @@ pub(crate) fn in_window() -> ExitCode {
     let args: Vec<_> = std::env::args().skip(1).collect();
     let [flag, path, json, _, name, id] = &args[..] else { panic!() };
     let started = doors::start([flag.clone(), path.clone()].into_iter(), || None);
-    let Start::App(all, First::Graph(Opened { windows, .. })) = started else { panic!() };
+    let Start::App(all, First::Graph { opened: Opened { windows, .. }, .. }) = started else { panic!() };
     let show = Show::Page(name.clone());
     let window = windows.planned(Begin::With(show.clone())).name;
     let (_, news) = windows.opened(&window).unwrap();

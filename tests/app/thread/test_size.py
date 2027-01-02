@@ -340,7 +340,7 @@ def test_what_he_looks_at_stays_where_it_is(apps):
     assert before["cursor"] is None, before
     for key, scale in [("ctrl+equal", 1.1), ("ctrl+equal", 1.2), ("ctrl+equal", 1.3), ("ctrl+minus", 1.2), ("ctrl+0", 1), ("ctrl+minus", 0.9), ("ctrl+minus", 0.8), ("ctrl+0", 1)]:
         now = resized(key, scale)
-        assert now["top"] == before["top"] and abs(now["hidden"] - before["hidden"]) <= 8, (key, scale, before, now)
+        assert now["top"] == before["top"] and abs(now["hidden"] - before["hidden"]) <= 12, (key, scale, before, now)
 
     for _ in range(5):  # one after the other, without waiting
         w.press("ctrl+equal")

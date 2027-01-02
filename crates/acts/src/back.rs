@@ -6,7 +6,7 @@ use page::print_of;
 use rules::{
     Block, BlockId, Change, Edit, Fate, Letters, Page, PageId, Pages, Place, Run, Seat, Spot, Stamp, Stand, apply,
 };
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 #[derive(Clone, Debug, Default)]
 pub struct Back {
@@ -105,11 +105,16 @@ impl Back {
     pub fn of(before: &Pages, edit: &Edit) -> Self {
         let mut back = Back::default();
         let mut now = before.clone();
-        for change in &edit.0 {
-            let after = apply(&now, &Edit(vec![change.clone()]));
-            let reverse = back.reverse_of(change, &now, &after);
+        let mut left = &edit.0[..];
+        while !left.is_empty() {
+            let (these, behind) = left.split_at(typed_together(left, &now));
+            let after = apply(&now, &Edit(these.to_vec()));
+            let reverse = match these {
+                [change] => back.reverse_of(change, &now, &after),
+                many => back.reverse_of_typed(many, &after),
+            };
             back.by_change.splice(0..0, reverse);
-            now = after;
+            (now, left) = (after, behind);
         }
         back.settle(&now);
         back
@@ -343,6 +348,19 @@ impl Back {
         }
     }
 
+    /// Of `typed_together`: they go together, too.
+    fn reverse_of_typed(&mut self, changes: &[Change], after: &Pages) -> Vec<Reverse> {
+        let typed = changes.iter().filter_map(|change| match change {
+            Change::Type { spot, first, text } => Some((spot, Run::new(*first, text.len() as u32))),
+            _ => None,
+        });
+        let (spots, runs): (Vec<&Spot>, Vec<Run>) = typed.unzip();
+        let Some((page, position)) = spots.first().and_then(|s| after.block(s.page, s.block)) else { return vec![] };
+        let letters = Letters { page: page.id, block: page.row()[position].id, runs };
+        self.put.push(letters.clone());
+        vec![Reverse::Do(Change::Erase { letters })]
+    }
+
     /// Of what was put in, only what is left standing.
     fn settle(&mut self, after: &Pages) {
         let put = std::mem::take(&mut self.put);
@@ -354,6 +372,25 @@ impl Back {
         self.put.shrink_to_fit();
         self.moved.shrink_to_fit();
     }
+}
+
+/// How many changes from the first on can be seen as one: texts typed into one block that stands, behind letters that are in it.
+fn typed_together(changes: &[Change], pages: &Pages) -> usize {
+    let typed = |change: &Change| match change {
+        Change::Type { spot, text, .. } if !text.is_empty() => Some(*spot),
+        _ => None,
+    };
+    let Some(seat) = changes.first().and_then(typed) else { return 1 };
+    let spots: Vec<Spot> =
+        changes.iter().map_while(typed).take_while(|s| (s.page, s.block) == (seat.page, seat.block)).collect();
+    let Some((page, position)) = pages.block(seat.page, seat.block).filter(|_| spots.len() > 1) else { return 1 };
+    let behind: Vec<Run> = spots.iter().filter_map(|s| Some(Run::new(s.behind?, 1))).collect();
+    let stand: HashSet<Stamp> = page.row()[position]
+        .those(&behind, |fate| *fate == Fate::Stands)
+        .into_iter()
+        .map(|(_, run)| run.first)
+        .collect();
+    spots.iter().take_while(|s| s.behind.is_none_or(|letter| stand.contains(&letter))).count().max(1)
 }
 
 /// What has gone back, on trial.
@@ -521,13 +558,7 @@ fn those(pages: &Pages, letters: Letters, are: impl Fn(&Fate) -> bool) -> Letter
     let Some((page, position)) = pages.remembered_block(letters.page, letters.block) else {
         return Letters { runs: vec![], ..letters };
     };
-    let stretches = page.row()[position].stretches().iter().filter(|s| are(&s.fate));
-    let stands: Vec<Run> = stretches.map(|s| s.run).collect();
-    let common = |a: &Run, b: &Run| {
-        let (from, to) = (a.first.max(b.first), a.first.plus(a.len).min(b.first.plus(b.len)));
-        (from < to).then(|| Run::new(from, to.since(from)))
-    };
-    let runs = letters.runs.iter().flat_map(|r| stands.iter().filter_map(|s| common(r, s))).collect();
+    let runs = page.row()[position].those(&letters.runs, are).into_iter().map(|(_, run)| run).collect();
     Letters { runs, ..letters }
 }
 
@@ -554,7 +585,11 @@ fn is_whole(pages: &Pages, letters: &Letters) -> bool {
         }
         left.extend(here);
     }
-    letters.runs.iter().all(|run| left.iter().any(|l| l.holds(run.first) && l.holds(run.last())))
+    left.sort_unstable_by_key(|l| l.first);
+    letters.runs.iter().all(|run| {
+        let at = left.partition_point(|l| l.first <= run.first);
+        at > 0 && left[at - 1].holds(run.first) && left[at - 1].holds(run.last())
+    })
 }
 
 /// The letter that stood before this one in the block, also if it was erased.

@@ -19,6 +19,7 @@ mod publish;
 #[cfg(target_os = "linux")]
 mod sign;
 mod stream;
+mod tray;
 mod views;
 
 use ask::{Answer, Means, Question, Questions};
@@ -84,7 +85,7 @@ fn said(app: AppHandle, window: Webview, windows: Own, messages: Vec<FromWindow>
         match wanted {
             ForTheApp::OpenWindow(show) => {
                 let plan = windows.planned(Begin::With(show));
-                makes_a_window(&app, &windows, move |app, windows| open(app, windows, plan, true).map(drop))
+                makes_a_window(&app, &windows, move |app, windows| open(app, windows, plan, Comes::InFront).map(drop))
             }
             ForTheApp::OpenAddress(address) => {
                 let (windows, name) = (windows.0.clone(), window.label().to_owned());
@@ -182,6 +183,20 @@ fn said(app: AppHandle, window: Webview, windows: Own, messages: Vec<FromWindow>
             }
             ForTheApp::CaptureKey => {
                 capture_key::holds(&app);
+                Ok(())
+            }
+            ForTheApp::Tray => {
+                tray::holds(&app);
+                Ok(())
+            }
+            ForTheApp::MayBeHidden => {
+                tray::hides(&window.window());
+                Ok(())
+            }
+            ForTheApp::MustBeSeen => {
+                if !window.window().is_visible().unwrap_or(true) {
+                    graphs::comes_forward(&window.window());
+                }
                 Ok(())
             }
         }
@@ -534,24 +549,35 @@ const FALLS: &str = r#"{
   WebAssembly.instantiate = async (...given) => { const made = await plain.apply(WebAssembly, given); return made.instance ? fitted(made) : made; };
 }"#;
 
-/// Makes a window that is planned. `in_front`: it takes the keyboard.
-pub(crate) fn open(app: &AppHandle, windows: &Windows, plan: Planned, in_front: bool) -> tauri::Result<WebviewWindow> {
-    let made = build(app, windows, &plan, in_front);
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Comes {
+    /// It takes the keyboard.
+    InFront,
+    Behind,
+    /// It waits in the tray.
+    Hidden,
+}
+
+/// Makes a window that is planned.
+pub(crate) fn open(app: &AppHandle, windows: &Windows, plan: Planned, comes: Comes) -> tauri::Result<WebviewWindow> {
+    let made = build(app, windows, &plan, comes);
     if made.is_err() {
         windows.closed(&plan.name);
     }
     made
 }
 
-fn build(app: &AppHandle, windows: &Windows, plan: &Planned, in_front: bool) -> tauri::Result<WebviewWindow> {
+fn build(app: &AppHandle, windows: &Windows, plan: &Planned, comes: Comes) -> tauri::Result<WebviewWindow> {
     let size = plan.size;
     let builder = WebviewWindowBuilder::new(app, &plan.name, WebviewUrl::default())
         .title(windows.title())
-        .focused(in_front)
+        .focused(comes != Comes::Behind) // on X it would get no keyboard when it is shown
+        .visible(comes != Comes::Hidden)
         .inner_size(size.width, size.height)
         .maximized(size.maximized);
     let window = made(looks::worn(app, builder, &graphs(app).dress()))?;
-    if in_front {
+    tray::watches(&window)?;
+    if comes == Comes::InFront {
         window.set_focus()?;
     }
     Ok(window)
@@ -1031,6 +1057,10 @@ fn on_event(app: &AppHandle, all: &Graphs, views: &Views, event: RunEvent) {
             {
                 windows.sized(&label, size);
             }
+            #[cfg(not(target_os = "linux"))]
+            if app.get_window(&label).is_some_and(|window| window.is_minimized().unwrap_or(false)) {
+                all.minimized(&label);
+            }
         }
         // GTK counts as the page does at its first size, whatever the type says
         RunEvent::WindowEvent {
@@ -1052,7 +1082,12 @@ fn on_event(app: &AppHandle, all: &Graphs, views: &Views, event: RunEvent) {
                 looks::grounded(&window, &all.dress());
             }
         }
-        RunEvent::WindowEvent { label, event: WindowEvent::Focused(true), .. } => all.focused(&label),
+        RunEvent::WindowEvent { label, event: WindowEvent::Focused(true), .. } => {
+            // one that was hidden meanwhile is told late
+            if !app.get_window(&label).is_some_and(|window| tray::is_hidden(&window)) {
+                all.focused(&label);
+            }
+        }
         RunEvent::WindowEvent { label, event: WindowEvent::Destroyed, .. } => {
             app.state::<stream::Streams>().closed(&label);
             views.owner_closed(&label);
@@ -1110,6 +1145,10 @@ fn main() -> ExitCode {
         }
         Start::App(all, first) => (all, first),
     };
+    // Two: one for each core costs memory (18 MB with twelve). So no command may wait in one: that goes to `spawn_blocking`.
+    let two = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build();
+    let two = two.expect("two threads can be started");
+    tauri::async_runtime::set(two.handle().clone());
     let turns = Arc::new(Turns::default());
     let views = Arc::new(Views::default());
     let seen = views.clone();
@@ -1212,6 +1251,9 @@ fn main() -> ExitCode {
                 std::process::exit(1); // given back, tauri would make a panic of it
             }
             capture_key::holds(app.handle());
+            if graphs(app.handle()).had_tray() {
+                tray::holds(app.handle());
+            }
             let plugins = plugins::Plugins::new(app.handle());
             app.manage(plugins.clone());
             graphs(app.handle()).run_plugins_with(Arc::new(plugins::WebViews(plugins)));
