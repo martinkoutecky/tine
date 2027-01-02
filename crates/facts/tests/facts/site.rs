@@ -255,6 +255,11 @@ fn nothing_is_published_where_one_cannot_tell() {
         ("{:a 1}\n:hidden [\"/priv\"]}", "config.edn"),
         ("{:a 1} {:hidden [\"/priv\"]}", "config.edn"),
         ("{:hidden [\"/a\"] :hidden [\"/b\"]}", ":hidden"),
+        // signs that aren't known here: what is a value of what?
+        ("{:a ##Inf :hidden [\"/priv\"] :b ##NaN :c 1}", "config.edn"),
+        ("{:a ^:k :v :hidden [\"/priv\"] :b ^:k :w}", "config.edn"),
+        ("{:a ^:k :v :hidden ^:k [\"/priv\"]}", "config.edn"),
+        ("{:a @(b) :hidden [\"/priv\"] :c @(d)}", "config.edn"),
     ] {
         assert_eq!(why(&Small::with(settings(config), &open)), NotPublished::SettingUnclear(entry.into()), "{config}");
     }
@@ -473,6 +478,15 @@ fn a_copy_from_a_sync_service_is_not_published() {
     let not = of(&small.graph, &Selected::AsMarked, true).map(|p| p.pages);
     assert_eq!(format!("{not:?}"), r#"Err(Copies(["Diary.Conflict"]))"#);
     assert_eq!(published(&Small::of(&[copy])).pages.len(), 1, "a page of this name");
+    for (file, other) in [
+        ("pages/Diary.Conflict1.md", "pages/Diary.md"),
+        ("pages/Diary.Conflict.md", "pages/diary.md"),
+        ("pages/A.Conflict.md", "pages/Z.md"),
+    ] {
+        let small = Small::of(&[(file, "- kanarek"), (other, "public:: false\n\n- a"), ("pages/Y.md", "- y")]);
+        let not = of(&small.graph, &Selected::All, true).map(|p| p.pages);
+        assert!(matches!(not, Err(NotPublished::Copies(_))), "{file}: {not:?}");
+    }
     // and what the refusal advises helps
     let other = ("pages/Diary.md", "public:: true\n\n- a");
     for mended in [("pages/Diary.Conflict.md", "public:: false\n\n- kanarek"), ("pages/Diary old.md", copy.1)] {
@@ -581,4 +595,80 @@ fn a_large_site() {
     .unwrap();
     took("drawn");
     println!("{} MB; the slowest: {slowest:?}", all >> 20);
+}
+
+/// Wherever they stand, and whoever draws that.
+#[test]
+fn what_he_wrote_for_himself_stays_at_home() {
+    let long = format!("- {}<!-- kanarek -->", "a ".repeat(60_000));
+    let quoted = format!("- seen <!-- kanarek -->\n  id:: {ID}\n- (({ID})) {{{{embed (({ID}))}}}}");
+    let mut out = Vec::new();
+    for (file, text) in [
+        ("pages/A.md", "about:: a <!-- kanarek -->\n\n- b"),
+        ("pages/A.md", "title:: a <!-- kanarek -->\n\n- b"),
+        ("pages/A.md", "- b\n  about:: a <!-- kanarek -->"),
+        ("pages/A.md", "- {{m}} {{one a <!-- kanarek -->}}"),
+        ("pages/A.md", "- TODO a <!-- kanarek -->\n  price:: 1\n- {{query (task TODO)}}\n  query-table:: true"),
+        ("pages/A.md", &*long),
+        ("pages/A.md", &*quoted),
+        ("pages/A.md", "- a\n  #+BEGIN_COMMENT\n  kanarek\n  #+END_COMMENT"),
+        (
+            "pages/A.org",
+            "# kanarek\n#+COMMENT: kanarek\n\n* a\n# kanarek\n- # kanarek\n#+BEGIN_COMMENT\nkanarek\n#+END_COMMENT",
+        ),
+        ("pages/A.org", "* a\n- b\n  # kanarek\n  #+BEGIN_COMMENT\n  kanarek\n  #+END_COMMENT\n- c"),
+        ("pages/A.org", "* COMMENT kanarek\n** kanarek\n* TODO COMMENT kanarek\n* b"),
+    ] {
+        let small = Small::with(settings("{:macros {\"m\" \"b <!-- kanarek -->\" \"one\" \"$1\"}}"), &[(file, text)]);
+        let all = of(&small.graph, &Selected::All, true).unwrap();
+        out.extend(
+            leaks(&drawn(&all, &[]).0, "kanarek")
+                .into_iter()
+                .map(|way| format!("{way}: {}", &text[..text.len().min(99)])),
+        );
+    }
+    assert!(out.is_empty(), "{out:#?}");
+    let code = Small::of(&[("pages/A.md", "public:: true\n\n- `<!-- seen -->`")]);
+    assert!(!leaks(&site(&code), "<!-- seen").is_empty(), "code says what it says");
+}
+
+#[test]
+fn how_tine_is_arranged_is_no_page_for_readers() {
+    let small = Small::of(&[
+        ("pages/A.md", "tine.journal-sections:: true\n\n- a"),
+        ("pages/B.md", "tine/exports:: true\n\n- a"),
+        ("pages/C.md", "- tine.favorites:: true\n- [[Z]]"),
+        ("pages/Y.md", "tine.exports:: true\npublic:: true\n\n- marked"),
+        ("pages/Z.md", "tine.icon:: x\n\n- z"),
+    ]);
+    let all = of(&small.graph, &Selected::All, true).unwrap();
+    assert_eq!(all.pages.iter().map(|(_, name)| &**name).collect::<Vec<_>>(), ["Y", "Z"]);
+}
+
+/// A setting whose place isn't clear keeps everything at home: a file as Logseq writes it is always clear.
+#[test]
+fn settings_as_logseq_writes_them_are_clear() {
+    for config in [
+        include_str!("../../../../fixtures/cli/graph/logseq/config.edn"),
+        include_str!("../../../../fixtures/cli/graph-org/logseq/config.edn"),
+        include_str!("../../../../fixtures/graphs/notebook/logseq/config.edn"),
+        include_str!("../../../../fixtures/graphs/old-mixed/logseq/config.edn"),
+        include_str!("../../../../fixtures/graphs/org-notes/logseq/config.edn"),
+        include_str!("../../../../fixtures/graphs/odd-files/logseq/config.edn"),
+        include_str!("../../../../fixtures/graphs/research/logseq/config.edn"),
+        include_str!("../../../../fixtures/queries/graph/logseq/config.edn"),
+    ] {
+        let small = Small::with(settings(config), &[("pages/A.md", "public:: true\n\n- a")]);
+        assert_eq!(of(&small.graph, &Selected::AsMarked, true).map(|p| p.pages.len()), Ok(1), "{config}");
+    }
+}
+
+/// What the page hides of a block and draws by stays, whatever goes from its words.
+#[test]
+fn a_block_stays_what_it_is_without_its_comment() {
+    let first = format!("public:: true\n\n- big <!-- kanarek -->\n  heading:: 2\n  id:: {ID}\n- (({ID}))");
+    let files = site(&Small::of(&[("pages/A.md", &*first)]));
+    let page = &files["pages/A.html"];
+    assert!(page.contains(&format!("id=\"{ID}\"")) && page.contains(&format!("#{ID}\"")), "{page}");
+    assert!(page.contains("print-heading") && leaks(&files, "kanarek").is_empty(), "{page}");
 }

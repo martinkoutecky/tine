@@ -266,8 +266,8 @@ pub(crate) fn diagnostic_event_changed_elsewhere(language: InLanguage) -> String
 pub(crate) fn diagnostic_event_core_fell(language: InLanguage, place: &str) -> String {
     match language {
         InLanguage::English => format!("The window’s core fell at {place}"),
-        InLanguage::Chinese => format!("The window’s core fell at {place}"),
-        InLanguage::Persian => format!("The window’s core fell at {place}"),
+        InLanguage::Chinese => format!("窗口内核在 {place} 处崩溃"),
+        InLanguage::Persian => format!("هستهٔ پنجره در {place} از کار افتاد"),
     }
 }
 pub(crate) fn diagnostic_event_drawing_failed(language: InLanguage) -> String {
@@ -821,8 +821,8 @@ pub(crate) fn publish_cli_too_large(pages: &str) -> String {
 pub(crate) fn publish_why_busy(language: InLanguage) -> String {
     match language {
         InLanguage::English => "A website is just being written there. Try again when that is done.",
-        InLanguage::Chinese => "A website is just being written there. Try again when that is done.",
-        InLanguage::Persian => "A website is just being written there. Try again when that is done.",
+        InLanguage::Chinese => "那里正在写入一个网站。请等它完成后重试。",
+        InLanguage::Persian => "هم‌اکنون وبگاهی آنجا نوشته می‌شود. پس از پایان آن دوباره تلاش کنید.",
     }
     .into()
 }
@@ -831,11 +831,9 @@ pub(crate) fn publish_why_changed(language: InLanguage) -> String {
         InLanguage::English => {
             "Nothing was written: what was to be published changed again and again meanwhile. Look once more and publish again."
         }
-        InLanguage::Chinese => {
-            "Nothing was written: what was to be published changed again and again meanwhile. Look once more and publish again."
-        }
+        InLanguage::Chinese => "未写入任何内容：期间要发布的内容一再变化。请再查看一次，然后重新发布。",
         InLanguage::Persian => {
-            "Nothing was written: what was to be published changed again and again meanwhile. Look once more and publish again."
+            "چیزی نوشته نشد: آنچه باید منتشر می‌شد در این میان بارها تغییر کرد. یک بار دیگر ببینید و دوباره منتشر کنید."
         }
     }
     .into()
@@ -846,18 +844,18 @@ pub(crate) fn publish_why_copies(language: InLanguage, pages: &str) -> String {
             "Nothing was published: these pages are copies that a sync service has laid beside others, and what has become private since may stand in them: {pages}. Mark each with “public:: false”, or rename it if it is a page of its own."
         ),
         InLanguage::Chinese => format!(
-            "Nothing was published: these pages are copies that a sync service has laid beside others, and what has become private since may stand in them: {pages}. Mark each with “public:: false”, or rename it if it is a page of its own."
+            "未发布任何内容：以下页面是同步服务在原页面旁放置的副本，其中可能还有此后已改为私密的内容：{pages}。请给每个页面标上“public:: false”；如果它本身就是独立的页面，请重命名。"
         ),
         InLanguage::Persian => format!(
-            "Nothing was published: these pages are copies that a sync service has laid beside others, and what has become private since may stand in them: {pages}. Mark each with “public:: false”, or rename it if it is a page of its own."
+            "چیزی منتشر نشد: این صفحه‌ها رونوشت‌هایی‌اند که یک سرویس همگام‌سازی کنار صفحه‌های دیگر گذاشته است، و شاید آنچه از آن پس خصوصی شده در آن‌ها باشد: {pages}. هر کدام را با «\u{2066}public:: false\u{2069}» نشان کنید، یا اگر صفحه‌ای جداگانه است نامش را تغییر دهید."
         ),
     }
 }
 pub(crate) fn publish_why_failed(language: InLanguage, why: &str) -> String {
     match language {
         InLanguage::English => format!("The website could not be written: {why}. What was there before is as it was."),
-        InLanguage::Chinese => format!("The website could not be written: {why}. What was there before is as it was."),
-        InLanguage::Persian => format!("The website could not be written: {why}. What was there before is as it was."),
+        InLanguage::Chinese => format!("无法写入网站：{why}。原有内容保持不变。"),
+        InLanguage::Persian => format!("وبگاه نوشته نشد: {why}. آنچه پیش‌تر آنجا بود همان‌گونه مانده است."),
     }
 }
 pub(crate) fn publish_why_in_a_graph(language: InLanguage) -> String {
@@ -865,12 +863,8 @@ pub(crate) fn publish_why_in_a_graph(language: InLanguage) -> String {
         InLanguage::English => {
             "The website can't be written into a graph or into Tine's own folder. Choose another place."
         }
-        InLanguage::Chinese => {
-            "The website can't be written into a graph or into Tine's own folder. Choose another place."
-        }
-        InLanguage::Persian => {
-            "The website can't be written into a graph or into Tine's own folder. Choose another place."
-        }
+        InLanguage::Chinese => "网站不能写入图谱或 Tine 自己的文件夹。请换一个位置。",
+        InLanguage::Persian => "وبگاه را نمی‌توان درون یک گراف یا پوشهٔ خود Tine نوشت. جای دیگری برگزینید.",
     }
     .into()
 }
@@ -879,19 +873,17 @@ pub(crate) fn publish_why_is_there(language: InLanguage, folder: &str) -> String
         InLanguage::English => format!(
             "Nothing was written: there is a website in {folder} already. It is replaced only if you ask for that (on the command line with --force)."
         ),
-        InLanguage::Chinese => format!(
-            "Nothing was written: there is a website in {folder} already. It is replaced only if you ask for that (on the command line with --force)."
-        ),
+        InLanguage::Chinese => format!("未写入任何内容：{folder} 中已有一个网站。只有在你要求时才会替换它（命令行中用 --force）。"),
         InLanguage::Persian => format!(
-            "Nothing was written: there is a website in {folder} already. It is replaced only if you ask for that (on the command line with --force)."
+            "چیزی نوشته نشد: در {folder} از پیش وبگاهی هست. تنها اگر بخواهید جایگزین می‌شود (در خط فرمان با \u{2066}--force\u{2069})."
         ),
     }
 }
 pub(crate) fn publish_why_no_folder(language: InLanguage, folder: &str) -> String {
     match language {
         InLanguage::English => format!("Nothing was written: {folder} is no folder that Tine has made."),
-        InLanguage::Chinese => format!("Nothing was written: {folder} is no folder that Tine has made."),
-        InLanguage::Persian => format!("Nothing was written: {folder} is no folder that Tine has made."),
+        InLanguage::Chinese => format!("未写入任何内容：{folder} 不是 Tine 创建的文件夹。"),
+        InLanguage::Persian => format!("چیزی نوشته نشد: {folder} پوشه‌ای نیست که Tine ساخته باشد."),
     }
 }
 pub(crate) fn publish_why_no_name(language: InLanguage, folder: &str) -> String {
@@ -899,11 +891,9 @@ pub(crate) fn publish_why_no_name(language: InLanguage, folder: &str) -> String 
         InLanguage::English => format!(
             "Nothing was written: {folder} can't be made: its name is empty, or has a sign in it that no folder can have, such as “/”. Choose another name."
         ),
-        InLanguage::Chinese => format!(
-            "Nothing was written: {folder} can't be made: its name is empty, or has a sign in it that no folder can have, such as “/”. Choose another name."
-        ),
+        InLanguage::Chinese => format!("未写入任何内容：无法创建 {folder}：名称为空，或含有文件夹名称不能使用的符号，例如“/”。请换一个名称。"),
         InLanguage::Persian => format!(
-            "Nothing was written: {folder} can't be made: its name is empty, or has a sign in it that no folder can have, such as “/”. Choose another name."
+            "چیزی نوشته نشد: {folder} ساخته نمی‌شود: نامش خالی است، یا نشانه‌ای دارد که در نام هیچ پوشه‌ای نمی‌آید، مانند «/». نام دیگری برگزینید."
         ),
     }
 }
@@ -912,19 +902,17 @@ pub(crate) fn publish_why_no_parent(language: InLanguage, folder: &str) -> Strin
         InLanguage::English => format!(
             "Nothing was written: there is no folder {folder}. Make it first, or choose another place."
         ),
-        InLanguage::Chinese => format!(
-            "Nothing was written: there is no folder {folder}. Make it first, or choose another place."
-        ),
+        InLanguage::Chinese => format!("未写入任何内容：没有文件夹 {folder}。请先创建它，或换一个位置。"),
         InLanguage::Persian => format!(
-            "Nothing was written: there is no folder {folder}. Make it first, or choose another place."
+            "چیزی نوشته نشد: پوشه‌ای به نام {folder} نیست. نخست آن را بسازید، یا جای دیگری برگزینید."
         ),
     }
 }
 pub(crate) fn publish_why_no_query_answer(language: InLanguage, why: &str) -> String {
     match language {
         InLanguage::English => format!("Nothing was published: {why}"),
-        InLanguage::Chinese => format!("Nothing was published: {why}"),
-        InLanguage::Persian => format!("Nothing was published: {why}"),
+        InLanguage::Chinese => format!("未发布任何内容：{why}"),
+        InLanguage::Persian => format!("چیزی منتشر نشد: {why}"),
     }
 }
 pub(crate) fn publish_why_no_text(language: InLanguage, pages: &str) -> String {
@@ -933,18 +921,18 @@ pub(crate) fn publish_why_no_text(language: InLanguage, pages: &str) -> String {
             "Nothing was published: the files of these pages are no text, or not in UTF-8, so nobody can tell whether they are private: {pages}. Mend them, or hide them with :hidden in logseq/config.edn."
         ),
         InLanguage::Chinese => format!(
-            "Nothing was published: the files of these pages are no text, or not in UTF-8, so nobody can tell whether they are private: {pages}. Mend them, or hide them with :hidden in logseq/config.edn."
+            "未发布任何内容：以下页面的文件不是文本或不是 UTF-8，无法判断它们是否私密：{pages}。请修复这些文件，或在 logseq/config.edn 中用 :hidden 隐藏它们。"
         ),
         InLanguage::Persian => format!(
-            "Nothing was published: the files of these pages are no text, or not in UTF-8, so nobody can tell whether they are private: {pages}. Mend them, or hide them with :hidden in logseq/config.edn."
+            "چیزی منتشر نشد: فایل‌های این صفحه‌ها متن نیستند یا UTF-8 نیستند، پس کسی نمی‌تواند بگوید خصوصی‌اند یا نه: {pages}. آن‌ها را درست کنید، یا با \u{2066}:hidden\u{2069} در \u{2066}logseq/config.edn\u{2069} پنهانشان کنید."
         ),
     }
 }
 pub(crate) fn publish_why_not_all_of_it(language: InLanguage) -> String {
     match language {
         InLanguage::English => "not all of the graph could be asked",
-        InLanguage::Chinese => "not all of the graph could be asked",
-        InLanguage::Persian => "not all of the graph could be asked",
+        InLanguage::Chinese => "无法查询整个图谱",
+        InLanguage::Persian => "از همهٔ گراف نمی‌شد پرسید",
     }
     .into()
 }
@@ -953,11 +941,9 @@ pub(crate) fn publish_why_not_ours(language: InLanguage, folder: &str, file: &st
         InLanguage::English => format!(
             "Nothing was written: {folder} holds something that is not of this website: {file}. Choose another place or name."
         ),
-        InLanguage::Chinese => format!(
-            "Nothing was written: {folder} holds something that is not of this website: {file}. Choose another place or name."
-        ),
+        InLanguage::Chinese => format!("未写入任何内容：{folder} 中有不属于此网站的内容：{file}。请换一个位置或名称。"),
         InLanguage::Persian => format!(
-            "Nothing was written: {folder} holds something that is not of this website: {file}. Choose another place or name."
+            "چیزی نوشته نشد: {folder} چیزی دارد که از این وبگاه نیست: {file}. جا یا نام دیگری برگزینید."
         ),
     }
 }
@@ -966,11 +952,9 @@ pub(crate) fn publish_why_not_read(language: InLanguage, pages: &str) -> String 
         InLanguage::English => format!(
             "Nothing was published: these files or folders can't be read, so it is not known whether they are private: {pages}"
         ),
-        InLanguage::Chinese => format!(
-            "Nothing was published: these files or folders can't be read, so it is not known whether they are private: {pages}"
-        ),
+        InLanguage::Chinese => format!("未发布任何内容：以下文件或文件夹无法读取，不知道它们是否私密：{pages}"),
         InLanguage::Persian => format!(
-            "Nothing was published: these files or folders can't be read, so it is not known whether they are private: {pages}"
+            "چیزی منتشر نشد: این فایل‌ها یا پوشه‌ها خوانده نمی‌شوند، پس دانسته نیست که خصوصی‌اند یا نه: {pages}"
         ),
     }
 }
@@ -979,11 +963,9 @@ pub(crate) fn publish_why_nothing(language: InLanguage) -> String {
         InLanguage::English => {
             "No page is public, so nothing was published. Write “public:: true” into the first line of each page that may be read by others."
         }
-        InLanguage::Chinese => {
-            "No page is public, so nothing was published. Write “public:: true” into the first line of each page that may be read by others."
-        }
+        InLanguage::Chinese => "没有公开的页面，因此未发布任何内容。请在每个可供他人阅读的页面的第一行写上“public:: true”。",
         InLanguage::Persian => {
-            "No page is public, so nothing was published. Write “public:: true” into the first line of each page that may be read by others."
+            "هیچ صفحه‌ای عمومی نیست، پس چیزی منتشر نشد. در سطر نخست هر صفحه‌ای که دیگران می‌توانند بخوانند «\u{2066}public:: true\u{2069}» بنویسید."
         }
     }
     .into()
@@ -991,8 +973,8 @@ pub(crate) fn publish_why_nothing(language: InLanguage) -> String {
 pub(crate) fn publish_why_nothing_found(language: InLanguage) -> String {
     match language {
         InLanguage::English => "The query finds nothing, so nothing was published.",
-        InLanguage::Chinese => "The query finds nothing, so nothing was published.",
-        InLanguage::Persian => "The query finds nothing, so nothing was published.",
+        InLanguage::Chinese => "查询没有找到任何内容，因此未发布任何内容。",
+        InLanguage::Persian => "پرس‌وجو چیزی نمی‌یابد، پس چیزی منتشر نشد.",
     }
     .into()
 }
@@ -1001,11 +983,9 @@ pub(crate) fn publish_why_nothing_private(language: InLanguage) -> String {
         InLanguage::English => {
             "Nothing was published: all pages that were asked for are marked as private, with “public:: false”."
         }
-        InLanguage::Chinese => {
-            "Nothing was published: all pages that were asked for are marked as private, with “public:: false”."
-        }
+        InLanguage::Chinese => "未发布任何内容：要发布的页面都用“public:: false”标为私密。",
         InLanguage::Persian => {
-            "Nothing was published: all pages that were asked for are marked as private, with “public:: false”."
+            "چیزی منتشر نشد: همهٔ صفحه‌های خواسته‌شده با «\u{2066}public:: false\u{2069}» خصوصی نشان شده‌اند."
         }
     }
     .into()
@@ -1015,11 +995,9 @@ pub(crate) fn publish_why_old_stays(language: InLanguage, folder: &str) -> Strin
         InLanguage::English => format!(
             "The new website stands, but what was there before could not all be taken away. It lies in {folder} now, with pages that you may have taken back since: delete that folder before you hand anything on."
         ),
-        InLanguage::Chinese => format!(
-            "The new website stands, but what was there before could not all be taken away. It lies in {folder} now, with pages that you may have taken back since: delete that folder before you hand anything on."
-        ),
+        InLanguage::Chinese => format!("新网站已建好，但原有内容未能全部移除。它们现在位于 {folder}，其中可能有你此后已撤下的页面：把任何东西交给别人之前，请先删除该文件夹。"),
         InLanguage::Persian => format!(
-            "The new website stands, but what was there before could not all be taken away. It lies in {folder} now, with pages that you may have taken back since: delete that folder before you hand anything on."
+            "وبگاه تازه ساخته شد، اما آنچه پیش‌تر آنجا بود همه برداشته نشد. اکنون در {folder} است، با صفحه‌هایی که شاید از آن پس پس گرفته باشید: پیش از آنکه چیزی را به کسی بدهید، آن پوشه را حذف کنید."
         ),
     }
 }
@@ -1028,11 +1006,9 @@ pub(crate) fn publish_why_setting_unclear(language: InLanguage, entry: &str) -> 
         InLanguage::English => format!(
             "Nothing was published: logseq/config.edn can't be understood ({entry}), so it is not known what is hidden or private. Mend it first."
         ),
-        InLanguage::Chinese => format!(
-            "Nothing was published: logseq/config.edn can't be understood ({entry}), so it is not known what is hidden or private. Mend it first."
-        ),
+        InLanguage::Chinese => format!("未发布任何内容：无法理解 logseq/config.edn（{entry}），不知道哪些内容被隐藏或是私密的。请先修复它。"),
         InLanguage::Persian => format!(
-            "Nothing was published: logseq/config.edn can't be understood ({entry}), so it is not known what is hidden or private. Mend it first."
+            "چیزی منتشر نشد: \u{2066}logseq/config.edn\u{2069} فهمیده نمی‌شود ({entry})، پس دانسته نیست چه چیزی پنهان یا خصوصی است. نخست آن را درست کنید."
         ),
     }
 }
@@ -1041,11 +1017,9 @@ pub(crate) fn publish_why_settings_broken(language: InLanguage) -> String {
         InLanguage::English => {
             "Nothing was published: logseq/config.edn can't be read, so it is not known what is hidden and what is private. Mend it first."
         }
-        InLanguage::Chinese => {
-            "Nothing was published: logseq/config.edn can't be read, so it is not known what is hidden and what is private. Mend it first."
-        }
+        InLanguage::Chinese => "未发布任何内容：无法读取 logseq/config.edn，不知道哪些内容被隐藏、哪些是私密的。请先修复它。",
         InLanguage::Persian => {
-            "Nothing was published: logseq/config.edn can't be read, so it is not known what is hidden and what is private. Mend it first."
+            "چیزی منتشر نشد: \u{2066}logseq/config.edn\u{2069} خوانده نمی‌شود، پس دانسته نیست چه چیزی پنهان و چه چیزی خصوصی است. نخست آن را درست کنید."
         }
     }
     .into()
@@ -1055,11 +1029,9 @@ pub(crate) fn publish_why_still_reading(language: InLanguage) -> String {
         InLanguage::English => {
             "The graph is still being read, so not every private page is known yet. Try again in a moment."
         }
-        InLanguage::Chinese => {
-            "The graph is still being read, so not every private page is known yet. Try again in a moment."
-        }
+        InLanguage::Chinese => "图谱仍在读取中，还不能确定所有私密页面。请稍后重试。",
         InLanguage::Persian => {
-            "The graph is still being read, so not every private page is known yet. Try again in a moment."
+            "گراف هنوز در حال خوانده شدن است و همهٔ صفحه‌های خصوصی هنوز شناخته نشده‌اند. کمی بعد دوباره تلاش کنید."
         }
     }
     .into()
@@ -1069,11 +1041,9 @@ pub(crate) fn publish_why_too_much(language: InLanguage, most: &str, file: &str,
         InLanguage::English => format!(
             "Nothing was written: the pictures and files that belong to these pages are larger than {most} MiB together. The largest is {file}, {size} MiB. If that is meant, allow more."
         ),
-        InLanguage::Chinese => format!(
-            "Nothing was written: the pictures and files that belong to these pages are larger than {most} MiB together. The largest is {file}, {size} MiB. If that is meant, allow more."
-        ),
+        InLanguage::Chinese => format!("未写入任何内容：这些页面的图片和文件合计超过 {most} MiB。最大的是 {file}，{size} MiB。如果确实要这样，请提高上限。"),
         InLanguage::Persian => format!(
-            "Nothing was written: the pictures and files that belong to these pages are larger than {most} MiB together. The largest is {file}, {size} MiB. If that is meant, allow more."
+            "چیزی نوشته نشد: تصویرها و فایل‌های این صفحه‌ها با هم از {most} مِبی‌بایت بزرگ‌ترند. بزرگ‌ترین {file} است، {size} مِبی‌بایت. اگر همین را می‌خواهید، سقف را بالاتر ببرید."
         ),
     }
 }
@@ -1416,19 +1386,19 @@ pub(crate) fn of_site(language: InLanguage, key: &str) -> &'static str {
         "reference.isGone" => ["this block is gone", "此块已不存在", "این بلوک دیگر وجود ندارد"],
         "seek.ofBlocks" => ["Blocks", "块", "بلوک‌ها"],
         "seek.ofPages" => ["Pages", "页面", "صفحه‌ها"],
-        "site.favourites" => ["Favorites", "Favorites", "Favorites"],
-        "site.journals" => ["Journals", "Journals", "Journals"],
-        "site.linksBack" => ["Links to this page", "Links to this page", "Links to this page"],
-        "site.pages" => ["Pages", "Pages", "Pages"],
-        "site.query" => ["Found by this query", "Found by this query", "Found by this query"],
-        "site.tooLarge" => ["This page brings in too much from others to be shown here.", "This page brings in too much from others to be shown here.", "This page brings in too much from others to be shown here."],
+        "site.favourites" => ["Favorites", "收藏", "علاقه‌مندی‌ها"],
+        "site.journals" => ["Journals", "日志", "روزنگار"],
+        "site.linksBack" => ["Links to this page", "链接到此页的内容", "پیوندها به این صفحه"],
+        "site.pages" => ["Pages", "页面", "صفحه‌ها"],
+        "site.query" => ["Found by this query", "由此查询找到", "یافته‌شده با این پرس‌وجو"],
+        "site.tooLarge" => ["This page brings in too much from others to be shown here.", "此页面从其他页面引入的内容过多，无法在此显示。", "این صفحه از صفحه‌های دیگر بیش از آن می‌آورد که اینجا نشان داده شود."],
         "take.label.comment" => ["Comment", "批注", "یادداشت حاشیه"],
         "take.label.cutQueries" => ["Not all queries of a block were answered", "块中的查询未全部执行", "به همهٔ پرس‌وجوهای یک بلوک پاسخ داده نشد"],
         "take.label.cutShort" => ["Cut short — too large", "已截断——过大", "کوتاه شد — بیش از حد بزرگ"],
         "take.label.cycle" => ["Circular reference stopped", "已停止循环引用", "ارجاع دوری متوقف شد"],
         "take.label.largeBlock" => ["Very large block kept as plain text", "超大块按纯文本保留", "بلوک بسیار بزرگ به‌صورت متن ساده ماند"],
         "take.label.missing" => ["Missing reference", "引用缺失", "ارجاع گمشده"],
-        "take.label.notCounted" => ["not counted: {n}", "not counted: {n}", "not counted: {n}"],
+        "take.label.notCounted" => ["not counted: {n}", "未计入：{n}", "شمرده نشد: {n}"],
         "take.label.notRead" => ["Some pages could not be read, so something may be missing", "部分页面无法读取，内容可能有缺", "برخی صفحه‌ها خوانده نشد، پس شاید چیزی کم باشد"],
         "take.label.queryNotRun" => ["Query could not run", "查询无法运行", "پرس‌وجو اجرا نشد"],
         "take.label.resolved" => ["resolved", "已解决", "حل‌شده"],

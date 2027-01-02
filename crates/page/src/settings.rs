@@ -462,7 +462,11 @@ fn publishing(all: &Edn) -> Publishing {
     const HIDDEN: &str = "hidden";
     const ALL: &str = "publishing/all-pages-public?";
     let unclear = |what: &str| Publishing::Unclear(format!(":{what}"));
-    let Edn::Map(entries) = all else { return Publishing::Unclear("config.edn".into()) };
+    // a sign that isn't known here makes values of keys: then nobody knows what is a value of what
+    let entries = match all {
+        Edn::Map(entries) if entries.iter().all(|(key, _)| key.key().is_some()) => entries,
+        _ => return Publishing::Unclear("config.edn".into()),
+    };
     // `None`: it stands there twice
     let only = |key| {
         let mut values = entries.iter().filter(|(k, _)| k.key() == Some(key)).map(|(_, value)| value);

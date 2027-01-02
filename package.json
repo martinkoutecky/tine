@@ -17,6 +17,7 @@
     "twemoji-colr-font": "15.0.3"
   },
   "devDependencies": {
+    "@tauri-apps/cli": "2.13.1",
     "@types/node": "22.20.8",
     "tree-sitter-rust": "0.24.0",
     "typescript": "7.1.2",

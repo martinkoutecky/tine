@@ -34,5 +34,7 @@ body.site { font-size: 16px; display: grid; grid-template-columns: minmax(10rem,
 .site .row { position: relative; }
 .site .links-back { margin-top: 2.5em; border-top: 1px solid var(--line); padding-top: 0.5em; }
 .site .links-back > h2 { font-size: 1em; color: var(--quiet); }
+/* So that a line ten levels down has words in it on a phone. */
+@media (max-width: 50rem) { .site.print-sheet .cm-content .row { --step: min(calc(0.75 * var(--letter)), calc(45vw / (var(--depth, 0) + 1))); } }
 @media (max-width: 50rem) { body.site { grid-template-columns: minmax(0, 1fr); gap: 1rem; padding: 1rem; } }
 @media print { .site nav { display: none; } body.site { display: block; } }

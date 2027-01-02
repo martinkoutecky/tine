@@ -201,3 +201,9 @@ styles.web = 你的样式（logseq/custom.css）请求网络上的内容。Tine 
 plainStart.with = 保留我的样式
 # en: Without my styles
 plainStart.without = 不使用我的样式
+# en: This window had stopped all at once and was loaded again. What was typed in the moment before may be missing.
+notice.cameBack = 此窗口突然停止运行，已重新加载。停止前一刻输入的内容可能丢失。
+# en: This window had stopped all at once and was loaded again. Nothing that you typed is missing.
+notice.cameBackWhole = 此窗口突然停止运行，已重新加载。你输入的内容没有任何丢失。
+# en: This window has stopped again. What you typed last is not saved yet:
+notice.notSaved = 此窗口又停止运行了。你最后输入的内容尚未保存：

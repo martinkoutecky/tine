@@ -20,7 +20,7 @@ jobs:
     timeout-minutes: 120
     strategy:
       fail-fast: false
-      max-parallel: 8
+      max-parallel: 2  # twenty jobs at once are all there is, and the other systems go first
       matrix:
         include:
           - { part: "sim/whole by chance", run: "TIMES=40 cargo test -p sim-whole -- --skip any_time --skip three_windows" }

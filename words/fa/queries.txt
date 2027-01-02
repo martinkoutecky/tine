@@ -1,17 +1,17 @@
 # علت اجرا نشدن یا نادیده گرفتن بخشی از پرس‌وجو، و ظاهر نتایج و زبانهٔ جستجو.
 
 # en: Open tasks
-query.OpenTasks = کارهای باز
+query.OpenTasks = وظیفه‌های باز
 # en: Any task
-query.AnyTask = همهٔ کارها
+query.AnyTask = همهٔ وظیفه‌ها
 # en: A, B or C
 query.Priorities = A، B یا C
 # en: Convert to Tine query
 query.Dates = تبدیل به پرس‌وجوی Tine
 # en: Run without its sort
-query.WithoutTransform = اجرا بدون تبدیل
+query.WithoutTransform = اجرا بدون مرتب‌سازی آن
 # en: It runs without the sort that Tine can't do.
-query.isWithoutTransform = بدون تبدیل اجرا می‌شود.
+query.isWithoutTransform = بدون مرتب‌سازی‌ای که Tine از آن برنمی‌آید اجرا می‌شود.
 # en: As it is written
 query.withTransform = همان‌گونه که نوشته شده
 # en: 1 value is of another kind and did not fit

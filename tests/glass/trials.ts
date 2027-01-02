@@ -1,4 +1,5 @@
 // What is tried, and what must come of it. Each trial answers with what is wrong, or with nothing.
+import fs from "node:fs";
 import { type Hands, type Language, wait, WORD } from "./drive.ts";
 
 interface Trial {
@@ -944,6 +945,18 @@ function* answers(): Generator<Trial> {
         passed.caret?.row !== ROW + 2 && `Down went to row ${passed.caret?.row}`,
         say(inside.slice(0, 3)) !== say([words(1), "BOX P", "BOX Q"]) && `with the cursor in it: ${say(inside)}`,
       ]);
+    },
+  };
+  yield {
+    name: "a website on a phone: twelve levels down a line still has words in it",
+    async run(h) {
+      // the sheets of a website, in the order of crates/doors/src/publish.rs
+      const sheets = ["ui/src/shell/look.css", "ui/src/surface/glass/glass.css", "ui/src/shell/print.css", "crates/doors/src/site.css"];
+      const style = sheets.map((sheet) => fs.readFileSync(`${import.meta.dirname}/../../${sheet}`, "utf8")).join("\n");
+      const rows = Array.from({ length: 13 }, (_, depth) => `<div class="row open" style="--depth:${depth}" dir="ltr">${"some words ".repeat(9)}</div>`);
+      const text = `<body class="print-sheet site"><nav></nav><main><div class="cm-content">${rows.join("")}</div></main></body>`;
+      const { narrowest, over }: { narrowest: number; over: number } = await h.call("phone", style, text);
+      if (narrowest < 130 || over > 0) return `a line has ${narrowest}px for its words, and ${over}px stand over the edge`;
     },
   };
 }

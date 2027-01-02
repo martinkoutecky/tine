@@ -1,0 +1,133 @@
+# A website from a graph (chapter 15, row 89).
+# en: Favorites
+site.favourites = 收藏
+# en: Journals
+site.journals = 日志
+# en: Pages
+site.pages = 页面
+# en: Links to this page
+site.linksBack = 链接到此页的内容
+# en: Found by this query
+site.query = 由此查询找到
+# en: This page brings in too much from others to be shown here.
+site.tooLarge = 此页面从其他页面引入的内容过多，无法在此显示。
+# en: Publish as a website
+publish.title = 发布为网站
+# en: Makes a folder that opens in any browser. You can put it on a web host yourself; nothing is uploaded.
+publish.about = 生成一个可用任何浏览器打开的文件夹。你可以自行把它放到网站服务器上；不会上传任何内容。
+# en: Publish what the query finds
+publish.ofQuery = 发布查询结果
+# en: Makes a website of the pages on which it finds something, each of them whole, unless they are marked private. It lies in the folder published-queries of this graph; nothing is uploaded.
+publish.aboutQuery = 把查询找到内容的页面做成网站，每个页面都完整收入，标为私密的除外。网站位于此图谱的 published-queries 文件夹中；不会上传任何内容。
+# en: Replace the website of this name, if there is one
+publish.replaces = 如果已有同名网站，则替换它
+# en: Pages marked “public:: true”
+publish.marked = 标为“public:: true”的页面
+# en: All pages not marked private
+publish.all = 所有未标为私密的页面
+# en: Include margin comments
+publish.comments = 包含边注
+# en: Readers also see the query itself
+publish.showQuery = 读者也能看到查询本身
+# en: Pictures and other files go out as they are, with what stands inside them: a photo may say where it was taken, a PDF who wrote it.
+publish.asTheyAre = 图片和其他文件原样发布，包括其内部的信息：照片可能记录了拍摄地点，PDF 可能记录了作者。
+# en: {n} page will be published.
+publish.pages.one = 将发布 {n} 个页面。
+# en: {n} pages will be published.
+publish.pages.other = 将发布 {n} 个页面。
+# en: Look at these: the word “public” stands in their first lines, but they are not marked, so they are published:
+publish.doubtful = 请查看这些页面：它们开头几行出现了“public”一词，但并未标记，因此会被发布：
+# en: Not in the website so far:
+publish.new = 网站中此前没有的页面：
+# en: Left out, as they are marked private: {pages}
+publish.private = 标为私密、未收入：{pages}
+# en: Put it into the folder
+publish.above = 放入文件夹
+# en: Name of the website
+publish.name = 网站名称
+# en: Give it a name
+publish.nameMissing = 请给它起个名称
+# en: Largest size of all its pictures and files together, in MiB
+publish.most = 所有图片和文件合计的大小上限（MiB）
+# en: Where is the website to go?
+publish.choose = 网站放到哪里？
+# en: Publish
+publish.do = 发布
+# en: Publishing…
+publish.doing = 正在发布…
+# en: {n} page published in {folder}.
+publish.done.one = 已在 {folder} 中发布 {n} 个页面。
+# en: {n} pages published in {folder}.
+publish.done.other = 已在 {folder} 中发布 {n} 个页面。
+# en: These files are missing, and the website shows only their names: {files}
+publish.missing = 以下文件缺失，网站只显示它们的名称：{files}
+# en: These pages bring in too much from others, so the website has no text of them: {pages}
+publish.tooLarge = 以下页面从其他页面引入的内容过多，网站中没有它们的正文：{pages}
+# en: Show the folder
+publish.show = 显示文件夹
+# en: Close
+publish.close = 关闭
+# en: The graph is still being read, so not every private page is known yet. Try again in a moment.
+publish.why.StillReading = 图谱仍在读取中，还不能确定所有私密页面。请稍后重试。
+# en: Nothing was published: these files or folders can't be read, so it is not known whether they are private: {pages}
+publish.why.NotRead = 未发布任何内容：以下文件或文件夹无法读取，不知道它们是否私密：{pages}
+# en: Nothing was published: the files of these pages are no text, or not in UTF-8, so nobody can tell whether they are private: {pages}. Mend them, or hide them with :hidden in logseq/config.edn.
+publish.why.NoText = 未发布任何内容：以下页面的文件不是文本或不是 UTF-8，无法判断它们是否私密：{pages}。请修复这些文件，或在 logseq/config.edn 中用 :hidden 隐藏它们。
+# en: Nothing was published: logseq/config.edn can't be read, so it is not known what is hidden and what is private. Mend it first.
+publish.why.SettingsBroken = 未发布任何内容：无法读取 logseq/config.edn，不知道哪些内容被隐藏、哪些是私密的。请先修复它。
+# en: Nothing was published: logseq/config.edn can't be understood ({entry}), so it is not known what is hidden or private. Mend it first.
+publish.why.SettingUnclear = 未发布任何内容：无法理解 logseq/config.edn（{entry}），不知道哪些内容被隐藏或是私密的。请先修复它。
+# en: Nothing was published: these pages are copies that a sync service has laid beside others, and what has become private since may stand in them: {pages}. Mark each with “public:: false”, or rename it if it is a page of its own.
+publish.why.Copies = 未发布任何内容：以下页面是同步服务在原页面旁放置的副本，其中可能还有此后已改为私密的内容：{pages}。请给每个页面标上“public:: false”；如果它本身就是独立的页面，请重命名。
+# en: No page is public, so nothing was published. Write “public:: true” into the first line of each page that may be read by others.
+publish.why.Nothing = 没有公开的页面，因此未发布任何内容。请在每个可供他人阅读的页面的第一行写上“public:: true”。
+# en: Nothing was published: all pages that were asked for are marked as private, with “public:: false”.
+publish.why.NothingPrivate = 未发布任何内容：要发布的页面都用“public:: false”标为私密。
+# en: Nothing was published: {why}
+publish.why.NoQueryAnswer = 未发布任何内容：{why}
+# en: The query finds nothing, so nothing was published.
+publish.why.NothingFound = 查询没有找到任何内容，因此未发布任何内容。
+# en: The website can't be written into a graph or into Tine's own folder. Choose another place.
+publish.why.InAGraph = 网站不能写入图谱或 Tine 自己的文件夹。请换一个位置。
+# en: Nothing was written: {folder} holds something that is not of this website: {file}. Choose another place or name.
+publish.why.NotOurs = 未写入任何内容：{folder} 中有不属于此网站的内容：{file}。请换一个位置或名称。
+# en: Nothing was written: {folder} is no folder that Tine has made.
+publish.why.NoFolder = 未写入任何内容：{folder} 不是 Tine 创建的文件夹。
+# en: Nothing was written: {folder} can't be made: its name is empty, or has a sign in it that no folder can have, such as “/”. Choose another name.
+publish.why.NoName = 未写入任何内容：无法创建 {folder}：名称为空，或含有文件夹名称不能使用的符号，例如“/”。请换一个名称。
+# en: Nothing was written: there is no folder {folder}. Make it first, or choose another place.
+publish.why.NoParent = 未写入任何内容：没有文件夹 {folder}。请先创建它，或换一个位置。
+# en: Nothing was written: there is a website in {folder} already. It is replaced only if you ask for that (on the command line with --force).
+publish.why.IsThere = 未写入任何内容：{folder} 中已有一个网站。只有在你要求时才会替换它（命令行中用 --force）。
+# en: The new website stands, but what was there before could not all be taken away. It lies in {folder} now, with pages that you may have taken back since: delete that folder before you hand anything on.
+publish.why.OldStays = 新网站已建好，但原有内容未能全部移除。它们现在位于 {folder}，其中可能有你此后已撤下的页面：把任何东西交给别人之前，请先删除该文件夹。
+# en: not all of the graph could be asked
+publish.why.NotAllOfIt = 无法查询整个图谱
+# en: A website is just being written there. Try again when that is done.
+publish.why.Busy = 那里正在写入一个网站。请等它完成后重试。
+# en: Nothing was written: the pictures and files that belong to these pages are larger than {most} MiB together. The largest is {file}, {size} MiB. If that is meant, allow more.
+publish.why.TooMuch = 未写入任何内容：这些页面的图片和文件合计超过 {most} MiB。最大的是 {file}，{size} MiB。如果确实要这样，请提高上限。
+# en: Nothing was written: what was to be published changed again and again meanwhile. Look once more and publish again.
+publish.why.Changed = 未写入任何内容：期间要发布的内容一再变化。请再查看一次，然后重新发布。
+# en: The website could not be written: {why}. What was there before is as it was.
+publish.why.Failed = 无法写入网站：{why}。原有内容保持不变。
+# en: a name is missing: --name NAME
+publish.cli.noName = 缺少名称：--name NAME
+# en: the query stands on a page that is not published itself, so its name is not used for the website: give one with --name NAME
+publish.cli.noNamePrivate = 该查询位于未发布的页面上，因此网站不使用该页面的名称：请用 --name NAME 指定名称
+# en: there is no query in this block
+publish.cli.noQuery = 此块中没有查询
+# en: with --page there is no query that readers could see
+publish.cli.noQueryToShow = 使用 --page 时没有可让读者看到的查询
+# en: look at these: the word "public" stands in their first lines, but they are not marked, so they are published: {pages}
+publish.cli.doubtful = 请查看这些页面：它们开头几行出现了“public”一词，但并未标记，因此会被发布：{pages}
+# en: published: {n}
+publish.cli.pages = 已发布：{n}
+# en: not in the website before: {pages}
+publish.cli.new = 网站中此前没有：{pages}
+# en: not published, as they are marked as private: {pages}
+publish.cli.private = 标为私密、未发布：{pages}
+# en: these files are missing, and the website shows only their names: {files}
+publish.cli.missing = 以下文件缺失，网站只显示它们的名称：{files}
+# en: these pages bring in too much from others, so the website has no text of them: {pages}
+publish.cli.tooLarge = 以下页面从其他页面引入的内容过多，网站中没有它们的正文：{pages}

@@ -1,0 +1,133 @@
+# A website from a graph (chapter 15, row 89).
+# en: Favorites
+site.favourites = علاقه‌مندی‌ها
+# en: Journals
+site.journals = روزنگار
+# en: Pages
+site.pages = صفحه‌ها
+# en: Links to this page
+site.linksBack = پیوندها به این صفحه
+# en: Found by this query
+site.query = یافته‌شده با این پرس‌وجو
+# en: This page brings in too much from others to be shown here.
+site.tooLarge = این صفحه از صفحه‌های دیگر بیش از آن می‌آورد که اینجا نشان داده شود.
+# en: Publish as a website
+publish.title = انتشار به‌صورت وبگاه
+# en: Makes a folder that opens in any browser. You can put it on a web host yourself; nothing is uploaded.
+publish.about = پوشه‌ای می‌سازد که در هر مرورگری باز می‌شود. می‌توانید خودتان آن را روی یک میزبان وب بگذارید؛ چیزی بارگذاری نمی‌شود.
+# en: Publish what the query finds
+publish.ofQuery = انتشار آنچه پرس‌وجو می‌یابد
+# en: Makes a website of the pages on which it finds something, each of them whole, unless they are marked private. It lies in the folder published-queries of this graph; nothing is uploaded.
+publish.aboutQuery = از صفحه‌هایی که پرس‌وجو در آن‌ها چیزی می‌یابد وبگاهی می‌سازد، هر صفحه کامل، مگر آنکه خصوصی نشان شده باشد. در پوشهٔ published-queries این گراف قرار می‌گیرد؛ چیزی بارگذاری نمی‌شود.
+# en: Replace the website of this name, if there is one
+publish.replaces = اگر وبگاهی به این نام هست، جایگزین شود
+# en: Pages marked “public:: true”
+publish.marked = صفحه‌های نشان‌شده با «⁦public:: true⁩»
+# en: All pages not marked private
+publish.all = همهٔ صفحه‌هایی که خصوصی نشان نشده‌اند
+# en: Include margin comments
+publish.comments = همراه یادداشت‌های حاشیه
+# en: Readers also see the query itself
+publish.showQuery = خوانندگان خود پرس‌وجو را هم ببینند
+# en: Pictures and other files go out as they are, with what stands inside them: a photo may say where it was taken, a PDF who wrote it.
+publish.asTheyAre = تصویرها و فایل‌های دیگر همان‌گونه که هستند بیرون می‌روند، با آنچه درونشان است: عکس شاید بگوید کجا گرفته شده و PDF اینکه چه کسی آن را نوشته است.
+# en: {n} page will be published.
+publish.pages.one = {n} صفحه منتشر می‌شود.
+# en: {n} pages will be published.
+publish.pages.other = {n} صفحه منتشر می‌شود.
+# en: Look at these: the word “public” stands in their first lines, but they are not marked, so they are published:
+publish.doubtful = این‌ها را ببینید: واژهٔ «public» در سطرهای نخستشان آمده است، اما نشان نشده‌اند، پس منتشر می‌شوند:
+# en: Not in the website so far:
+publish.new = تاکنون در وبگاه نبوده‌اند:
+# en: Left out, as they are marked private: {pages}
+publish.private = کنار گذاشته شده، چون خصوصی نشان شده‌اند: {pages}
+# en: Put it into the folder
+publish.above = در این پوشه گذاشته شود
+# en: Name of the website
+publish.name = نام وبگاه
+# en: Give it a name
+publish.nameMissing = نامی به آن بدهید
+# en: Largest size of all its pictures and files together, in MiB
+publish.most = بیشترین حجم همهٔ تصویرها و فایل‌ها با هم، به مِبی‌بایت
+# en: Where is the website to go?
+publish.choose = وبگاه کجا برود؟
+# en: Publish
+publish.do = انتشار
+# en: Publishing…
+publish.doing = در حال انتشار…
+# en: {n} page published in {folder}.
+publish.done.one = {n} صفحه در {folder} منتشر شد.
+# en: {n} pages published in {folder}.
+publish.done.other = {n} صفحه در {folder} منتشر شد.
+# en: These files are missing, and the website shows only their names: {files}
+publish.missing = این فایل‌ها پیدا نشدند و وبگاه تنها نامشان را نشان می‌دهد: {files}
+# en: These pages bring in too much from others, so the website has no text of them: {pages}
+publish.tooLarge = این صفحه‌ها از صفحه‌های دیگر بیش از اندازه می‌آورند، پس وبگاه متنشان را ندارد: {pages}
+# en: Show the folder
+publish.show = نمایش پوشه
+# en: Close
+publish.close = بستن
+# en: The graph is still being read, so not every private page is known yet. Try again in a moment.
+publish.why.StillReading = گراف هنوز در حال خوانده شدن است و همهٔ صفحه‌های خصوصی هنوز شناخته نشده‌اند. کمی بعد دوباره تلاش کنید.
+# en: Nothing was published: these files or folders can't be read, so it is not known whether they are private: {pages}
+publish.why.NotRead = چیزی منتشر نشد: این فایل‌ها یا پوشه‌ها خوانده نمی‌شوند، پس دانسته نیست که خصوصی‌اند یا نه: {pages}
+# en: Nothing was published: the files of these pages are no text, or not in UTF-8, so nobody can tell whether they are private: {pages}. Mend them, or hide them with :hidden in logseq/config.edn.
+publish.why.NoText = چیزی منتشر نشد: فایل‌های این صفحه‌ها متن نیستند یا UTF-8 نیستند، پس کسی نمی‌تواند بگوید خصوصی‌اند یا نه: {pages}. آن‌ها را درست کنید، یا با ⁦:hidden⁩ در ⁦logseq/config.edn⁩ پنهانشان کنید.
+# en: Nothing was published: logseq/config.edn can't be read, so it is not known what is hidden and what is private. Mend it first.
+publish.why.SettingsBroken = چیزی منتشر نشد: ⁦logseq/config.edn⁩ خوانده نمی‌شود، پس دانسته نیست چه چیزی پنهان و چه چیزی خصوصی است. نخست آن را درست کنید.
+# en: Nothing was published: logseq/config.edn can't be understood ({entry}), so it is not known what is hidden or private. Mend it first.
+publish.why.SettingUnclear = چیزی منتشر نشد: ⁦logseq/config.edn⁩ فهمیده نمی‌شود ({entry})، پس دانسته نیست چه چیزی پنهان یا خصوصی است. نخست آن را درست کنید.
+# en: Nothing was published: these pages are copies that a sync service has laid beside others, and what has become private since may stand in them: {pages}. Mark each with “public:: false”, or rename it if it is a page of its own.
+publish.why.Copies = چیزی منتشر نشد: این صفحه‌ها رونوشت‌هایی‌اند که یک سرویس همگام‌سازی کنار صفحه‌های دیگر گذاشته است، و شاید آنچه از آن پس خصوصی شده در آن‌ها باشد: {pages}. هر کدام را با «⁦public:: false⁩» نشان کنید، یا اگر صفحه‌ای جداگانه است نامش را تغییر دهید.
+# en: No page is public, so nothing was published. Write “public:: true” into the first line of each page that may be read by others.
+publish.why.Nothing = هیچ صفحه‌ای عمومی نیست، پس چیزی منتشر نشد. در سطر نخست هر صفحه‌ای که دیگران می‌توانند بخوانند «⁦public:: true⁩» بنویسید.
+# en: Nothing was published: all pages that were asked for are marked as private, with “public:: false”.
+publish.why.NothingPrivate = چیزی منتشر نشد: همهٔ صفحه‌های خواسته‌شده با «⁦public:: false⁩» خصوصی نشان شده‌اند.
+# en: Nothing was published: {why}
+publish.why.NoQueryAnswer = چیزی منتشر نشد: {why}
+# en: The query finds nothing, so nothing was published.
+publish.why.NothingFound = پرس‌وجو چیزی نمی‌یابد، پس چیزی منتشر نشد.
+# en: The website can't be written into a graph or into Tine's own folder. Choose another place.
+publish.why.InAGraph = وبگاه را نمی‌توان درون یک گراف یا پوشهٔ خود Tine نوشت. جای دیگری برگزینید.
+# en: Nothing was written: {folder} holds something that is not of this website: {file}. Choose another place or name.
+publish.why.NotOurs = چیزی نوشته نشد: {folder} چیزی دارد که از این وبگاه نیست: {file}. جا یا نام دیگری برگزینید.
+# en: Nothing was written: {folder} is no folder that Tine has made.
+publish.why.NoFolder = چیزی نوشته نشد: {folder} پوشه‌ای نیست که Tine ساخته باشد.
+# en: Nothing was written: {folder} can't be made: its name is empty, or has a sign in it that no folder can have, such as “/”. Choose another name.
+publish.why.NoName = چیزی نوشته نشد: {folder} ساخته نمی‌شود: نامش خالی است، یا نشانه‌ای دارد که در نام هیچ پوشه‌ای نمی‌آید، مانند «/». نام دیگری برگزینید.
+# en: Nothing was written: there is no folder {folder}. Make it first, or choose another place.
+publish.why.NoParent = چیزی نوشته نشد: پوشه‌ای به نام {folder} نیست. نخست آن را بسازید، یا جای دیگری برگزینید.
+# en: Nothing was written: there is a website in {folder} already. It is replaced only if you ask for that (on the command line with --force).
+publish.why.IsThere = چیزی نوشته نشد: در {folder} از پیش وبگاهی هست. تنها اگر بخواهید جایگزین می‌شود (در خط فرمان با ⁦--force⁩).
+# en: The new website stands, but what was there before could not all be taken away. It lies in {folder} now, with pages that you may have taken back since: delete that folder before you hand anything on.
+publish.why.OldStays = وبگاه تازه ساخته شد، اما آنچه پیش‌تر آنجا بود همه برداشته نشد. اکنون در {folder} است، با صفحه‌هایی که شاید از آن پس پس گرفته باشید: پیش از آنکه چیزی را به کسی بدهید، آن پوشه را حذف کنید.
+# en: not all of the graph could be asked
+publish.why.NotAllOfIt = از همهٔ گراف نمی‌شد پرسید
+# en: A website is just being written there. Try again when that is done.
+publish.why.Busy = هم‌اکنون وبگاهی آنجا نوشته می‌شود. پس از پایان آن دوباره تلاش کنید.
+# en: Nothing was written: the pictures and files that belong to these pages are larger than {most} MiB together. The largest is {file}, {size} MiB. If that is meant, allow more.
+publish.why.TooMuch = چیزی نوشته نشد: تصویرها و فایل‌های این صفحه‌ها با هم از {most} مِبی‌بایت بزرگ‌ترند. بزرگ‌ترین {file} است، {size} مِبی‌بایت. اگر همین را می‌خواهید، سقف را بالاتر ببرید.
+# en: Nothing was written: what was to be published changed again and again meanwhile. Look once more and publish again.
+publish.why.Changed = چیزی نوشته نشد: آنچه باید منتشر می‌شد در این میان بارها تغییر کرد. یک بار دیگر ببینید و دوباره منتشر کنید.
+# en: The website could not be written: {why}. What was there before is as it was.
+publish.why.Failed = وبگاه نوشته نشد: {why}. آنچه پیش‌تر آنجا بود همان‌گونه مانده است.
+# en: a name is missing: --name NAME
+publish.cli.noName = نامی داده نشده: ⁦--name NAME⁩
+# en: the query stands on a page that is not published itself, so its name is not used for the website: give one with --name NAME
+publish.cli.noNamePrivate = پرس‌وجو در صفحه‌ای است که خودش منتشر نمی‌شود، پس نام آن صفحه برای وبگاه به کار نمی‌رود: با ⁦--name NAME⁩ نامی بدهید
+# en: there is no query in this block
+publish.cli.noQuery = در این بلوک پرس‌وجویی نیست
+# en: with --page there is no query that readers could see
+publish.cli.noQueryToShow = با ⁦--page⁩ پرس‌وجویی نیست که خوانندگان ببینند
+# en: look at these: the word "public" stands in their first lines, but they are not marked, so they are published: {pages}
+publish.cli.doubtful = این‌ها را ببینید: واژهٔ «public» در سطرهای نخستشان آمده است، اما نشان نشده‌اند، پس منتشر می‌شوند: {pages}
+# en: published: {n}
+publish.cli.pages = منتشر شد: {n}
+# en: not in the website before: {pages}
+publish.cli.new = پیش‌تر در وبگاه نبوده: {pages}
+# en: not published, as they are marked as private: {pages}
+publish.cli.private = منتشر نشده، چون خصوصی نشان شده‌اند: {pages}
+# en: these files are missing, and the website shows only their names: {files}
+publish.cli.missing = این فایل‌ها پیدا نشدند و وبگاه تنها نامشان را نشان می‌دهد: {files}
+# en: these pages bring in too much from others, so the website has no text of them: {pages}
+publish.cli.tooLarge = این صفحه‌ها از صفحه‌های دیگر بیش از اندازه می‌آورند، پس وبگاه متنشان را ندارد: {pages}

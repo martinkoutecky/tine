@@ -266,7 +266,7 @@ command.editor/undo = 撤销
 command.editor/toggle-undo-redo-mode = 仅撤销当前页面的操作：开启或关闭
 # en: All commands
 command.command-palette/toggle = 所有命令
-# en: Favourite block
+# en: Favorite block
 command.editor/toggle-favorite-block = 收藏或取消收藏此块
 # en: Add this page to favorites, or remove it
 command.command/toggle-favorite = 收藏或取消收藏此页面
@@ -659,3 +659,7 @@ command.ui/select-theme-color = 选择主题
 command.ui/accent-colors-picker = 选择强调色
 # en: Wide mode
 command.ui/toggle-wide-mode = 宽屏模式
+# en: Publish as a website…
+command.query/publish = 发布为网站…
+# en: Publish as a website…
+command.graph/publish = 发布为网站…

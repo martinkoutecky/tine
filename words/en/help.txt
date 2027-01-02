@@ -25,8 +25,8 @@ help.fixed.followKey = Click
 
 help.note.save = Tine saves automatically as you write — there is no Save command. Backups and older versions are kept on this device.
 help.note.save.for = save saving autosave file note notes
-help.note.textSize = Changing fonts is not built in this version yet.
-help.note.textSize.for = font fonts typeface
+help.note.textSize = Fonts are chosen in Settings under Themes, and the size of everything under Appearance.
+help.note.textSize.for = font fonts typeface text size zoom larger smaller
 help.note.plugins = Plugins are not built in this version yet.
 help.note.plugins.for = plugin plugins extension extensions
 help.note.styles = Your own styles for a graph stand in logseq/custom.css, as in Logseq. They apply as soon as the file is saved; Shift+F1 switches them off and on.
@@ -36,11 +36,11 @@ help.note.sync.for = git sync push pull cloud
 
 help.release.title = Tine Next {version}
 help.release.intro = Built anew over your own Markdown and Org files. What works in this version:
-help.release.writing = Writing: outliner, formatting bar, completion menus, / menu, collapsing, zooming, callout boxes, quotes, tables with cells to write in, checklists, numbered blocks, document mode, live calculator, offline KaTeX formulas, pictures, sound and video, and PDFs beside the notes.
+help.release.writing = Writing: outliner, formatting bar, completion menus, / menu, collapsing, zooming, callout boxes, quotes, tables with cells to write in and rows and columns to add, checklists, numbered blocks, document mode, live calculator, offline KaTeX formulas, pictures, sound and video, and PDFs beside the notes.
 help.release.pages = Pages and tasks: links, tags, block references, embeds, live linked references, renaming, merging on rename, trash restore, properties, templates, endless journal, task workflows, dates with repeaters, time tracking, and carrying unfinished tasks.
-help.release.finding = Finding and queries: search box, kept search tabs, find and replace, favorites with headings, All pages with tree view, a builder for queries, and queries in Logseq simple, supported advanced, and Tine query syntax.
-help.release.safety = Safety and desktop: automatic saving, crash recovery, automatic backups of notes with restore, per-page older versions, tabs, splits, multiple windows, several graphs, quick capture, printing and export, Light/Dark look, Help and an editable Guide graph, and the tine-next command line.
-help.release.later = Not built yet: plugins, Git sync UI, comments, highlights in PDFs, new rows and columns in tables, boards and grids, fonts, and mobile apps.
+help.release.finding = Finding and queries: search box, kept search tabs, find and replace, unlinked references, favorites with headings, All pages with tree view, a builder for queries, computed columns, and queries in Logseq simple, supported advanced, and Tine query syntax.
+help.release.safety = Safety and desktop: automatic saving, crash recovery, automatic backups of notes with restore, per-page older versions, a history with Git, tabs, splits, workspaces, multiple windows, several graphs, quick capture, printing and export, publishing as a website, themes, fonts and your own styles, Help and an editable Guide graph, and the tine-next command line.
+help.release.later = Not built yet: plugins, Git sync, comments, highlights in PDFs, boards and grids, and mobile apps.
 
 help.welcome.heading = Welcome to Tine Next
 help.welcome.files = Your notes stay in this folder as ordinary Markdown and Org files — the same format Logseq uses. Your edits save automatically.

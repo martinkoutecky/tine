@@ -1,7 +1,11 @@
 //! The key that opens the box for captures from any program (chapter 15). On Linux the desktop gives it, if it has the portal
 //! `org.freedesktop.portal.GlobalShortcuts`; elsewhere and else the settings say which command to bind to a key.
-use crate::graphs::{goes_on, graphs};
-use doors::{CaptureKey, Wants};
+#[cfg(target_os = "linux")]
+use crate::graphs::goes_on;
+use crate::graphs::graphs;
+use doors::CaptureKey;
+#[cfg(target_os = "linux")]
+use doors::Wants;
 use tauri::AppHandle;
 
 #[cfg(not(target_os = "linux"))]

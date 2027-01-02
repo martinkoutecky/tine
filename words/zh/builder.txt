@@ -190,3 +190,7 @@ build.custom = 其他…
 build.disabled = 已停用
 # en: More options
 build.options = 更多选项
+# en: Move into a group
+command.clause/into = 移入分组
+# en: Switch on or off
+command.clause/switch = 启用或停用

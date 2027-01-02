@@ -94,3 +94,5 @@ take.note.Pictures = تصویرها همراه نمی‌آیند؛ فقط نام
 take.note.folded.one = یک سطر جمع شده بود؛ آنچه زیر آن است نیز همراه می‌آید.
 # en: {n} rows were collapsed; what stands under them goes along.
 take.note.folded.other = {n} سطر جمع شده بود؛ آنچه زیر آن‌هاست نیز همراه می‌آید.
+# en: not counted: {n}
+take.label.notCounted = شمرده نشد: {n}

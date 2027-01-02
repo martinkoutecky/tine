@@ -132,3 +132,5 @@ trouble.noTemplate = الگو پیدا نشد.
 trouble.emptyTemplate = الگو چیزی برای درج ندارد.
 # en: A template already has this name.
 trouble.templateIsTaken = الگویی دیگر همین نام را دارد.
+# en: The window’s core fell at {place}
+diagnostic.eventCoreFell = هستهٔ پنجره در {place} از کار افتاد

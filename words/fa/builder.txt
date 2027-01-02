@@ -190,3 +190,7 @@ build.custom = دیگر…
 build.disabled = غیرفعال
 # en: More options
 build.options = گزینه‌های بیشتر
+# en: Move into a group
+command.clause/into = انتقال به یک گروه
+# en: Switch on or off
+command.clause/switch = فعال یا غیرفعال کردن

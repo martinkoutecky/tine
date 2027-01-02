@@ -27,6 +27,7 @@ use graphs::{Own, graphs, of};
 use std::path::Path;
 use std::process::ExitCode;
 use std::sync::Arc;
+#[cfg(target_os = "linux")]
 use std::time::Duration;
 use tauri::http::{Response, StatusCode, header};
 use tauri::ipc::{Channel, InvokeBody, Request};
@@ -194,12 +195,15 @@ fn choose_save(
 #[cfg(not(target_os = "linux"))]
 fn choose_save(
     window: &Webview,
+    file_name: &str,
+    save: &str,
     _: &str,
-    _: &str,
-    _: &str,
-    finish: impl Fn(&Webview, Option<std::path::PathBuf>) + 'static,
+    finish: impl Fn(&Webview, Option<std::path::PathBuf>) + Send + 'static,
 ) {
-    finish(window, None);
+    let asked = rfd::AsyncFileDialog::new().set_title(save).set_file_name(file_name);
+    let asked = asked.set_parent(&window.window()).save_file();
+    let own = window.clone();
+    tauri::async_runtime::spawn(async move { finish(&own, asked.await.map(|file| file.path().to_path_buf())) });
 }
 
 /// `false`: nobody here can do that; then its folder has to be enough.
@@ -892,6 +896,12 @@ pub(crate) fn stays_for_the_copied(app: &AppHandle) {
             }
         }));
     });
+}
+
+/// Elsewhere the system itself has what was copied.
+#[cfg(not(target_os = "linux"))]
+pub(crate) fn stays_for_the_copied(app: &AppHandle) {
+    app.exit(0);
 }
 
 fn on_event(app: &AppHandle, all: &Graphs, views: &Views, event: RunEvent) {

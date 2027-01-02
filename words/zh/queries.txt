@@ -9,9 +9,9 @@ query.Priorities = A、B 或 C
 # en: Convert to Tine query
 query.Dates = 转换为 Tine 查询
 # en: Run without its sort
-query.WithoutTransform = 忽略转换并运行
+query.WithoutTransform = 不按其排序运行
 # en: It runs without the sort that Tine can't do.
-query.isWithoutTransform = 已忽略转换。
+query.isWithoutTransform = 运行时忽略 Tine 无法执行的排序。
 # en: As it is written
 query.withTransform = 按原文运行
 # en: 1 value is of another kind and did not fit

@@ -417,6 +417,23 @@ function write(letter: string): void {
 }
 
 const T = {
+  /** A page of a website as wide as a phone: how wide its narrowest line is, and how far anything stands over the edge. */
+  async phone(style: string, body: string): Promise<{ narrowest: number; over: number }> {
+    const frame = document.createElement("iframe");
+    frame.style.cssText = "width: 375px; height: 812px; border: 0";
+    frame.srcdoc = `<!DOCTYPE html><meta name="viewport" content="width=device-width, initial-scale=1"><style>${style}</style>${body}`;
+    const loaded = new Promise((r) => (frame.onload = r));
+    document.body.append(frame);
+    await loaded;
+    const { documentElement: page, defaultView: view } = frame.contentDocument!;
+    const widths = [...page.querySelectorAll<HTMLElement>(".row")].map((row) => {
+      const { paddingLeft, paddingRight } = view!.getComputedStyle(row);
+      return row.getBoundingClientRect().width - parseFloat(paddingLeft) - parseFloat(paddingRight);
+    });
+    const over = page.scrollWidth - page.clientWidth;
+    frame.remove();
+    return { narrowest: Math.round(Math.min(...widths)), over };
+  },
   async setup(o: Options = {}): Promise<void> {
     glass?.destroy();
     feet = [[], []];

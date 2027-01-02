@@ -8,7 +8,7 @@ use rules::{Block, Change, Edit, Fate, Letters, Page, PageId, Run, Spot, Stamp, 
 use std::ops::Range;
 use std::sync::Arc;
 
-fn closed(block: Block, kind: Kind) -> Block {
+pub(crate) fn closed(block: Block, kind: Kind) -> Block {
     let parts = meaning(&block, kind).hidden(block.text());
     if parts.is_empty() { block } else { block.hiding(&parts) }
 }

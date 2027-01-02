@@ -132,3 +132,5 @@ trouble.noTemplate = 找不到该模板。
 trouble.emptyTemplate = 该模板没有可插入的内容。
 # en: A template already has this name.
 trouble.templateIsTaken = 已有模板使用此名称。
+# en: The window’s core fell at {place}
+diagnostic.eventCoreFell = 窗口内核在 {place} 处崩溃

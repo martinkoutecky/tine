@@ -52,10 +52,10 @@ help.fixed.followKey = کلیک
 help.note.save = Tine هنگام نوشتن خودکار ذخیره می‌کند؛ فرمانی برای «ذخیره» وجود ندارد. پشتیبان‌ها و نسخه‌های قبلی روی همین دستگاه نگه داشته می‌شوند.
 # en: save saving autosave file note notes
 help.note.save.for = ذخیره ذخیرهٔ خودکار فایل یادداشت
-# en: Changing fonts is not built in this version yet.
-help.note.textSize = تغییر قلم هنوز در این نسخه نیست.
-# en: font fonts typeface
-help.note.textSize.for = قلم فونت
+# en: Fonts are chosen in Settings under Themes, and the size of everything under Appearance.
+help.note.textSize = قلم‌ها در تنظیمات، زیر «پوسته‌ها» انتخاب می‌شوند و اندازهٔ همهٔ رابط زیر «ظاهر».
+# en: font fonts typeface text size zoom larger smaller
+help.note.textSize.for = قلم فونت اندازه بزرگ‌نمایی
 # en: Plugins are not built in this version yet.
 help.note.plugins = افزونه‌ها هنوز در این نسخه نیستند.
 # en: plugin plugins extension extensions
@@ -72,16 +72,16 @@ help.note.sync.for = git همگام‌سازی ابر
 help.release.title = Tine Next {version}
 # en: Built anew over your own Markdown and Org files. What works in this version:
 help.release.intro = از نو ساخته شده، برای فایل‌های Markdown و Org خودتان. آنچه در این نسخه کار می‌کند:
-# en: Writing: outliner, formatting bar, completion menus, / menu, collapsing, zooming, callout boxes, quotes, tables with cells to write in, checklists, numbered blocks, document mode, live calculator, offline KaTeX formulas, pictures, sound and video, and PDFs beside the notes.
-help.release.writing = نوشتن: طرح‌نما، نوار قالب‌بندی، منوهای تکمیل، منوی /، جمع کردن، تمرکز روی بلوک، کادرهای نکته، نقل‌قول، جدول با خانه‌های قابل نوشتن، فهرست‌های بازبینی، بلوک‌های شماره‌دار، حالت سند، ماشین‌حساب زنده، فرمول‌های KaTeX بدون اینترنت، تصویر، صدا و ویدئو، و PDF در کنار یادداشت‌ها.
+# en: Writing: outliner, formatting bar, completion menus, / menu, collapsing, zooming, callout boxes, quotes, tables with cells to write in and rows and columns to add, checklists, numbered blocks, document mode, live calculator, offline KaTeX formulas, pictures, sound and video, and PDFs beside the notes.
+help.release.writing = نوشتن: طرح‌نما، نوار قالب‌بندی، منوهای تکمیل، منوی /، جمع کردن، تمرکز روی بلوک، کادرهای نکته، نقل‌قول، جدول با خانه‌های قابل نوشتن و افزودن سطر و ستون، فهرست‌های بازبینی، بلوک‌های شماره‌دار، حالت سند، ماشین‌حساب زنده، فرمول‌های KaTeX بدون اینترنت، تصویر، صدا و ویدئو، و PDF در کنار یادداشت‌ها.
 # en: Pages and tasks: links, tags, block references, embeds, live linked references, renaming, merging on rename, trash restore, properties, templates, endless journal, task workflows, dates with repeaters, time tracking, and carrying unfinished tasks.
 help.release.pages = صفحه‌ها و وظیفه‌ها: پیوند، برچسب، ارجاع بلوک، جاسازی، ارجاع‌های پیوندشدهٔ زنده، تغییر نام، ادغام هنگام تغییر نام، بازیابی از سطل بازیافت، ویژگی‌ها، الگوها، روزنگار بی‌پایان، روند کار وظیفه‌ها، تاریخ‌های تکرارشونده، ثبت زمان و انتقال وظیفه‌های ناتمام.
-# en: Finding and queries: search box, kept search tabs, find and replace, favorites with headings, All pages with tree view, a builder for queries, and queries in Logseq simple, supported advanced, and Tine query syntax.
-help.release.finding = یافتن و پرس‌وجو: کادر جستجو، زبانه‌های جستجوی نگه‌داشته‌شده، جستجو و جایگزینی، علاقه‌مندی‌ها با سرتیتر، همهٔ صفحه‌ها با نمای درختی، سازندهٔ پرس‌وجو، و پرس‌وجوهای ساده و پیشرفتهٔ پشتیبانی‌شدهٔ Logseq و نحو پرس‌وجوی Tine.
-# en: Safety and desktop: automatic saving, crash recovery, automatic backups of notes with restore, per-page older versions, tabs, splits, multiple windows, several graphs, quick capture, printing and export, Light/Dark look, Help and an editable Guide graph, and the tine-next command line.
-help.release.safety = ایمنی و میز کار: ذخیرهٔ خودکار، بازیابی پس از خرابی، پشتیبان خودکار از یادداشت‌ها با بازگردانی، نسخه‌های قبلی هر صفحه، زبانه‌ها، بخش‌های کنار هم، چند پنجره، چند گراف، یادداشت سریع، چاپ و برون‌بری، نمای روشن/تیره، راهنما و گراف راهنمای قابل ویرایش، و خط فرمان ⁦tine-next⁩.
-# en: Not built yet: plugins, Git sync UI, comments, highlights in PDFs, new rows and columns in tables, boards and grids, fonts, and mobile apps.
-help.release.later = هنوز ساخته نشده: افزونه‌ها، رابط همگام‌سازی Git، دیدگاه‌ها، برجسته‌سازی در PDF، سطر و ستون تازه در جدول، تخته و شبکه، قلم، و برنامه‌های همراه.
+# en: Finding and queries: search box, kept search tabs, find and replace, unlinked references, favorites with headings, All pages with tree view, a builder for queries, computed columns, and queries in Logseq simple, supported advanced, and Tine query syntax.
+help.release.finding = یافتن و پرس‌وجو: کادر جستجو، زبانه‌های جستجوی نگه‌داشته‌شده، جستجو و جایگزینی، ارجاع‌های بدون پیوند، علاقه‌مندی‌ها با سرتیتر، همهٔ صفحه‌ها با نمای درختی، سازندهٔ پرس‌وجو، ستون‌های محاسباتی، و پرس‌وجوهای ساده و پیشرفتهٔ پشتیبانی‌شدهٔ Logseq و نحو پرس‌وجوی Tine.
+# en: Safety and desktop: automatic saving, crash recovery, automatic backups of notes with restore, per-page older versions, a history with Git, tabs, splits, workspaces, multiple windows, several graphs, quick capture, printing and export, publishing as a website, themes, fonts and your own styles, Help and an editable Guide graph, and the tine-next command line.
+help.release.safety = ایمنی و میز کار: ذخیرهٔ خودکار، بازیابی پس از خرابی، پشتیبان خودکار از یادداشت‌ها با بازگردانی، نسخه‌های قبلی هر صفحه، تاریخچه با Git، زبانه‌ها، بخش‌های کنار هم، فضاهای کار، چند پنجره، چند گراف، یادداشت سریع، چاپ و برون‌بری، انتشار به‌صورت وبگاه، پوسته‌ها، قلم‌ها و سبک‌های خودتان، راهنما و گراف راهنمای قابل ویرایش، و خط فرمان ⁦tine-next⁩.
+# en: Not built yet: plugins, Git sync, comments, highlights in PDFs, boards and grids, and mobile apps.
+help.release.later = هنوز ساخته نشده: افزونه‌ها، همگام‌سازی Git، دیدگاه‌ها، برجسته‌سازی در PDF، تخته و شبکه، و برنامه‌های همراه.
 # en: Welcome to Tine Next
 help.welcome.heading = به Tine Next خوش آمدید
 # en: Your notes stay in this folder as ordinary Markdown and Org files — the same format Logseq uses. Your edits save automatically.
@@ -247,3 +247,5 @@ also.workspaces/choose = چیدمان زبانه نشست رفتن تغییر
 also.workspaces/name = چیدمان زبانه نشست ذخیره نگه داشتن
 # en: layout arrangement tabs session create add
 also.workspaces/new = چیدمان زبانه نشست ساختن افزودن
+# en: export html site web public share pages
+also.graph/publish = برون‌بری html وبگاه وب عمومی همرسانی صفحه‌ها انتشار

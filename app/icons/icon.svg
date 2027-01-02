@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- An outline: a block, and two that hang under it. The other sizes here are made from this file: see tools/package/package.ts -->
+  <rect x="64" y="64" width="896" height="896" rx="200" fill="#2f6690"/>
+  <g fill="none" stroke="#ffffff" stroke-width="72" stroke-linecap="round">
+    <path d="M424 312H768"/>
+    <path d="M544 512H768"/>
+    <path d="M544 712H768"/>
+  </g>
+  <path d="M272 312V632Q272 712 352 712H392M272 512H392" fill="none" stroke="#9cc5e3" stroke-width="40" stroke-linecap="round"/>
+  <g fill="#ffd166">
+    <circle cx="272" cy="312" r="68"/>
+    <circle cx="416" cy="512" r="48"/>
+    <circle cx="416" cy="712" r="48"/>
+  </g>
+</svg>

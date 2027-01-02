@@ -128,7 +128,7 @@ def test_the_menu_of_a_tab(apps):
     assert menu(app, w, ".split:first-of-type .tab.front") == ["Close tab", "Close other tabs", *OPEN, "-", "Pin tab", "-", "Split right", "Split down", "Let split fill the window", "Move tab to next split", "Close split", "Reopen closed tab"], "behind a pinned one there is no group"
 
 
-BLOCK = ["Insert block above", "Copy block ref", "Copy block embed", "Copy link to block", "Favourite block", "Copy block", "Copy / export as…", "Cut block", "Duplicate", "Numbered list",
+BLOCK = ["Insert block above", "Copy block ref", "Copy block embed", "Copy link to block", "Favorite block", "Copy block", "Copy / export as…", "Cut block", "Duplicate", "Numbered list",
          "Show children as table", "Move or sort…", "Task…", "Make a template…", "Delete block"]
 MOVING = ["Indent", "Outdent", "Move block up", "Move block down"]
 TASKS = ["Change the task's state", "Choose a priority", "Schedule", "Set a deadline"]

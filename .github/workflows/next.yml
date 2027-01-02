@@ -2,7 +2,8 @@
 name: next
 on:
   push:
-    branches: [next, "try-*"]  # try-mac, try-windows: a change being made for one system, before it is in next
+    branches: ["try-*"]  # try-mac, try-windows, try-both: a change being made for these systems, before it is in next
+  workflow_dispatch:
 permissions:
   contents: read
 concurrency:
@@ -15,68 +16,91 @@ env:
 jobs:
   mac:
     if: ${{ github.ref_name != 'try-windows' }}
+    strategy:
+      fail-fast: false
+      matrix: { what: [program, tests] }  # side by side, so that the program's errors are there early
     runs-on: macos-latest
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with: { node-version: 24 }
-      - uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-          key: cargo-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
       - run: rustup show && rustup target add wasm32-unknown-unknown && npm ci
+      - uses: Swatinem/rust-cache@v2  # what others wrote is compiled once for a branch, ours each time
+        with: { shared-key: "${{ matrix.what }}", cache-on-failure: true }
       - name: the core builds
+        if: ${{ matrix.what == 'program' }}
         run: cargo build --workspace --exclude tine --keep-going
       - name: the window builds
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.what == 'program' }}
         run: |
           set -e
           cargo rustc -p near --profile wasm --target wasm32-unknown-unknown --crate-type cdylib
           cargo run --quiet -p make -- wasm target/wasm32-unknown-unknown/wasm/near.wasm ui/src/surface/near
           npx tsc -p ui && npx vite build ui --logLevel warn
       - name: the program builds
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.what == 'program' }}
         run: cargo build -p tine --keep-going
+      - name: keys and pictures
+        if: ${{ !cancelled() && matrix.what == 'program' }}
+        shell: bash
+        timeout-minutes: 15
+        env: { PICTURES: "${{ runner.temp }}/pictures" }
+        run: |
+          mkdir -p "$PICTURES"; [ ! -f tests/first-minute/mac.sh ] || TINE_BIN="$PWD/target/debug/tine-next" bash tests/first-minute/mac.sh
+      - if: ${{ !cancelled() && matrix.what == 'program' }}
+        uses: actions/upload-artifact@v4
+        with: { name: "pictures-mac", path: "${{ runner.temp }}/pictures", if-no-files-found: ignore, retention-days: 5 }
       - name: the core's tests
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.what == 'tests' }}
         run: bash .github/each-crate.sh
       - name: the program answers
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.what == 'program' }}
         run: |
           cp -R fixtures/graphs/notebook "$RUNNER_TEMP/g" && target/debug/tine-next --version && target/debug/tine-next -g "$RUNNER_TEMP/g" pages
   windows:
     if: ${{ github.ref_name != 'try-mac' }}
     strategy:
       fail-fast: false
-      matrix: { os: [windows-latest, windows-11-arm] }
+      matrix: { os: [windows-latest, windows-11-arm], what: [program, tests] }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     defaults: { run: { shell: bash } }
     steps:
-      - run: git config --global core.autocrlf false
+      - run: git config --global core.autocrlf false && git config --global core.symlinks true
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with: { node-version: 24 }
       - run: rustup show && rustup target add wasm32-unknown-unknown && npm ci
+      - uses: Swatinem/rust-cache@v2  # what others wrote is compiled once for a branch, ours each time
+        with: { shared-key: "${{ matrix.what }}", cache-on-failure: true }
       - name: the core builds
+        if: ${{ matrix.what == 'program' }}
         run: cargo build --workspace --exclude tine --exclude conformance --keep-going
       - name: the window builds
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.what == 'program' }}
         run: |
           set -e
           cargo rustc -p near --profile wasm --target wasm32-unknown-unknown --crate-type cdylib
           cargo run --quiet -p make -- wasm target/wasm32-unknown-unknown/wasm/near.wasm ui/src/surface/near
           npx tsc -p ui && npx vite build ui --logLevel warn
       - name: the program builds
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.what == 'program' }}
         run: cargo build -p tine --keep-going
+      - name: keys and pictures
+        if: ${{ !cancelled() && matrix.what == 'program' }}
+        shell: pwsh
+        timeout-minutes: 15
+        env: { PICTURES: "${{ runner.temp }}/pictures" }
+        run: |
+          New-Item -ItemType Directory -Force $env:PICTURES > $null; if (Test-Path tests/first-minute/windows.ps1) { $env:TINE_BIN = "$pwd\target\debug\tine-next.exe"; ./tests/first-minute/windows.ps1 }
+      - if: ${{ !cancelled() && matrix.what == 'program' }}
+        uses: actions/upload-artifact@v4
+        with: { name: "pictures-${{ matrix.os }}", path: "${{ runner.temp }}/pictures", if-no-files-found: ignore, retention-days: 5 }
       - name: the core's tests
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.what == 'tests' }}
         run: bash .github/each-crate.sh
       - name: the program answers
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.what == 'program' }}
         run: |
           cp -R fixtures/graphs/notebook "$RUNNER_TEMP/g" && target/debug/tine-next.exe --version && target/debug/tine-next.exe -g "$RUNNER_TEMP/g" pages

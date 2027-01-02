@@ -27,6 +27,14 @@ pub fn is_favorites(page: &Page) -> bool {
     [PropertyName::FAVORITES, PropertyName::of("tine/favorites")].iter().any(said)
 }
 
+/// Does it say how Tine is arranged: the favorites, what shows with today, or what is published? Also where that stands in its
+/// first block.
+pub fn is_arrangement(page: &Page) -> bool {
+    let names = ["favorites", "journal-sections", "exports"].map(|of| [format!("tine.{of}"), format!("tine/{of}")]);
+    let is_one = |name: &PropertyName| names.iter().flatten().any(|one| name == &PropertyName::of(one));
+    page.with_head().take(2).any(|block| meaning(block, page.kind()).property_lines().iter().any(|p| is_one(&p.name)))
+}
+
 impl Filters {
     /// What the page says; nothing if that cannot be read.
     pub fn of(page: &Page) -> Self {

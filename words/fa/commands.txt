@@ -266,7 +266,7 @@ command.editor/undo = واگرد
 command.editor/toggle-undo-redo-mode = واگرد فقط در صفحه‌ای که در آن هستم: روشن یا خاموش
 # en: All commands
 command.command-palette/toggle = همهٔ دستورها
-# en: Favourite block
+# en: Favorite block
 command.editor/toggle-favorite-block = افزودن یا حذف این بلوک در علاقه‌مندی‌ها
 # en: Add this page to favorites, or remove it
 command.command/toggle-favorite = افزودن یا حذف این صفحه در علاقه‌مندی‌ها
@@ -659,3 +659,7 @@ command.ui/select-theme-color = انتخاب پوسته
 command.ui/accent-colors-picker = انتخاب رنگ تأکید
 # en: Wide mode
 command.ui/toggle-wide-mode = حالت پهن
+# en: Publish as a website…
+command.query/publish = انتشار به‌صورت وبگاه…
+# en: Publish as a website…
+command.graph/publish = انتشار به‌صورت وبگاه…

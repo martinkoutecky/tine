@@ -409,3 +409,5 @@ split.hintEdge = 输入页面名：在此处的新分栏中打开。Enter：当�
 split.isBorder = {page} 的边界
 # en: Split {n} of {all}: {page}
 split.isSplit = 分栏 {n}/{all}：{page}
+# en: This window is too narrow for two splits side by side. Make it wider first.
+split.noRoom = 此窗口太窄，无法并排放下两个分栏。请先把窗口拉宽。

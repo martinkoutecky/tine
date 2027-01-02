@@ -6,7 +6,7 @@ use std::process::Command;
 use serde_json::Value;
 
 use super::commands::{kind, shape, ID};
-use super::harness::{block, handle, Graph, How, Tine};
+use super::harness::{block, handle, set_mode, Graph, How, Tine};
 use crate::dates;
 use crate::report::{same, Check, Fail, Report};
 
@@ -228,18 +228,16 @@ pub fn run(tine: &Tine, report: &mut Report) {
     });
 
     report.case("cli/exit/write-cannot-be-made-safe", || {
-        use std::os::unix::fs::PermissionsExt;
         let g = page(tine, "- a\n");
         let dir = g.path.join("pages");
-        std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o555)).unwrap();
+        set_mode(&dir, 0o555);
         if std::fs::write(dir.join("probe"), b"").is_ok() {
             return Err(Fail::Skip("this user may write to a folder without write permission".into()));
         }
-        let file = std::fs::Permissions::from_mode(0o444);
-        std::fs::set_permissions(dir.join("P.md"), file).unwrap();
+        set_mode(&dir.join("P.md"), 0o444);
         let before = g.tree();
         let o = g.run(&["add", "x", "--page", "P"]).exit(7)?;
-        std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o755)).unwrap();
+        set_mode(&dir, 0o755);
         g.only_changed(&before, &[]).map_err(|e| o.wrong(e))
     });
 
@@ -511,6 +509,32 @@ pub fn run(tine: &Tine, report: &mut Report) {
         });
     }
 
+    // from a disk a browser may run what stands beside a page, whatever its head forbids: so nothing is written that could
+    report.case("cli/export/nothing-runs", || {
+        const BAD: &str = "public:: true\nof:: <script>a()</script> [x](javascript:a())\n\n- <script src=\"a.js\">a()</script>\n- <b onclick=\"a()\">x</b> <img src=x onerror=a()>\n- <a href=\"javascript:a()\">x</a> <a href=\" JaVa\tscript:a()\">x</a> [x](javascript:a()) ![x](javascript:a())\n- <svg onload=a()><script>a()</script></svg>\n- [[\"><script>a()</script>]] #\"onclick=a() {{m}} ![\" onerror=\"a()](../assets/b.svg)\n- {{query (task TODO)}}\n- TODO <script>a()</script>\n- ```html\n  <script>a()</script>\n  ```\n- #+BEGIN_EXPORT html\n  <script>a()</script><b onclick=a()>x</b>\n  #+END_EXPORT\n";
+        let g = tine.graph(&[
+            ("logseq/config.edn", "{:macros {\"m\" \"<script>a()</script><b onclick=a()>x</b>\"}}"),
+            ("pages/A.md", BAD),
+            ("pages/B.org", "#+public: true\n\n* [[javascript:a()][x]] @@html:<script>a()</script><b onclick=a()>x</b>@@\n#+BEGIN_EXPORT html\n<script>a()</script><a href=\"javascript:a()\">x</a>\n#+END_EXPORT\n"),
+            ("pages/C.md", "public:: true\ntitle:: <script>a()</script>\" onclick=\"a()\n\n- [[A]]\n"),
+            ("assets/b.svg", "<svg xmlns=\"http://www.w3.org/2000/svg\" onload=\"a()\"><script>a()</script></svg>"),
+        ]);
+        let out = tine.empty();
+        let (graph, parent) = (g.path.to_string_lossy().into_owned(), out.path.to_string_lossy().into_owned());
+        let o = g.ok(&["export", "static", &graph, "--output", &parent, "--name", "site"])?;
+        let site = out.tree();
+        if site.keys().filter(|way| way.ends_with(".html")).count() < 5 {
+            return Err(o.wrong("three pages, and those that lead to them"));
+        }
+        for (way, bytes) in &site {
+            let text = String::from_utf8_lossy(bytes);
+            if let Some(what) = what_runs(&text) {
+                return Err(o.wrong(format!("{way} has {what}")));
+            }
+        }
+        Ok(())
+    });
+
     report.case("cli/export/nothing-public", || {
         let g = page(tine, "- a\n");
         let out = tine.empty();
@@ -565,4 +589,42 @@ pub fn run(tine: &Tine, report: &mut Report) {
         g.ok(&["add", "- b\n\t- c", "--page", "P"])?;
         same("the added child", "c", block(&g, "P", "2.1")?["raw"].as_str().unwrap_or("?").lines().next().unwrap_or(""))
     });
+}
+
+/// The first element of a file, read as a browser reads it, by which something could run. What stands in a text is escaped and
+/// begins no element.
+fn what_runs(text: &str) -> Option<String> {
+    for piece in text.split('<').skip(1) {
+        let name: String =
+            piece.chars().take_while(|c| c.is_ascii_alphanumeric()).collect::<String>().to_ascii_lowercase();
+        if ["script", "iframe", "object", "embed", "base"].contains(&&*name) {
+            return Some(format!("<{}", piece.chars().take(60).collect::<String>()));
+        }
+        // names and values of its attributes, as they stand behind each other
+        let mut rest = piece[name.len()..].trim_start();
+        while !name.is_empty() && !rest.is_empty() && !rest.starts_with('>') {
+            let end = rest.find(|c: char| c.is_whitespace() || c == '=' || c == '>').unwrap_or(rest.len());
+            let attribute = rest[..end].to_ascii_lowercase();
+            rest = rest[end..].trim_start();
+            let mut value = "";
+            if let Some(behind) = rest.strip_prefix('=') {
+                let behind = behind.trim_start();
+                let (said, more) = match behind.chars().next() {
+                    Some(quote @ ('"' | '\'')) => behind[1..].split_once(quote).unwrap_or((&behind[1..], "")),
+                    _ => behind.split_at(behind.find(|c: char| c.is_whitespace() || c == '>').unwrap_or(behind.len())),
+                };
+                (value, rest) = (said, more.trim_start());
+            } else if end == 0 {
+                rest = &rest[rest.chars().next().map_or(0, char::len_utf8)..];
+            }
+            let plain: String = value.chars().filter(|c| !c.is_whitespace() && !c.is_control()).collect();
+            let plain = plain.to_ascii_lowercase();
+            let is_plain_address =
+                !plain.starts_with("javascript") && (!plain.starts_with("data:") || plain.starts_with("data:image/"));
+            if attribute.starts_with("on") || !is_plain_address {
+                return Some(format!("{attribute}={value}"));
+            }
+        }
+    }
+    None
 }

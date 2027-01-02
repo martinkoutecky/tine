@@ -110,7 +110,7 @@ def test_help_search_ten_beginner_queries_keys_and_f1_over_dialogs(apps, look):
     # The searches for unavailable or automatic features give a clear sentence
     for query, phrase in [
         ("save", "saves automatically"),
-        ("fonts", "not built in this version yet"),
+        ("fonts", "Fonts are chosen in Settings"),
     ]:
         search_help(app, query)
         app.wait(lambda p=phrase: p in app.main.js("document.querySelector('.help .body').innerText"), f"{query!r} explains {phrase!r}")

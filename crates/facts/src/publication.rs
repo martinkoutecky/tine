@@ -4,7 +4,7 @@
 use crate::brought::Remark;
 use page::{
     Answer, Directory, GivenId, Kept, Public, Publishing, QueryText, Settings, Snapshot, card_of, has_public_unmarked,
-    is_favorites, is_public, meaning, name_key, names_said, own_name,
+    is_public, is_remark, meaning, name_key, names_said, own_name, text_without_remarks, without_remarks,
 };
 use rules::{Block, FileOf, Page, PageId, Pages};
 use std::collections::{BTreeMap, BTreeSet};
@@ -190,19 +190,22 @@ fn is_shown(graph: &Snapshot, page: &Page) -> bool {
 fn is_arrangement(settings: &Settings, page: &Page) -> bool {
     let is_called =
         |name: &String| names_said(page).1.iter().chain([&own_name(page)]).any(|own| name_key(own) == name_key(name));
-    is_favorites(page) || settings.favorites_page.as_ref().is_some_and(is_called)
+    page::is_arrangement(page) || settings.favorites_page.as_ref().is_some_and(is_called)
 }
 
-/// `Name.Conflict.md` beside `Name.md`: so Resilio calls them, without a date, so alone it is a page like any other (chapter 12).
+/// `Name.Conflict.md`, also with a number: so Resilio calls them, without a date. If there is a `Name`, it is one; if there is
+/// none, or a hidden one that nobody knows here, it is a page like any other only if he has marked it (chapter 12).
 fn is_copy(graph: &Snapshot, page: &Page) -> bool {
     const MARK: &str = ".conflict";
     let Some((stem, ending)) = page.file.as_deref().and_then(|file| file.rsplit_once('.')) else { return false };
+    let stem = stem.trim_end_matches(|c: char| c.is_ascii_digit());
     let at = stem.len().saturating_sub(MARK.len());
     if !stem.get(at..).is_some_and(|mark| mark.eq_ignore_ascii_case(MARK)) {
         return false;
     }
     let first = format!("{}.{ending}", &stem[..at]);
-    graph.pages.iter().any(|page| page.file.as_ref() == Some(&first))
+    let is_first = |page: &Arc<Page>| page.file.as_deref().is_some_and(|file| name_key(file) == name_key(&first));
+    is_public(page) == Public::Unsaid || graph.pages.iter().any(is_first)
 }
 
 fn leads_to(directory: &Directory, name: &str) -> Option<PageId> {
@@ -245,11 +248,12 @@ fn view(graph: &Snapshot, chosen: &[&Arc<Page>], comments: bool) -> View {
         captures: Box::default(),
         queries_with_today: vec![],
         shortcuts: None,
+        macros: graph.settings.macros.iter().map(|(name, text)| (name.clone(), text_without_remarks(text))).collect(),
         ..Settings::clone(&graph.settings)
     };
     let (mut directory, mut pages) = (Directory::new(&settings), Pages::default());
     for (page, name, file) in with_their_names(graph, chosen) {
-        let rows = if comments { here(page) } else { without_comments(page) };
+        let rows = rows(page, comments);
         let page = Page::of(page.id, name, file, rows);
         directory.read(&page, card_of(&page));
         pages.put(Arc::new(page));
@@ -269,6 +273,7 @@ fn view(graph: &Snapshot, chosen: &[&Arc<Page>], comments: bool) -> View {
 /// 04), and in which folder they lie is not the readers' business: there each file is a number.
 fn with_their_names<'a>(graph: &Snapshot, chosen: &[&'a Arc<Page>]) -> Vec<(&'a Page, String, FileOf)> {
     let called = |page: &Page| graph.directory.own_name_of(page.id).unwrap_or(&page.name).to_owned();
+    let called = |page: &Page| text_without_remarks(&called(page)).trim().to_owned();
     let mut by_name: BTreeMap<String, Vec<&Page>> = BTreeMap::new();
     for page in chosen {
         by_name.entry(name_key(&called(page))).or_default().push(page);
@@ -277,7 +282,7 @@ fn with_their_names<'a>(graph: &Snapshot, chosen: &[&'a Arc<Page>]) -> Vec<(&'a 
     let named = |mut same: Vec<&'a Page>| -> Vec<(&'a Page, String, FileOf)> {
         if let [one] = same[..] {
             let file = one.file.as_deref().map_or_else(|| one.will_be.into(), FileOf::from);
-            return vec![(one, one.name.clone(), file)];
+            return vec![(one, text_without_remarks(&one.name).trim().to_owned(), file)];
         }
         // as the directory orders them
         same.sort_by_cached_key(|p| {
@@ -292,24 +297,26 @@ fn with_their_names<'a>(graph: &Snapshot, chosen: &[&'a Arc<Page>]) -> Vec<(&'a 
     by_name.into_values().flat_map(named).collect()
 }
 
-/// Nothing of what was there once.
-fn here(page: &Page) -> Vec<Arc<Block>> {
-    page.with_head().filter(|block| block.is_here()).cloned().collect()
-}
-
-/// A comment goes with all that stands under it.
-fn without_comments(page: &Page) -> Vec<Arc<Block>> {
+/// Nothing of what was there once, and nothing that somebody wrote for himself. `comments`: those at the margin go along; else
+/// each goes with all that stands under it.
+fn rows(page: &Page, comments: bool) -> Vec<Arc<Block>> {
     let kind = page.kind();
     let mut under: Option<u16> = None;
-    let mut rows = here(page);
+    let mut rows: Vec<_> = page.with_head().filter(|block| block.is_here()).cloned().collect();
     rows.retain(|block| {
         if block.is_head() || under.is_some_and(|depth| block.depth <= depth) {
             under = None;
         }
-        if under.is_none() && !block.is_head() && Remark::is_one(&meaning(block, kind)) {
+        let stays = || is_remark(block, kind) || !comments && Remark::is_one(&meaning(block, kind));
+        if under.is_none() && !block.is_head() && stays() {
             under = Some(block.depth);
         }
         under.is_none()
     });
+    for block in &mut rows {
+        if let Some(without) = without_remarks(block, kind) {
+            *block = Arc::new(without);
+        }
+    }
     rows
 }

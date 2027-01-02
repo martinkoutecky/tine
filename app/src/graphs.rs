@@ -295,7 +295,7 @@ fn folder_box(over: &Webview, title: &str, choose: &str, cancel: &str, chosen: i
 }
 #[cfg(not(target_os = "linux"))]
 fn folder_box(over: &Webview, title: &str, _: &str, _: &str, chosen: impl Fn(Option<PathBuf>) + Send + 'static) {
-    let asked = rfd::AsyncFileDialog::new().set_title(title).set_parent(over).pick_folder();
+    let asked = rfd::AsyncFileDialog::new().set_title(title).set_parent(&over.window()).pick_folder();
     tauri::async_runtime::spawn(async move { chosen(asked.await.map(|folder| folder.path().to_path_buf())) });
 }
 

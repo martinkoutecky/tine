@@ -52,10 +52,10 @@ help.fixed.followKey = 单击
 help.note.save = Tine 在你书写时自动保存，没有“保存”命令。备份和历史版本保存在本设备上。
 # en: save saving autosave file note notes
 help.note.save.for = 保存 存储 自动保存 文件 笔记
-# en: Changing fonts is not built in this version yet.
-help.note.textSize = 此版本尚不支持更改字体。
-# en: font fonts typeface
-help.note.textSize.for = 字体 字形
+# en: Fonts are chosen in Settings under Themes, and the size of everything under Appearance.
+help.note.textSize = 字体在“设置”的“主题”中选择，整个界面的大小在“外观”中设置。
+# en: font fonts typeface text size zoom larger smaller
+help.note.textSize.for = 字体 字形 大小 缩放 放大 缩小
 # en: Plugins are not built in this version yet.
 help.note.plugins = 此版本尚不支持插件。
 # en: plugin plugins extension extensions
@@ -72,16 +72,16 @@ help.note.sync.for = git 同步 推送 拉取 云
 help.release.title = Tine Next {version}
 # en: Built anew over your own Markdown and Org files. What works in this version:
 help.release.intro = 为你自己的 Markdown 和 Org 文件全新构建。此版本已有的功能：
-# en: Writing: outliner, formatting bar, completion menus, / menu, collapsing, zooming, callout boxes, quotes, tables with cells to write in, checklists, numbered blocks, document mode, live calculator, offline KaTeX formulas, pictures, sound and video, and PDFs beside the notes.
-help.release.writing = 书写：大纲、格式工具栏、补全菜单、/ 菜单、折叠、聚焦、提示框、引文、可直接编辑单元格的表格、清单、编号块、文档模式、即时计算器、离线 KaTeX 公式、图片、音频和视频，以及在笔记旁阅读 PDF。
+# en: Writing: outliner, formatting bar, completion menus, / menu, collapsing, zooming, callout boxes, quotes, tables with cells to write in and rows and columns to add, checklists, numbered blocks, document mode, live calculator, offline KaTeX formulas, pictures, sound and video, and PDFs beside the notes.
+help.release.writing = 书写：大纲、格式工具栏、补全菜单、/ 菜单、折叠、聚焦、提示框、引文、可直接编辑单元格并可增加行和列的表格、清单、编号块、文档模式、即时计算器、离线 KaTeX 公式、图片、音频和视频，以及在笔记旁阅读 PDF。
 # en: Pages and tasks: links, tags, block references, embeds, live linked references, renaming, merging on rename, trash restore, properties, templates, endless journal, task workflows, dates with repeaters, time tracking, and carrying unfinished tasks.
 help.release.pages = 页面与任务：链接、标签、块引用、嵌入、实时链接引用、重命名、重命名时合并、从回收站恢复、属性、模板、无尽日志、任务流程、可重复的日期、时间记录，以及带入未完成任务。
-# en: Finding and queries: search box, kept search tabs, find and replace, favorites with headings, All pages with tree view, a builder for queries, and queries in Logseq simple, supported advanced, and Tine query syntax.
-help.release.finding = 查找与查询：搜索框、保留的搜索标签页、查找和替换、带标题的收藏、树状显示的所有页面、查询生成器，以及 Logseq 简单查询、受支持的高级查询和 Tine 查询语法。
-# en: Safety and desktop: automatic saving, crash recovery, automatic backups of notes with restore, per-page older versions, tabs, splits, multiple windows, several graphs, quick capture, printing and export, Light/Dark look, Help and an editable Guide graph, and the tine-next command line.
-help.release.safety = 安全与桌面：自动保存、崩溃恢复、笔记自动备份与还原、单页历史版本、标签页、分栏、多窗口、多个图谱、快速记录、打印和导出、浅色/深色外观、帮助和可编辑的指南图谱，以及 tine-next 命令行。
-# en: Not built yet: plugins, Git sync UI, comments, highlights in PDFs, new rows and columns in tables, boards and grids, fonts, and mobile apps.
-help.release.later = 尚未完成：插件、Git 同步界面、评论、PDF 高亮、在表格中新增行和列、看板和网格、字体，以及移动应用。
+# en: Finding and queries: search box, kept search tabs, find and replace, unlinked references, favorites with headings, All pages with tree view, a builder for queries, computed columns, and queries in Logseq simple, supported advanced, and Tine query syntax.
+help.release.finding = 查找与查询：搜索框、保留的搜索标签页、查找和替换、未链接引用、带标题的收藏、树状显示的所有页面、查询生成器、计算列，以及 Logseq 简单查询、受支持的高级查询和 Tine 查询语法。
+# en: Safety and desktop: automatic saving, crash recovery, automatic backups of notes with restore, per-page older versions, a history with Git, tabs, splits, workspaces, multiple windows, several graphs, quick capture, printing and export, publishing as a website, themes, fonts and your own styles, Help and an editable Guide graph, and the tine-next command line.
+help.release.safety = 安全与桌面：自动保存、崩溃恢复、笔记自动备份与还原、单页历史版本、Git 历史、标签页、分栏、工作区、多窗口、多个图谱、快速记录、打印和导出、发布为网站、主题、字体和自定义样式、帮助和可编辑的指南图谱，以及 tine-next 命令行。
+# en: Not built yet: plugins, Git sync, comments, highlights in PDFs, boards and grids, and mobile apps.
+help.release.later = 尚未完成：插件、Git 同步、评论、PDF 高亮、看板和网格，以及移动应用。
 # en: Welcome to Tine Next
 help.welcome.heading = 欢迎使用 Tine Next
 # en: Your notes stay in this folder as ordinary Markdown and Org files — the same format Logseq uses. Your edits save automatically.
@@ -247,3 +247,5 @@ also.workspaces/choose = 布局 排列 标签页 会话 切换 更换
 also.workspaces/name = 布局 排列 标签页 会话 保存 保留
 # en: layout arrangement tabs session create add
 also.workspaces/new = 布局 排列 标签页 会话 创建 添加
+# en: export html site web public share pages
+also.graph/publish = 导出 html 网站 网页 公开 分享 页面 发布

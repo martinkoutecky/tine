@@ -201,3 +201,9 @@ styles.web = سبک‌های شما (logseq/custom.css) چیزی از وب می�
 plainStart.with = سبک‌های خودم بمانند
 # en: Without my styles
 plainStart.without = بدون سبک‌های خودم
+# en: This window had stopped all at once and was loaded again. What was typed in the moment before may be missing.
+notice.cameBack = این پنجره ناگهان از کار ایستاده بود و دوباره بارگذاری شد. شاید آنچه لحظه‌ای پیش از آن نوشتید از دست رفته باشد.
+# en: This window had stopped all at once and was loaded again. Nothing that you typed is missing.
+notice.cameBackWhole = این پنجره ناگهان از کار ایستاده بود و دوباره بارگذاری شد. چیزی از آنچه نوشتید از دست نرفته است.
+# en: This window has stopped again. What you typed last is not saved yet:
+notice.notSaved = این پنجره دوباره از کار ایستاد. آنچه آخر نوشتید هنوز ذخیره نشده است:

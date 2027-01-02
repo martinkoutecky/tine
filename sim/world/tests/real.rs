@@ -101,13 +101,17 @@ impl Files for Real {
         unsafe { fs::File::from_raw_fd(fd) }.sync_all()
     }
     fn rename(&self, from: &Path, to: &Path, how: Rename) -> Result<()> {
+        #[cfg(not(target_vendor = "apple"))]
+        use libc::{RENAME_EXCHANGE as SWAP, RENAME_NOREPLACE as IF_FREE, renameat2 as rename_at};
+        #[cfg(target_vendor = "apple")]
+        use libc::{RENAME_EXCL as IF_FREE, RENAME_SWAP as SWAP, renameatx_np as rename_at};
         let flag = match how {
             Rename::Over => 0,
-            Rename::IfFree => libc::RENAME_NOREPLACE,
-            Rename::Swap => libc::RENAME_EXCHANGE,
+            Rename::IfFree => IF_FREE,
+            Rename::Swap => SWAP,
         };
         let (from, to) = (self.at(from), self.at(to));
-        done(unsafe { libc::renameat2(libc::AT_FDCWD, from.as_ptr(), libc::AT_FDCWD, to.as_ptr(), flag) } as i64)
+        done(unsafe { rename_at(libc::AT_FDCWD, from.as_ptr(), libc::AT_FDCWD, to.as_ptr(), flag) } as i64)
     }
     fn link(&self, file: &Path, name: &Path) -> Result<()> {
         done(unsafe { libc::link(self.at(file).as_ptr(), self.at(name).as_ptr()) } as i64)
@@ -267,6 +271,7 @@ fn real() -> (PathBuf, Settings) {
     let folder = folder.join(format!("sim-world-{}-{:?}", std::process::id(), std::thread::current().id()));
     let drive = match std::env::var("SIM_REAL_DRIVE").as_deref() {
         Ok("nfs") => Settings::nfs(),
+        _ if cfg!(target_vendor = "apple") => Settings::apfs(),
         _ => Settings::ext4(),
     };
     (folder, drive)

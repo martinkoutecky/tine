@@ -94,3 +94,5 @@ take.note.Pictures = 图片不随内容带走；只带走它们的名称。
 take.note.folded.one = 有一行处于折叠状态；其下内容一并带走。
 # en: {n} rows were collapsed; what stands under them goes along.
 take.note.folded.other = 有 {n} 行处于折叠状态；其下内容一并带走。
+# en: not counted: {n}
+take.label.notCounted = 未计入：{n}

@@ -71,11 +71,25 @@ fn copy_tree(from: &Path, to: &Path) {
         if kind.is_dir() {
             copy_tree(&src, &dst);
         } else if kind.is_symlink() {
-            std::os::unix::fs::symlink(std::fs::read_link(&src).unwrap(), &dst).unwrap();
+            link(&std::fs::read_link(&src).unwrap(), &dst);
         } else {
             std::fs::copy(&src, &dst).unwrap();
         }
     }
+}
+
+/// A link to a file. Windows makes one only for an administrator, or when its developer mode is on.
+pub fn link(target: &Path, at: &Path) {
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(target, at).unwrap();
+    #[cfg(windows)]
+    std::os::windows::fs::symlink_file(target, at).unwrap();
+}
+
+/// Who may do what with it, as Unix counts it. Windows has no such thing, and there nothing is changed.
+pub fn set_mode(_path: &Path, _mode: u32) {
+    #[cfg(unix)]
+    std::fs::set_permissions(_path, std::os::unix::fs::PermissionsExt::from_mode(_mode)).unwrap();
 }
 
 pub type Tree = BTreeMap<String, Vec<u8>>;

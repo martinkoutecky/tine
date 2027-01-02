@@ -85,7 +85,7 @@ refused.NoHeading = آنچه با کد، جدول یا نقل‌قول آغاز 
 # en: It needs a name.
 refused.NoName = نیاز به نام دارد.
 # en: The date of this task repeats, but the next one would lie beyond the year 9999. Nothing was changed: change its date or its repetition first.
-refused.NoNextTime = تاریخ این کار تکرار می‌شود، اما نوبت بعدی پس از سال 9999 است. چیزی تغییر نکرد: نخست تاریخ یا تکرار آن را تغییر دهید.
+refused.NoNextTime = تاریخ این وظیفه تکرار می‌شود، اما نوبت بعدی پس از سال 9999 است. چیزی تغییر نکرد: نخست تاریخ یا تکرار آن را تغییر دهید.
 # en: That backup has no text for this page that could be written back as it was. Nothing was changed.
 refused.NoOldText = این پشتیبان متنی برای این صفحه ندارد که بتوان آن را همان‌گونه برگرداند. چیزی تغییر نکرد.
 # en: There is no template named {name}, or none any more. Nothing was inserted.
